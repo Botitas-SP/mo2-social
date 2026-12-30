@@ -286,6 +286,58 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .replybar .rq{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adminlikes{margin-top:12px;padding:12px;border-radius:18px;border:1px solid rgba(255,196,0,.55);background:linear-gradient(150deg,rgba(60,44,0,.55),rgba(16,16,22,.9))}
 .adminlikes input{width:110px;margin:0}
+
+/* ===== v25 SIN CORTES (Android): nada de backdrop-filter anidado.
+   En Android Chrome, blur dentro de contenedores con scroll/blur pinta
+   solo media tarjeta/modal (notificaciones, confirmación). Los fondos ya
+   son casi opacos, así que se quita el blur en TODA la app y se asegura
+   ancho completo + wrap en cada superficie. ===== */
+*,*::before,*::after{box-sizing:border-box}
+html,body{overflow-x:clip;max-width:100%}
+body{width:100%}
+img,video,audio,canvas,svg{max-width:100%}
+.card,nav.bottom,.modal,.confirm-overlay,.recpanel,.composer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.card{max-width:calc(100% - 24px);overflow-wrap:anywhere}
+.wrap{width:100%;min-width:0}
+.row{flex-wrap:wrap;min-width:0}
+.row>*{min-width:0}
+button{max-width:100%;overflow-wrap:anywhere}
+input,select,textarea{max-width:100%;min-width:0}
+.modal{padding:0}
+.modal .sheet{width:min(100%,680px);max-width:100%;min-width:0;overflow-wrap:anywhere}
+.confirm-overlay{padding:18px}
+.confirm-sheet{width:min(92vw,420px);max-width:100%;min-width:0;overflow-wrap:anywhere;max-height:92dvh;overflow-y:auto;overflow-x:hidden}
+.confirm-sheet .row{flex-wrap:wrap}
+.confirm-sheet .row button{flex:1 1 130px}
+.postcard,.ticketcard,.avisosbox,.notice,.ticketbanner,.adminlikes{max-width:calc(100% - 24px);overflow-wrap:anywhere}
+.modal .card,.confirm-sheet .card,.sheet .card{max-width:100%;margin-left:0;margin-right:0}
+.postimg{display:block;width:100%;max-width:100%}
+.collage{width:100%;max-width:100%}
+.collage .ctile{min-width:0}
+.lightbox,.storyviewer{width:100%;max-width:100%;overflow:hidden}
+.lightbox .lbbody img,.storyviewer .svmedia img,.storyviewer .svmedia video{max-width:100%;max-height:100%}
+.storiesrow,.profilestories{max-width:100%;overflow-x:auto;overflow-y:hidden}
+.msg{overflow-wrap:anywhere;word-break:break-word}
+.chatbox,.composer,.recpanel{max-width:calc(100% - 24px)}
+.composer textarea{min-width:0}
+.aplayer{min-width:min(238px,100%);max-width:100%}
+audio.voice{max-width:100%}
+.dotsmenu,.dropdown,.attachmenu,.mentionbox,.picker{max-width:calc(100vw - 24px)}
+.dotsmenu{min-width:min(180px,calc(100vw - 24px))}
+.dropdown{min-width:min(220px,calc(100vw - 24px))}
+.attachmenu{min-width:min(215px,calc(100vw - 24px))}
+.picker{flex-wrap:wrap}
+.toast{width:max-content;max-width:92vw;overflow-wrap:anywhere}
+.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.authbox{width:100%;max-width:min(440px,100%)}
+header.top{min-width:0}
+header.top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.onlinebar,.tabs,.chatsection{max-width:calc(100% - 24px);overflow-wrap:anywhere}
+.replybar,.replyquote,.mention{overflow-wrap:anywhere}
+.svhead,.svfoot,.svcaption{max-width:100%;overflow-wrap:anywhere}
+.svcomment input{min-width:0}
+.adminlikes input{max-width:100%}
+.notifhead{max-width:100%}
 </style>
 </head>
 <body>
