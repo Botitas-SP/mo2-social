@@ -76,6 +76,7 @@ create table if not exists public.posts (
   -- siendo la primera foto (compatibilidad con posts/clientes viejos).
   media_urls jsonb not null default '[]'::jsonb
     check (jsonb_typeof(media_urls) = 'array' and jsonb_array_length(media_urls) <= 10),
+  mentions jsonb not null default '[]'::jsonb,
   vis_public boolean not null default true,
   vis_friends boolean not null default false,
   vis_clan boolean not null default false,
@@ -92,6 +93,9 @@ create table if not exists public.comments (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts(id) on delete cascade,
   author_id uuid not null references public.profiles(id) on delete cascade,
+  -- Responder a un comentario específico (cita) + amigos etiquetados (@)
+  reply_to_id uuid references public.comments(id) on delete set null,
+  mentions jsonb not null default '[]'::jsonb,
   body text not null,
   edited_at timestamptz,
   created_at timestamptz not null default now()
@@ -126,6 +130,9 @@ create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   sender_id uuid not null references public.profiles(id) on delete cascade,
+  -- Responder a un mensaje específico (cita) + amigos etiquetados (@)
+  reply_to_id uuid references public.messages(id) on delete set null,
+  mentions jsonb not null default '[]'::jsonb,
   body text not null default '',
   media_url text,
   media_path text,
@@ -195,6 +202,7 @@ create table if not exists public.stories (
   media_path text,
   media_type text not null check (media_type in ('image','video')),
   caption text not null default '',
+  mentions jsonb not null default '[]'::jsonb,
   visibility text not null default 'public' check (visibility in ('public','friends','clan')),
   expires_at timestamptz not null default (now() + interval '24 hours'),
   created_at timestamptz not null default now()
@@ -217,8 +225,8 @@ create table if not exists public.profile_likes (
   id uuid primary key default gen_random_uuid(),
   liker_id uuid not null references public.profiles(id) on delete cascade,
   profile_id uuid not null references public.profiles(id) on delete cascade,
-  created_at timestamptz not null default now(),
-  check (liker_id <> profile_id)
+  created_at timestamptz not null default now()
+  -- sin check liker<>profile: el Super Admin sí puede darse like a sí mismo
 );
 create index if not exists profile_likes_pair_idx
   on public.profile_likes (liker_id, profile_id, created_at desc);
@@ -270,8 +278,22 @@ create index if not exists conversations_ticket_idx
 -- Presencia en línea: última actividad (en línea si fue hace <= 1 minuto)
 alter table public.profiles add column if not exists last_seen_at timestamptz;
 alter table public.profiles add column if not exists profile_likes_count bigint not null default 0;
+-- Backfill solo inicial (count=0): no pisar likes puestos/quitados por el
+-- admin con admin_adjust_profile_likes al re-ejecutar el schema.
 update public.profiles p set profile_likes_count =
-  (select count(*) from public.profile_likes l where l.profile_id = p.id);
+  (select count(*) from public.profile_likes l where l.profile_id = p.id)
+ where p.profile_likes_count = 0;
+-- Responder a mensaje/comentario específico + etiquetar amigos (@)
+alter table public.messages add column if not exists reply_to_id
+  uuid references public.messages(id) on delete set null;
+alter table public.messages add column if not exists mentions jsonb not null default '[]'::jsonb;
+alter table public.comments add column if not exists reply_to_id
+  uuid references public.comments(id) on delete set null;
+alter table public.comments add column if not exists mentions jsonb not null default '[]'::jsonb;
+alter table public.posts add column if not exists mentions jsonb not null default '[]'::jsonb;
+alter table public.stories add column if not exists mentions jsonb not null default '[]'::jsonb;
+-- El admin puede darse like a sí mismo: fuera el check viejo si existe
+alter table public.profile_likes drop constraint if exists profile_likes_check;
 create index if not exists profiles_last_seen_idx on public.profiles (last_seen_at desc);
 create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);
 create index if not exists posts_notice_idx on public.posts (is_notice, created_at desc);
@@ -336,24 +358,29 @@ $$;
 grant execute on function public.online_stats() to anon, authenticated;
 
 -- Dar like a un perfil: cooldown 10 min por persona-perfil, validado
--- en BD. Devuelve ok, total público y segundos de espera si aplica.
+-- en BD. 👑 El Super Admin da like sin espera y también a sí mismo.
 create or replace function public.like_profile(target uuid)
 returns table (ok boolean, total bigint, wait_seconds integer)
 language plpgsql security definer set search_path = public as $$
-declare v_last timestamptz; v_total bigint;
+declare v_last timestamptz; v_total bigint; v_admin boolean;
 begin
   if auth.uid() is null then raise exception 'Inicia sesión para dar like.'; end if;
-  if target = auth.uid() then raise exception 'No puedes darte like a ti mismo.'; end if;
+  v_admin := public.is_super_admin();
+  if target = auth.uid() and not v_admin then
+    raise exception 'No puedes darte like a ti mismo.';
+  end if;
   if not exists (select 1 from public.profiles where id = target) then
     raise exception 'Perfil no encontrado.';
   end if;
-  select max(created_at) into v_last from public.profile_likes
-   where liker_id = auth.uid() and profile_id = target;
-  if v_last is not null and v_last > now() - interval '10 minutes' then
-    select profile_likes_count into v_total from public.profiles where id = target;
-    return query select false, coalesce(v_total,0),
-      ceil(extract(epoch from (v_last + interval '10 minutes' - now())))::integer;
-    return;
+  if not v_admin then
+    select max(created_at) into v_last from public.profile_likes
+     where liker_id = auth.uid() and profile_id = target;
+    if v_last is not null and v_last > now() - interval '10 minutes' then
+      select profile_likes_count into v_total from public.profiles where id = target;
+      return query select false, coalesce(v_total,0),
+        ceil(extract(epoch from (v_last + interval '10 minutes' - now())))::integer;
+      return;
+    end if;
   end if;
   insert into public.profile_likes (liker_id, profile_id) values (auth.uid(), target);
   update public.profiles set profile_likes_count = profile_likes_count + 1
@@ -361,6 +388,32 @@ begin
   return query select true, v_total, 0;
 end $$;
 grant execute on function public.like_profile(uuid) to authenticated;
+
+-- 👑 Solo Super Admin: poner o quitar likes sin límite a cualquier
+-- usuario (incluido él). delta suma/resta; set_exact pone el total
+-- exacto. Nunca baja de 0. Devuelve el total nuevo.
+create or replace function public.admin_adjust_profile_likes(
+  target uuid, delta bigint default 0, set_exact bigint default null)
+returns table (total bigint)
+language plpgsql security definer set search_path = public as $$
+declare v_total bigint;
+begin
+  if auth.uid() is null or not public.is_super_admin() then
+    raise exception 'Solo el administrador puede poner o quitar likes.';
+  end if;
+  if set_exact is not null and set_exact < 0 then
+    raise exception 'La cantidad exacta no puede ser negativa.';
+  end if;
+  update public.profiles
+     set profile_likes_count = greatest(0,
+       case when set_exact is not null then set_exact
+            else profile_likes_count + coalesce(delta,0) end)
+   where id = target
+   returning profile_likes_count into v_total;
+  if v_total is null then raise exception 'Perfil no encontrado.'; end if;
+  return query select v_total;
+end $$;
+grant execute on function public.admin_adjust_profile_likes(uuid, bigint, bigint) to authenticated;
 
 -- Crear perfil automáticamente al registrarse en Auth
 create or replace function public.handle_new_user()

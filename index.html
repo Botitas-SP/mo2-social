@@ -45,6 +45,10 @@ header.top h1 span{color:var(--red2)}
 .notifhead h2{flex:1;margin:0}
 .notifclose{flex:none;width:42px;height:42px;padding:0;border-radius:50%;font-size:1.05rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
 .notifcard{cursor:pointer}
+.notifcard.unread{border-color:var(--red);background:linear-gradient(150deg,rgba(229,9,20,.20),rgba(20,20,28,.92) 60%);box-shadow:0 0 0 1px rgba(229,9,20,.35),0 10px 26px rgba(0,0,0,.45)}
+.notifcard.read{opacity:.65}
+.notifdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff2b36;box-shadow:0 0 10px rgba(255,43,54,.95);margin-right:7px;vertical-align:middle}
+.notifhead{flex-wrap:wrap}
 .notifdel{flex:none;width:40px;height:40px;padding:0;border-radius:50%;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
 header.top .menuwrap{margin-left:0;z-index:70}
 header.top .menubtn{width:46px;height:46px;font-size:1.15rem}
@@ -253,6 +257,19 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .svcomment{display:flex;gap:8px;align-items:center}
 .svcomment input{margin:0;border-radius:999px}
 .svlist{max-height:38vh;overflow:auto;margin:8px 0}
+
+/* ===== MENCIONES @amigos, RESPUESTAS CON CITA, LIKES ADMIN ===== */
+.mention{color:#4da3ff;font-weight:800;text-decoration:none;background:rgba(77,163,255,.14);border-radius:8px;padding:0 4px;cursor:pointer}
+.mentionbox{position:fixed;z-index:1200;min-width:220px;max-width:92vw;max-height:240px;overflow:auto;padding:6px;border-radius:18px;background:linear-gradient(160deg,rgba(44,44,58,.98),rgba(16,16,22,.98) 65%,rgba(44,7,12,.98));border:1px solid rgba(77,163,255,.55);box-shadow:0 22px 46px rgba(0,0,0,.8)}
+.mentionbox button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;color:#fff;padding:9px 10px;border-radius:12px;font-weight:700}
+.mentionbox button:hover,.mentionbox button:active{background:rgba(77,163,255,.16)}
+.mentionbox img{width:34px;height:34px;border-radius:50%;object-fit:cover}
+.replyquote{border-left:3px solid #4da3ff;background:rgba(77,163,255,.10);border-radius:10px;padding:6px 9px;margin:6px 0;font-size:.86rem;opacity:.95}
+.replyquote b{color:#8fc2ff}
+.replybar{display:flex;gap:8px;align-items:center;margin:8px 12px 0;padding:9px 12px;border-radius:16px;background:rgba(20,24,34,.95);border:1px solid rgba(77,163,255,.5);color:#fff}
+.replybar .rq{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adminlikes{margin-top:12px;padding:12px;border-radius:18px;border:1px solid rgba(255,196,0,.55);background:linear-gradient(150deg,rgba(60,44,0,.55),rgba(16,16,22,.9))}
+.adminlikes input{width:110px;margin:0}
 </style>
 </head>
 <body>
@@ -373,10 +390,87 @@ function emailForId(playerId){
   const bytes = new TextEncoder().encode(String(playerId).trim());
   return 'id-' + [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('') + '@mo2social.app';
 }
-function linkify(text){
-  return esc(text).replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g, m =>
-    '<a href="#" data-extlink="'+esc(m.startsWith('www.')?'https://'+m:m)+'">'+m+'</a>');
+function escRe(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function friendProfiles(){
+  const ids = (FRIENDSHIPS||[]).filter(f=>f.status==='accepted')
+    .map(f=>f.requester_id===ME.id ? f.addressee_id : f.requester_id);
+  return [...new Set(ids)].map(id=>PROFILES[id]).filter(Boolean);
 }
+/* Solo amigos aceptados pueden ser etiquetados: @username de un no amigo
+   queda como texto normal y no notifica. */
+function parseMentions(text){
+  if(!text || !ME) return [];
+  const found = [];
+  friendProfiles().slice().sort((a,b)=>b.username.length-a.username.length).forEach(p=>{
+    const re = new RegExp('(^|[\\s(])@'+escRe(p.username)+'(?=$|[\\s.,!?;:)\\]…])','i');
+    if(re.test(text) && !found.includes(p.id)) found.push(p.id);
+  });
+  return found;
+}
+async function notifyMentions(ids, where, body, targetView, targetId){
+  for(const uid of (ids||[]))
+    await notify(uid,'mention','🏷️ '+ME.username+' te etiquetó en '+where,
+      (body||'').slice(0,120), targetView, targetId);
+}
+function mentionifySegment(seg, mentionIds){
+  let out = esc(seg);
+  const ids = Array.isArray(mentionIds) ? mentionIds : [];
+  ids.map(id=>PROFILES[id]).filter(Boolean)
+    .sort((a,b)=>b.username.length-a.username.length).forEach(p=>{
+      const re = new RegExp('(^|[\\s(])@('+escRe(esc(p.username))+')(?=$|[\\s.,!?;:)\\]…])','gi');
+      out = out.replace(re, (m,pre,name)=>pre+'<a href="#" class="mention" '+
+        'onclick="event.preventDefault();event.stopPropagation();var sv=document.getElementById(\'storyviewer\');if(sv){clearTimeout(storyTimer);sv.remove();storyViewer=null;}openUser(\''+p.id+'\')">@'+name+'</a>');
+    });
+  return out;
+}
+function linkify(text, mentionIds){
+  text = String(text||'');
+  return text.split(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g).map(seg=>{
+    if(/^(https?:\/\/|www\.)/.test(seg))
+      return '<a href="#" data-extlink="'+esc(seg.startsWith('www.')?'https://'+seg:seg)+'">'+esc(seg)+'</a>';
+    return mentionifySegment(seg, mentionIds);
+  }).join('');
+}
+/* Autocompletado @: lista SOLO de amigos aceptados */
+let mentionTarget = null;
+function hideMentionBox(){ const b=document.getElementById('mentionbox'); if(b) b.remove(); mentionTarget=null; }
+function handleMentionInput(el){
+  if(!el || !ME) return;
+  const caret = (typeof el.selectionStart==='number') ? el.selectionStart : el.value.length;
+  const before = el.value.slice(0,caret);
+  const m = before.match(/(^|\s)@([^\s@]{0,40})$/);
+  if(!m){ hideMentionBox(); return; }
+  const q = m[2].toLowerCase();
+  const cands = friendProfiles()
+    .filter(p=>!q || p.username.toLowerCase().includes(q))
+    .sort((a,b)=>a.username.localeCompare(b.username)).slice(0,8);
+  if(!cands.length){ hideMentionBox(); return; }
+  mentionTarget = { el, start:caret-m[2].length-1, caret };
+  let box = document.getElementById('mentionbox');
+  if(!box){ box=document.createElement('div'); box.id='mentionbox'; document.body.appendChild(box); }
+  box.className='mentionbox';
+  box.innerHTML = '<div class="mut small" style="padding:4px 10px">🏷️ Etiquetar amigo</div>' +
+    cands.map(p=>'<button type="button" onmousedown="event.preventDefault();pickMention(\''+p.id+'\')">' +
+      '<img src="'+esc(p.avatar_url||LOGO)+'" alt=""><span>@'+esc(p.username)+'</span></button>').join('');
+  const r = el.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(r.left, window.innerWidth-240))+'px';
+  box.style.top = Math.max(8, r.top - Math.min(260, 44+cands.length*52))+'px';
+}
+function pickMention(userId){
+  const p = PROFILES[userId];
+  if(!p || !mentionTarget) return hideMentionBox();
+  const el = mentionTarget.el;
+  const insert = '@'+p.username+' ';
+  el.value = el.value.slice(0,mentionTarget.start) + insert + el.value.slice(mentionTarget.caret);
+  const pos = mentionTarget.start + insert.length;
+  hideMentionBox();
+  el.focus();
+  try{ el.setSelectionRange(pos,pos); }catch(e){}
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+}
+document.addEventListener('click', e=>{
+  if(!e.target.closest('#mentionbox') && !e.target.closest('textarea,input')) hideMentionBox();
+});
 document.addEventListener('click', e=>{
   if(!e.target.closest('.dotswrap')) closeAllDots();
   if(!e.target.closest('.attachwrap')){ const am=document.getElementById('attach-menu'); if(am) am.classList.add('hidden'); }
@@ -738,7 +832,7 @@ async function notify(userId, type, title, body, targetView, targetId){
     await sb.from('notifications').insert(row);
   }
 }
-async function notifyFriends(type, title, body, targetView, targetId, clanOnly){
+async function notifyFriends(type, title, body, targetView, targetId, clanOnly, excludeIds){
   let ids = (FRIENDSHIPS||[]).filter(f=>f.status==='accepted')
     .map(f=>f.requester_id===ME.id ? f.addressee_id : f.requester_id);
   if(clanOnly){
@@ -747,7 +841,7 @@ async function notifyFriends(type, title, body, targetView, targetId, clanOnly){
       .filter(m=>myClanIds.includes(m.clan_id) && m.status==='accepted').map(m=>m.user_id));
     ids = ids.filter(id=>clanMateIds.has(id));
   }
-  ids = [...new Set(ids)].filter(id=>id && id!==ME.id);
+  ids = [...new Set(ids)].filter(id=>id && id!==ME.id && !(excludeIds||[]).includes(id));
   if(!ids.length) return;
   const rows = ids.map(id=>({ user_id:id, actor_id:ME.id, type, title, body:body||'',
     target_view:targetView||null, target_id:targetId||null }));
@@ -839,8 +933,17 @@ function renderApp(){
   renderNav();
   renderView();
 }
+function updateBellBadge(){
+  const bell = document.querySelector('.bell'); if(!bell) return;
+  let b = bell.querySelector('.badge');
+  if(UNREAD_NOTIFS>0){
+    if(!b){ b=document.createElement('span'); b.className='badge'; bell.appendChild(b); }
+    b.textContent = UNREAD_NOTIFS;
+  } else if(b) b.remove();
+}
 function renderNav(){
   const nav = $('#bottomnav'); if(!ME){ nav.classList.add('hidden'); return; }
+  updateBellBadge();
   nav.classList.remove('hidden');
   const item = (v,icon,label,badge)=>'<button class="'+((VIEW===v||(v==='profile'&&VIEW==='settings'))?'on':'')+'" onclick="go(\''+v+'\')">'+icon+'<br>'+label+(badge?'<span class="nb">'+badge+'</span>':'')+'</button>';
   nav.innerHTML = item('wall','🏠',t('wall')) + item('messages','💬',t('messages'),UNREAD_MSGS) +
@@ -1138,27 +1241,106 @@ function postHtml(post, reactions, comments, themeColor){
     '<div class="themebar"></div>' +
     '<div class="row" style="margin-top:10px">'+avatarHtml(post.author_id)+'<div>'+nameHtml(post.author_id)+
     '<div class="mut small">'+fmtDate(post.created_at)+(post.edited_at?' · '+t('edited'):'')+'</div></div></div>' +
-    (post.body?'<p>'+linkify(post.body)+'</p>':'') + postMediaHtml(post) +
+    (post.body?'<p>'+linkify(post.body, post.mentions)+'</p>':'') + postMediaHtml(post) +
     reactionSummary(reactions,'post',post.id) +
     '<div class="reactbar">' +
       '<button class="small" onclick="toggleComments(\''+post.id+'\')">💬 '+t('comments')+' ('+comments.length+')</button>' +
     '</div><div id="comments-'+post.id+'" class="hidden">' +
-      comments.map(c=>'<div class="row" style="align-items:flex-start;margin-top:10px">'+avatarHtml(c.author_id)+
-        '<div><div>'+nameHtml(c.author_id)+'</div><div>'+linkify(c.body)+
+      comments.map(c=>{ CURRENT_COMMENTS[c.id]=c;
+        const orig = c.reply_to_id ? comments.find(x=>x.id===c.reply_to_id) : null;
+        return '<div class="row" style="align-items:flex-start;margin-top:10px">'+avatarHtml(c.author_id)+
+        '<div style="flex:1;min-width:0"><div>'+nameHtml(c.author_id)+'</div>' +
+        (c.reply_to_id ? replyQuoteHtml(orig, orig&&orig.author_id, orig&&orig.body, null) : '') +
+        '<div>'+linkify(c.body, c.mentions)+
         ' <span class="mut small">'+fmtDate(c.created_at)+(c.edited_at?' '+t('edited'):'')+'</span></div>' +
+        '<button class="small ghost" onclick="startReplyComment(\''+post.id+'\',\''+c.id+'\')">↩️ Responder</button>' +
         '<button class="small ghost" onclick="reportItem(\'comment\',\''+c.id+'\',this.dataset.c,\''+c.author_id+'\')" data-c="'+esc(c.body)+'">🚩</button>' +
         (c.author_id===ME.id?'<button class="small ghost" onclick="editComment(\''+c.id+'\')">✏️</button>':'') +
-        '</div></div>').join('') +
-      '<div class="row" style="margin-top:10px"><input id="comment-'+post.id+'" placeholder="'+t('comment')+'…" style="margin:0">' +
+        '</div></div>'; }).join('') +
+      '<div id="reply-comment-'+post.id+'"></div>' +
+      '<div class="row" style="margin-top:10px"><input id="comment-'+post.id+'" placeholder="'+t('comment')+'… @ para etiquetar" style="margin:0" oninput="handleMentionInput(this)">' +
       '<button class="primary" onclick="addComment(\''+post.id+'\',\''+post.author_id+'\')">'+t('send')+'</button></div>' +
     '</div></div>';
 }
 function toggleComments(id){ document.getElementById('comments-'+id).classList.toggle('hidden'); }
+/* ===== RESPONDER A MENSAJE / COMENTARIO ESPECÍFICO (cita) ===== */
+let CURRENT_MESSAGES = {};   // id -> mensaje del chat abierto
+let CURRENT_COMMENTS = {};   // id -> comentario visible
+let REPLY_TO = null;         // {convId,msgId,authorId,preview}
+let REPLY_COMMENT = {};      // postId -> {commentId,authorId,preview}
+function mediaPreviewLabel(item){
+  if(!item) return '';
+  if(item.media_type==='image') return '📷 Foto';
+  if(item.media_type==='video') return '🎬 Video';
+  if(item.media_type==='audio') return '🎤 Nota de voz / audio';
+  return '';
+}
+function replyPreviewText(body, item){
+  const b = (body||'').trim();
+  if(b) return b.slice(0,140);
+  return mediaPreviewLabel(item) || 'Mensaje';
+}
+function replyQuoteHtml(orig, authorId, body, item){
+  if(!orig && !authorId)
+    return '<div class="replyquote">↩️ <i>Mensaje original no disponible</i></div>';
+  const name = (PROFILES[authorId]||{}).username || 'Jugador';
+  return '<div class="replyquote">↩️ <b>'+esc(name)+'</b><br>'+
+    esc(replyPreviewText(body, item||orig))+'</div>';
+}
+function startReplyMessage(convId, msgId){
+  const m = CURRENT_MESSAGES[msgId]; if(!m) return;
+  REPLY_TO = { convId, msgId, authorId:m.sender_id,
+    preview:replyPreviewText(m.body,m) };
+  const bar = document.getElementById('reply-bar');
+  if(bar) bar.innerHTML = replyBarHtml();
+  const input = document.getElementById('chat-body');
+  if(input) input.focus();
+}
+function cancelReply(){ REPLY_TO = null;
+  const bar = document.getElementById('reply-bar'); if(bar) bar.innerHTML=''; }
+function replyBarHtml(){
+  if(!REPLY_TO) return '';
+  const name = (PROFILES[REPLY_TO.authorId]||{}).username || 'Jugador';
+  return '<div class="replybar"><span>↩️</span><span class="rq">Respondiendo a <b>'+
+    esc(name)+'</b>: '+esc(REPLY_TO.preview)+'</span>'+
+    '<button class="small ghost" onclick="cancelReply()" aria-label="Cancelar respuesta">✕</button></div>';
+}
+function startReplyComment(postId, commentId){
+  const c = CURRENT_COMMENTS[commentId]; if(!c) return;
+  REPLY_COMMENT[postId] = { commentId, authorId:c.author_id,
+    preview:replyPreviewText(c.body,null) };
+  const box = document.getElementById('comments-'+postId);
+  if(box) box.classList.remove('hidden');
+  const bar = document.getElementById('reply-comment-'+postId);
+  if(bar) bar.innerHTML = commentReplyBarHtml(postId);
+  const input = document.getElementById('comment-'+postId);
+  if(input) input.focus();
+}
+function cancelReplyComment(postId){ delete REPLY_COMMENT[postId];
+  const bar = document.getElementById('reply-comment-'+postId); if(bar) bar.innerHTML=''; }
+function commentReplyBarHtml(postId){
+  const r = REPLY_COMMENT[postId]; if(!r) return '';
+  const name = (PROFILES[r.authorId]||{}).username || 'Jugador';
+  return '<div class="replybar" style="margin:10px 0 0"><span>↩️</span><span class="rq">Respondiendo a <b>'+
+    esc(name)+'</b>: '+esc(r.preview)+'</span>'+
+    '<button class="small ghost" onclick="cancelReplyComment(\''+postId+'\')" aria-label="Cancelar respuesta">✕</button></div>';
+}
 async function addComment(postId, authorId){
   const body = document.getElementById('comment-'+postId).value.trim(); if(!body) return;
-  const { error } = await sb.from('comments').insert({ post_id:postId, author_id:ME.id, body });
+  const mentions = parseMentions(body);
+  const reply = REPLY_COMMENT[postId] || null;
+  const { error } = await sb.from('comments').insert({
+    post_id:postId, author_id:ME.id, body, mentions,
+    reply_to_id: reply ? reply.commentId : null });
   if(error) return toast(error.message);
-  await notify(authorId,'comment',ME.username+' comentó tu publicación',body.slice(0,120),'wall',postId);
+  delete REPLY_COMMENT[postId];
+  await notifyMentions(mentions,'un comentario',body,'wall',postId);
+  if(reply && reply.authorId!==ME.id && !mentions.includes(reply.authorId))
+    await notify(reply.authorId,'comment_reply',
+      '↩️ '+ME.username+' respondió a tu comentario',body.slice(0,120),'wall',postId);
+  if(authorId!==ME.id && !mentions.includes(authorId) &&
+     !(reply && reply.authorId===authorId))
+    await notify(authorId,'comment',ME.username+' comentó tu publicación',body.slice(0,120),'wall',postId);
   refreshView();
 }
 async function editComment(id){
@@ -1200,7 +1382,7 @@ async function loadPosts(filterFn, themeColor){
 }
 function composerHtml(scope, clanId, themeColor){
   const accept = ME.is_super_admin ? 'image/*,video/*' : 'image/*';
-  return '<div class="card themed"'+themeStyle(themeColor||ME.theme_color)+'><textarea id="composer-body" rows="2" placeholder="'+t('whatsUp')+'"></textarea>' +
+  return '<div class="card themed"'+themeStyle(themeColor||ME.theme_color)+'><textarea id="composer-body" rows="2" placeholder="'+t('whatsUp')+' Etiqueta amigos con @…" oninput="handleMentionInput(this)"></textarea>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
     uploadBtn('composer-file', accept,
       ME.is_super_admin ? '📷 Subir fotos o video' : '📷 Subir fotos', true) +
@@ -1259,6 +1441,7 @@ async function publishPost(scope, clanId){
       media_url: first?first.url:null, media_path: first?first.path:null,
       media_type: first?first.type:null,
       media_urls: uploaded.map(m=>({ url:m.url, path:m.path, type:m.type })),
+      mentions: parseMentions(body),
       vis_public:vis.vis_public, vis_friends:vis.vis_friends, vis_clan:vis.vis_clan };
     if(scope==='clan'){ row.vis_public=false; row.vis_clan=true; }
     if(scope==='wall' && ME.is_super_admin){
@@ -1268,9 +1451,12 @@ async function publishPost(scope, clanId){
     const { data:newPost, error } = await sb.from('posts').insert(row).select().single();
     if(error) throw error;
     const clanOnlyPost = scope==='clan' || (scope==='profile' && row.vis_clan && !row.vis_public && !row.vis_friends);
+    const mentionView = scope==='clan' ? 'clan' : (scope==='profile' ? 'user' : 'wall');
+    const mentionTarget = scope==='clan' ? (clanId||row.clan_id) : (scope==='profile' ? ME.id : (newPost && newPost.id));
+    await notifyMentions(row.mentions,'una publicación',body,mentionView,mentionTarget);
     await notifyFriends('new_post',
       (row.is_notice?'📢 ':'📝 ')+ME.username+(row.is_notice?' publicó un aviso':' subió una publicación'),
-      (body||'').slice(0,120), 'wall', newPost && newPost.id, clanOnlyPost);
+      (body||'').slice(0,120), 'wall', newPost && newPost.id, clanOnlyPost, row.mentions);
     toast('✅ Publicado.'); refreshView();
   }catch(e){
     if(prog) prog.textContent = '';
@@ -1357,6 +1543,7 @@ function profileLikesHtml(p){
 }
 let LIKE_WAIT = {}; // profileId -> epoch ms cuando podrá dar otro like
 async function loadLikeWait(userId){
+  if(ME.is_super_admin){ delete LIKE_WAIT[userId]; return; } // admin: sin espera
   try{
     const { data } = await sb.from('profile_likes').select('created_at')
       .eq('liker_id',ME.id).eq('profile_id',userId)
@@ -1368,6 +1555,9 @@ async function loadLikeWait(userId){
   }catch(e){ /* BD aún sin migrar */ }
 }
 function likeButtonHtml(p){
+  if(ME.is_super_admin) // 👑 admin: like sin espera, también a sí mismo
+    return '<button class="small primary" onclick="likeProfile(\''+p.id+'\')">❤️ '+
+      (p.id===ME.id?'Darme like':'Dar like')+' 👑 sin espera</button>';
   if(p.id===ME.id) return '';
   const wait = LIKE_WAIT[p.id];
   if(wait && wait>Date.now()){
@@ -1376,15 +1566,54 @@ function likeButtonHtml(p){
   }
   return '<button class="small primary" onclick="likeProfile(\''+p.id+'\')">❤️ Dar like a su perfil</button>';
 }
+function adminLikesHtml(p){
+  if(!ME.is_super_admin) return '';
+  const count = Number(p.profile_likes_count)||0;
+  return '<div class="adminlikes"><b>👑 Likes: <span id="admin-likes-count">'+
+    count.toLocaleString('es')+'</span></b>' +
+    '<div class="mut small" style="margin:4px 0 8px">Solo administrador: pon o quita likes sin límite, a ti o a cualquier usuario.</div>' +
+    '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">' +
+    '<input type="number" id="admin-likes-amount" value="1" min="0" step="1" aria-label="Cantidad de likes">' +
+    '<button class="small primary" onclick="adminAdjustLikes(\''+p.id+'\',\'add\')">➕ Agregar</button>' +
+    '<button class="small" onclick="adminAdjustLikes(\''+p.id+'\',\'remove\')">➖ Quitar</button>' +
+    '<button class="small" onclick="adminAdjustLikes(\''+p.id+'\',\'exact\')">Poner exacto</button>' +
+    '</div></div>';
+}
+async function adminAdjustLikes(userId, mode){
+  if(!ME.is_super_admin) return;
+  const input = document.getElementById('admin-likes-amount');
+  const amount = Math.floor(Number(input && input.value));
+  if(!isFinite(amount) || amount<0) return toast('👑 Escribe una cantidad válida (0 o más).');
+  const args = { target:userId, delta:0, set_exact:null };
+  if(mode==='add') args.delta = amount;
+  else if(mode==='remove') args.delta = -amount;
+  else args.set_exact = amount;
+  const { data, error } = await sb.rpc('admin_adjust_profile_likes', args);
+  if(error) return toast(error.message);
+  const row = Array.isArray(data) ? data[0] : data;
+  const total = row ? Number(row.total) : null;
+  if(total===null || !isFinite(total)) return;
+  if(PROFILES[userId]) PROFILES[userId].profile_likes_count = total;
+  if(userId===ME.id) ME.profile_likes_count = total;
+  const box = document.getElementById('profile-likes');
+  if(box && PROFILES[userId]){
+    box.outerHTML = profileLikesHtml(PROFILES[userId]);
+    const nb = document.getElementById('profile-likes');
+    if(nb) nb.classList.add('likepop');
+  }
+  const ac = document.getElementById('admin-likes-count');
+  if(ac) ac.textContent = total.toLocaleString('es');
+  toast('👑 Likes actualizados: '+total.toLocaleString('es'));
+}
 async function likeProfile(userId){
-  if(userId===ME.id) return toast('No puedes darte like a ti mismo.');
+  if(userId===ME.id && !ME.is_super_admin) return toast('No puedes darte like a ti mismo.');
   const { data, error } = await sb.rpc('like_profile', { target:userId });
   if(error) return toast(error.message);
   const row = Array.isArray(data) ? data[0] : data;
   if(!row) return;
   if(PROFILES[userId]) PROFILES[userId].profile_likes_count = row.total;
   if(row.ok){
-    LIKE_WAIT[userId] = Date.now() + 10*60*1000;
+    if(!ME.is_super_admin) LIKE_WAIT[userId] = Date.now() + 10*60*1000;
     const box = document.getElementById('profile-likes');
     if(box && PROFILES[userId]){
       box.outerHTML = profileLikesHtml(PROFILES[userId]);
@@ -1393,7 +1622,7 @@ async function likeProfile(userId){
     }
     const btnBox = document.getElementById('profile-like-btn');
     if(btnBox && PROFILES[userId]) btnBox.innerHTML = likeButtonHtml(PROFILES[userId]);
-    toast('❤️ ¡Like enviado! Podrás dar otro en 10 minutos.');
+    toast(ME.is_super_admin ? '❤️ ¡Like enviado! 👑 Sin espera: puedes dar otro ya.' : '❤️ ¡Like enviado! Podrás dar otro en 10 minutos.');
   } else {
     const min = Math.max(1, Math.ceil((row.wait_seconds||0)/60));
     LIKE_WAIT[userId] = Date.now() + (row.wait_seconds||0)*1000;
@@ -1826,6 +2055,8 @@ async function renderChat(convId, keepScroll){
   const { data:members } = await sb.from('conversation_members').select('*').eq('conversation_id',convId);
   const { data:messages } = await sb.from('messages').select('*')
     .eq('conversation_id',convId).order('created_at').limit(200);
+  CURRENT_MESSAGES = {};
+  (messages||[]).forEach(m=>{ CURRENT_MESSAGES[m.id]=m; });
   const ids = (messages||[]).map(m=>m.id);
   const reactions = ids.length ? (await sb.from('reactions').select('*').in('message_id',ids)).data||[] : [];
   let title = conv.name || 'Grupo';
@@ -1894,13 +2125,18 @@ async function renderChat(convId, keepScroll){
           (seenBy.length>3 ? '<span class="seenmore">···</span>' : '') + '</div>'
         : '';
       const msgMenu =
+        '<button onclick="closeAllDots();startReplyMessage(\''+conv.id+'\',\''+m.id+'\')">↩️ Responder</button>' +
         (mine||ME.is_super_admin?'<button onclick="closeAllDots();editMessage(\''+m.id+'\')">✏️ '+t('edit')+'</button>':'') +
         '<button onclick="closeAllDots();reportItem(\'message\',\''+m.id+'\',this.dataset.c,\''+m.sender_id+'\')" data-c="'+esc(m.body)+'">🚩 '+t('report')+'</button>' +
         (mine||ME.is_super_admin?'<button onclick="closeAllDots();deleteMessage(\''+m.id+'\')">🗑️ Borrar</button>':'');
       return '<div class="msg'+(mine?' me':'')+'">' +
         dotsHtml('dots-msg-'+m.id, msgMenu) +
         (mine?'':'<div>'+nameHtml(m.sender_id)+'</div>') +
-        ((m.body && m.media_type!=='audio')?'<div>'+linkify(m.body)+'</div>':'') + mediaHtml(m) +
+        (m.reply_to_id ? replyQuoteHtml(CURRENT_MESSAGES[m.reply_to_id],
+          (CURRENT_MESSAGES[m.reply_to_id]||{}).sender_id,
+          (CURRENT_MESSAGES[m.reply_to_id]||{}).body,
+          CURRENT_MESSAGES[m.reply_to_id]) : '') +
+        ((m.body && m.media_type!=='audio')?'<div>'+linkify(m.body, m.mentions)+'</div>':'') + mediaHtml(m) +
         '<div class="mut small">'+fmtDate(m.created_at)+(m.edited_at?' '+t('edited'):'')+'</div>' +
         reactionSummary(reactions.filter(r=>r.message_id===m.id),'message',m.id) +
         seenHtml +
@@ -1915,7 +2151,8 @@ async function renderChat(convId, keepScroll){
       ? '<div class="card ticketclosed">' + (ticketStatus==='rejected'
           ? '🎫 Ticket cerrado'
           : '🎫 Ticket pendiente de aprobación') + '</div>'
-      : '<div class="composer"><div class="attachwrap">' +
+      : '<div id="reply-bar">'+(REPLY_TO && REPLY_TO.convId===conv.id ? replyBarHtml() : '')+'</div>' +
+      '<div class="composer"><div class="attachwrap">' +
       '<button type="button" class="clipbtn" title="Adjuntar" onclick="toggleAttachMenu(event)">📎</button>' +
       '<div id="attach-menu" class="attachmenu hidden">' +
         '<label for="chat-file">📷 Foto'+(ME.is_super_admin?' / Video':'')+'</label>' +
@@ -1924,7 +2161,7 @@ async function renderChat(convId, keepScroll){
     '<input type="file" id="chat-file" class="hiddenfile" accept="'+(ME.is_super_admin?'image/*,video/*':'image/*')+'" onchange="showFileName(this);closeAttachMenu()">' +
     '<input type="file" id="chat-audio-file" class="hiddenfile" accept="audio/*" onchange="sendAudioFile(\''+conv.id+'\',this)">' +
     '<span class="filename" id="chat-file-name" style="margin:0;max-width:90px"></span>' +
-    '<textarea id="chat-body" rows="1" placeholder="'+t('messages')+'…" oninput="sendTyping()"></textarea>' +
+    '<textarea id="chat-body" rows="1" placeholder="'+t('messages')+'… @ para etiquetar" oninput="sendTyping();handleMentionInput(this)"></textarea>' +
     '<button class="clipbtn micbtn" id="mic-btn" title="🎤 Nota de voz (1 seg a 2 min)" onclick="toggleRecording(\''+conv.id+'\')">🎤</button>' +
     '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div>') + '</div>';
   setupTyping(convId, conv.type);
@@ -2054,7 +2291,7 @@ function leaveGroup(convId){
     closeModal(); go('messages');
   });
 }
-async function notifyChatRecipients(convId, preview){
+async function notifyChatRecipients(convId, preview, excludeIds){
   const { data:conv } = await sb.from('conversations').select('*').eq('id',convId).single();
   const { data:members } = await sb.from('conversation_members').select('*')
     .eq('conversation_id',convId).eq('status','accepted');
@@ -2064,8 +2301,10 @@ async function notifyChatRecipients(convId, preview){
   if(conv && conv.type==='clan')
     (window.CLAN_MEMBERS||[]).filter(m=>m.clan_id===conv.clan_id)
       .forEach(m=>recipients.add(m.user_id));
-  for(const uid of recipients)
+  for(const uid of recipients){
+    if((excludeIds||[]).includes(uid)) continue;
     await notify(uid,'message',ME.username+' te envió un mensaje',preview||'','chat',convId);
+  }
 }
 function toggleAttachMenu(ev){
   if(ev) ev.stopPropagation();
@@ -2113,12 +2352,24 @@ async function sendMessage(convId){
   try{
     let media = null;
     if(file) media = await uploadMedia(file,1080);
+    const mentions = parseMentions(body);
+    const reply = (REPLY_TO && REPLY_TO.convId===convId) ? REPLY_TO : null;
     const { error } = await sb.from('messages').insert({
-      conversation_id:convId, sender_id:ME.id, body,
+      conversation_id:convId, sender_id:ME.id, body, mentions,
+      reply_to_id: reply ? reply.msgId : null,
       media_url:media?media.url:null, media_path:media?media.path:null, media_type:media?media.type:null
     });
     if(error) throw error;
-    await notifyChatRecipients(convId, body.slice(0,120));
+    REPLY_TO = null;
+    await notifyMentions(mentions,'un chat',body,'chat',convId);
+    const exclude = mentions.slice();
+    if(reply && reply.authorId!==ME.id && !exclude.includes(reply.authorId)){
+      await notify(reply.authorId,'message_reply',
+        '↩️ '+ME.username+' respondió a tu mensaje',
+        (body||mediaPreviewLabel(media)).slice(0,120),'chat',convId);
+      exclude.push(reply.authorId);
+    }
+    await notifyChatRecipients(convId, body.slice(0,120), exclude);
     renderChat(convId);
   }catch(e){ toast(e.message); }
 }
@@ -2257,13 +2508,22 @@ async function finishRecording(){
       .upload(path, blob, { contentType: blob.type });
     if(upErr) throw upErr;
     const { data } = sb.storage.from('media').getPublicUrl(path);
+    const reply = (REPLY_TO && REPLY_TO.convId===rec.convId) ? REPLY_TO : null;
     const { error } = await sb.from('messages').insert({
       conversation_id:rec.convId, sender_id:ME.id, body:'',
+      reply_to_id: reply ? reply.msgId : null,
       media_url:data.publicUrl, media_path:path, media_type:'audio',
       duration_seconds: Math.round(seconds*10)/10
     });
     if(error) throw error;
-    await notifyChatRecipients(rec.convId, '🎤 Nota de audio');
+    REPLY_TO = null;
+    const exclude = [];
+    if(reply && reply.authorId!==ME.id){
+      await notify(reply.authorId,'message_reply',
+        '↩️ '+ME.username+' respondió a tu mensaje','🎤 Nota de audio','chat',rec.convId);
+      exclude.push(reply.authorId);
+    }
+    await notifyChatRecipients(rec.convId, '🎤 Nota de audio', exclude);
     if(VIEW==='chat' && VIEW_ARG===rec.convId) renderChat(rec.convId);
     else { stopRecWave(false); toast('🎤 Nota de audio enviada.'); }
   }catch(e){ stopRecWave(false); toast(e.message); }
@@ -2384,7 +2644,7 @@ function openStoryUpload(){
     '<label>¿Quién puede ver esta historia?</label>' +
     '<select id="story-visibility">'+storyPrivacyOptions(lastStoryVisibility())+'</select>' +
     '<div class="mut small">Esta elección aplica solo a esta(s) historia(s) nueva(s) que vas a subir; no cambia tus historias activas.</div>' +
-    '<label>Texto (opcional)</label><input id="story-caption" maxlength="140" placeholder="Escribe algo…">' +
+    '<label>Texto (opcional)</label><input id="story-caption" maxlength="140" placeholder="Escribe algo… Etiqueta amigos con @…" oninput="handleMentionInput(this)">' +
     '<div class="row" style="margin-top:12px"><button class="primary" onclick="publishStory()">Publicar estado</button>' +
     '<button onclick="closeModal()">Cancelar</button></div>');
 }
@@ -2475,7 +2735,7 @@ async function publishStory(){
       }
       const { data:newStory, error } = await sb.from('stories').insert({
         author_id:ME.id, media_url:media.url, media_path:media.path,
-        media_type:media.type, caption, visibility
+        media_type:media.type, caption, visibility, mentions: parseMentions(caption)
       }).select().single();
       if(error) throw error;
       if(!firstStoryId) firstStoryId = newStory && newStory.id;
@@ -2483,9 +2743,11 @@ async function publishStory(){
     }
     try{ localStorage.setItem('mo2_story_visibility_'+ME.id, visibility); }catch(e){}
     // Una sola notificación a amigos por todo el lote
+    const storyMentions = parseMentions(caption);
+    await notifyMentions(storyMentions,'una historia',caption,'story',firstStoryId);
     await notifyFriends('new_story',
       '📸 '+ME.username+' subió '+(files.length>1?files.length+' historias':'una historia'),
-      (caption||'').slice(0,120), 'story', firstStoryId, visibility==='clan');
+      (caption||'').slice(0,120), 'story', firstStoryId, visibility==='clan', storyMentions);
     closeModal();
     toast('📸 '+(done>1?done+' historias publicadas':'Estado publicado')+'. Se elimina(n) en 24 horas.');
     refreshView();
@@ -2540,7 +2802,7 @@ async function renderStoryViewer(){
       '<button class="svnav prev" aria-label="Anterior" onclick="prevStory()"></button>' +
       '<button class="svnav next" aria-label="Siguiente" onclick="nextStory()"></button>' +
     '</div>' +
-    (st.caption?'<div class="svcaption">'+esc(st.caption)+'</div>':'') +
+    (st.caption?'<div class="svcaption">'+linkify(st.caption, st.mentions)+'</div>':'') +
     '<div class="svfoot">' +
       '<div id="sv-react-list"></div>' +
       '<div class="svreact" id="sv-react-row">' +
@@ -2969,7 +3231,7 @@ async function renderProfile(userId){
   const p = PROFILES[userId]; if(!p){ $('#view').innerHTML='<div class="card">Jugador no encontrado.</div>'; return; }
   await loadStories(); // mismas historias del muro, con su privacidad
   const mine = userId===ME.id;
-  if(!mine) await loadLikeWait(userId);
+  if(!mine || ME.is_super_admin) await loadLikeWait(userId);
   const co = clanOf(userId);
   let html = '<div class="themed"'+themeStyle(p.theme_color)+'>' +
     '<div class="card'+(p.bg_image_url?' hasbg':'')+'" style="position:relative;z-index:40;'+bgStyle(p.bg_image_url)+'"><div class="themebar"></div>' +
@@ -2985,9 +3247,9 @@ async function renderProfile(userId){
       ? accountMenuHtml('profile-menu')
       : '') +
     '</div>' +
-    profileLikesHtml(p) +
-    (mine?'':'<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-      friendButtons(p) +
+    profileLikesHtml(p) + adminLikesHtml(p) +
+    ((mine && !ME.is_super_admin)?'':'<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      (mine?'':friendButtons(p)) +
       '<span id="profile-like-btn">'+likeButtonHtml(p)+'</span></div>') +
     '</div>' + profileStoriesHtml(userId);
   if(mine){
@@ -3076,34 +3338,61 @@ let NOTIFS = [];
 function notifListHtml(){
   if(!NOTIFS.length) return '<p class="mut">Sin notificaciones.</p>';
   return NOTIFS.map(n=>
-    '<div class="card notifcard" style="margin:10px 0;'+(n.is_read?'opacity:.65':'border-color:var(--red)')+'" ' +
+    '<div class="card notifcard '+(n.is_read?'read':'unread')+'" style="margin:10px 0" ' +
       'onclick="openNotification(\''+n.id+'\')">' +
       '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0">' +
+      (n.is_read?'':'<span class="notifdot" title="No leída"></span>') +
       '<b>'+esc(n.title)+'</b>'+(n.body?'<div>'+linkify(n.body)+'</div>':'') +
-      '<div class="mut small">'+fmtDate(n.created_at)+' · Toca para ir ›</div></div>' +
+      '<div class="mut small">'+fmtDate(n.created_at)+' · '+(n.is_read?'Leída':'<b>No leída</b>')+' · Toca para ir ›</div></div>' +
       '<button class="notifdel" title="Borrar notificación" ' +
         'onclick="event.stopPropagation();deleteNotification(\''+n.id+'\')">🗑️</button>' +
       '</div></div>').join('');
+}
+function notifPanelHtml(){
+  const unread = NOTIFS.filter(n=>!n.is_read).length;
+  return '<div class="notifhead"><h2>🔔 '+t('notifications')+
+    (unread?' <span class="mut small">('+unread+' sin leer)</span>':'')+'</h2>' +
+    (unread?'<button class="small primary" onclick="markAllNotificationsRead()">✔️ Marcar todo como leído</button>':'') +
+    (NOTIFS.length?'<button class="small" onclick="deleteAllNotifications()">🗑️ Borrar todas</button>':'') +
+    '<button class="notifclose" onclick="closeModal()" aria-label="Cerrar">✕</button></div>' +
+    '<div id="notif-list">'+notifListHtml()+'</div>';
 }
 async function openNotifications(){
   const { data } = await sb.from('notifications').select('*')
     .eq('user_id',ME.id).order('created_at',{ascending:false}).limit(50);
   NOTIFS = data || [];
-  openModal('<div class="notifhead"><h2>🔔 '+t('notifications')+'</h2>' +
-    (NOTIFS.length?'<button class="small" onclick="deleteAllNotifications()">🗑️ Borrar todas</button>':'') +
-    '<button class="notifclose" onclick="closeModal()" aria-label="Cerrar">✕</button></div>' +
-    '<div id="notif-list">'+notifListHtml()+'</div>');
-  await sb.from('notifications').update({ is_read:true }).eq('user_id',ME.id).eq('is_read',false);
+  // Abrir el panel NO marca nada como leído: solo clic, borrar o el botón.
+  openModal(notifPanelHtml());
+}
+async function markAllNotificationsRead(){
+  const { error } = await sb.from('notifications').update({ is_read:true })
+    .eq('user_id',ME.id).eq('is_read',false);
+  if(error) return toast(error.message);
   NOTIFS.forEach(n=>n.is_read = true);
-  UNREAD_NOTIFS = 0; renderNav();
-  const bell = document.querySelector('.bell .badge'); if(bell) bell.remove();
+  UNREAD_NOTIFS = 0; updateBellBadge();
+  const sheet = document.querySelector('#modal .sheet');
+  if(sheet) sheet.innerHTML = notifPanelHtml();
+  toast('✔️ Todas marcadas como leídas.');
+}
+async function markNotificationRead(n){
+  if(!n || n.is_read) return;
+  const { error } = await sb.from('notifications').update({ is_read:true })
+    .eq('id',n.id).eq('user_id',ME.id);
+  if(error) return;
+  n.is_read = true;
+  UNREAD_NOTIFS = Math.max(0, UNREAD_NOTIFS-1);
+  updateBellBadge();
 }
 async function deleteNotification(id){
+  const target = NOTIFS.find(n=>n.id===id);
   const { error } = await sb.from('notifications').delete().eq('id',id).eq('user_id',ME.id);
   if(error) return toast(error.message);
+  if(target && !target.is_read){
+    UNREAD_NOTIFS = Math.max(0, UNREAD_NOTIFS-1); updateBellBadge();
+  }
   NOTIFS = NOTIFS.filter(n=>n.id!==id);
-  const list = document.getElementById('notif-list');
-  if(list) list.innerHTML = notifListHtml();
+  const sheet = document.querySelector('#modal .sheet');
+  if(sheet) sheet.innerHTML = notifPanelHtml();
   toast('🗑️ Notificación borrada.');
 }
 function deleteAllNotifications(){
@@ -3112,8 +3401,9 @@ function deleteAllNotifications(){
     const { error } = await sb.from('notifications').delete().eq('user_id',ME.id);
     if(error) return toast(error.message);
     NOTIFS = [];
-    const list = document.getElementById('notif-list');
-    if(list) list.innerHTML = notifListHtml();
+    UNREAD_NOTIFS = 0; updateBellBadge();
+    const sheet = document.querySelector('#modal .sheet');
+    if(sheet) sheet.innerHTML = notifPanelHtml();
     toast('🗑️ Notificaciones borradas.');
   });
 }
@@ -3132,6 +3422,7 @@ function focusPost(postId){
 }
 async function openNotification(id){
   const n = NOTIFS.find(x=>x.id===id); if(!n) return;
+  await markNotificationRead(n); // solo el clic la marca leída
   closeModal();
   const view = n.target_view, tid = n.target_id;
   if(view==='chat' && tid) return go('chat', tid);
@@ -3196,14 +3487,39 @@ async function renderAdmin(){
       '<button class="small" onclick="resolveReport(\''+r.id+'\',\''+r.target_type+'\',\''+r.target_id+'\',false)">Resolver sin borrar</button></div>').join('')
       || '<div class="card mut">Ninguno.</div>') +
     '<h3 style="margin:14px">👥 Usuarios ('+Object.keys(PROFILES).length+')</h3>' +
-    Object.values(PROFILES).map(p=>userCard(p,
+    '<div class="card"><input id="admin-user-search" placeholder="🔍 Buscar usuario por nombre o ID…" ' +
+    'oninput="filterAdminUsers(this.value)" style="margin:0"></div>' +
+    '<div id="admin-users-list">'+adminUsersHtml('')+'</div>';
+  $('#view').innerHTML = html;
+}
+
+function adminUsersHtml(q){
+  q = (q||'').trim().toLowerCase();
+  const users = Object.values(PROFILES)
+    .filter(p=>!q || p.username.toLowerCase().includes(q) ||
+      String(p.player_id).toLowerCase().includes(q) ||
+      (p.country||'').toLowerCase().includes(q))
+    .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)); // registro reciente primero
+  if(!users.length) return '<div class="card mut">Sin usuarios para “'+esc(q)+'”.</div>';
+  return users.map(p=>{
+    const likes = Number(p.profile_likes_count)||0;
+    const rank = likeRank(likes).rank;
+    return userCard(p,
       '<span class="mut small">ID: '+esc(p.player_id)+(p.suspended?' · 🚫 Suspendido':'')+(p.is_super_admin?' · 👑 Super Admin':'')+'</span><br>' +
+      '<span class="mut small">'+rank.emoji+' '+likes.toLocaleString('es')+' likes de perfil · '+
+      (isOnline(p)?'🟢 En línea':'⚪ Desconectado')+
+      (p.created_at?' · 📅 Registrado: '+fmtDate(p.created_at):'')+'</span><br>' +
+      '<button class="small" onclick="openUser(\''+p.id+'\')">👤 Ver perfil</button> ' +
       (p.id!==ME.id
         ? '<button class="small" onclick="adminSuspend(\''+p.id+'\','+(!p.suspended)+')">'+(p.suspended?'Reactivar':'Suspender')+'</button> ' +
           '<button class="small" onclick="adminChangeId(\''+p.id+'\')">Cambiar ID</button> ' +
           '<button class="small" onclick="adminResetPassword(\''+p.id+'\')">Restablecer contraseña</button>'
-        : ''))).join('');
-  $('#view').innerHTML = html;
+        : ''));
+  }).join('');
+}
+function filterAdminUsers(q){
+  const box = document.getElementById('admin-users-list');
+  if(box) box.innerHTML = adminUsersHtml(q);
 }
 async function approveClan(clanId, approve){
   const clan = CLANS[clanId];
