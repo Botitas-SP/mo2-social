@@ -346,6 +346,11 @@ audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
 .attachmenu{position:absolute;left:0;bottom:58px;z-index:60;min-width:215px;padding:8px;border-radius:20px;background:linear-gradient(160deg,rgba(44,44,58,.98),rgba(16,16,22,.98) 65%,rgba(44,7,12,.98));border:1px solid color-mix(in srgb,var(--tc,#e50914) 55%,rgba(255,255,255,.3));box-shadow:0 22px 46px rgba(0,0,0,.78)}
 .attachmenu label{display:block;padding:12px 14px;border-radius:14px;cursor:pointer;font-weight:700;color:#fff}
 .attachmenu label:active,.attachmenu label:hover{background:rgba(255,255,255,.08)}
+.emojiwrap{position:relative;flex:0 0 auto}
+.emojipanel{position:absolute;left:-60px;bottom:60px;z-index:60;width:min(336px,calc(100vw - 24px));max-height:262px;overflow-y:auto;padding:10px;border-radius:20px;background:linear-gradient(160deg,rgba(44,44,58,.98),rgba(16,16,22,.98) 65%,rgba(44,7,12,.98));border:1px solid color-mix(in srgb,var(--tc,#e50914) 55%,rgba(255,255,255,.3));box-shadow:0 22px 46px rgba(0,0,0,.78);display:grid;grid-template-columns:repeat(8,1fr);gap:2px;scrollbar-width:thin}
+.emojipanel::-webkit-scrollbar{width:5px}.emojipanel::-webkit-scrollbar-thumb{background:rgba(229,9,20,.55);border-radius:999px}
+.emojipanel button{background:none;border:0;box-shadow:none;font-size:1.45rem;line-height:1.15;padding:7px 0;border-radius:12px;cursor:pointer;color:#fff}
+.emojipanel button:active,.emojipanel button:hover{background:rgba(255,255,255,.12)}
 .picker{display:flex;gap:4px;background:linear-gradient(145deg,#2e2e3c,#17171f);border:1px solid var(--line);border-radius:999px;padding:6px;margin-top:8px;width:fit-content;box-shadow:0 12px 26px rgba(0,0,0,.55)}
 .picker button{font-size:1.35rem;background:none;border:0;padding:4px 8px;border-radius:999px;box-shadow:none}
 .msg{position:relative;max-width:84%;padding:11px 44px 11px 14px;border-radius:22px 22px 22px 8px;margin:6px 0;background:linear-gradient(155deg,#2c2c3a,#191922);border:1px solid var(--line);box-shadow:0 10px 22px rgba(0,0,0,.45)}
@@ -1003,6 +1008,7 @@ document.addEventListener('click', e=>{
 document.addEventListener('click', e=>{
   if(!e.target.closest('.dotswrap')) closeAllDots();
   if(!e.target.closest('.attachwrap')){ const am=document.getElementById('attach-menu'); if(am) am.classList.add('hidden'); }
+  if(!e.target.closest('.emojiwrap')){ const ep=document.getElementById('emoji-panel'); if(ep) ep.classList.add('hidden'); }
   const a = e.target.closest('[data-extlink]');
   if(a){ e.preventDefault(); confirmLink(a.dataset.extlink); }
 });
@@ -3670,6 +3676,9 @@ async function renderChat(convId, keepScroll){
         '<label for="chat-file">📷 Foto'+(ME.is_super_admin?' / Video':'')+'</label>' +
         '<label for="chat-audio-file">🎵 Audio o canción</label>' +
       '</div></div>' +
+      '<span class="emojiwrap">' +
+      '<button type="button" class="clipbtn" title="Emojis" onclick="toggleEmojiPanel(event)">😊</button>' +
+      '<div id="emoji-panel" class="emojipanel hidden">' + emojiPanelHtml() + '</div></span>' +
     '<input type="file" id="chat-file" class="hiddenfile" accept="'+(ME.is_super_admin?'image/*,video/*':'image/*')+'" onchange="showFileName(this);closeAttachMenu()">' +
     '<input type="file" id="chat-audio-file" class="hiddenfile" accept="audio/*" onchange="sendAudioFile(\''+conv.id+'\',this)">' +
     '<span class="filename" id="chat-file-name" style="margin:0;max-width:90px"></span>' +
@@ -4491,12 +4500,46 @@ function initChatCall(conv, eligible, title){
 
 function toggleAttachMenu(ev){
   if(ev) ev.stopPropagation();
+  closeEmojiPanel();
   const m = document.getElementById('attach-menu');
   if(m) m.classList.toggle('hidden');
 }
 function closeAttachMenu(){
   const m = document.getElementById('attach-menu');
   if(m) m.classList.add('hidden');
+}
+/* ===== EMOJIS DEL CHAT (panel predeterminado, sin librerías) ===== */
+const CHAT_EMOJIS = ['😀','😁','😂','🤣','😊','😍','😘','😎',
+  '🤩','🥳','😏','😌','😴','🤔','😐','🙄',
+  '😬','🤯','🥺','😢','😭','😤','😡','😅',
+  '😉','🫡','💀','👍','👎','👏','🙌','🙏',
+  '💪','🤝','👊','✌️','🤟','👀','🔥','❤️',
+  '🧡','💛','💚','💙','💜','🖤','💯','⭐',
+  '🎮','🚗','🏎️','💨','🏆','🥇','🎉','🎊',
+  '🍕','🍔','🌮','🍺','⚽','🏀','🎧','🎲'];
+function emojiPanelHtml(){
+  return CHAT_EMOJIS.map(e=>'<button type="button" onclick="insertEmoji(\''+e+'\')">'+e+'</button>').join('');
+}
+function toggleEmojiPanel(ev){
+  if(ev) ev.stopPropagation();
+  closeAttachMenu();
+  const p = document.getElementById('emoji-panel');
+  if(p) p.classList.toggle('hidden');
+}
+function closeEmojiPanel(){
+  const p = document.getElementById('emoji-panel');
+  if(p) p.classList.add('hidden');
+}
+function insertEmoji(emoji){
+  const el = document.getElementById('chat-body');
+  if(!el) return;
+  const start = el.selectionStart!=null ? el.selectionStart : el.value.length;
+  const end = el.selectionEnd!=null ? el.selectionEnd : el.value.length;
+  el.value = el.value.slice(0,start) + emoji + el.value.slice(end);
+  const pos = start + emoji.length;
+  el.focus();
+  try{ el.setSelectionRange(pos,pos); }catch(e){}
+  el.dispatchEvent(new Event('input',{bubbles:true})); // conserva borrador y «escribiendo…»
 }
 async function sendAudioFile(convId, input){
   closeAttachMenu();
@@ -4529,6 +4572,7 @@ async function sendAudioFile(convId, input){
 }
 async function sendMessage(convId){
   if(ticketBlockToast(convId)) return;
+  closeEmojiPanel();
   const body = $('#chat-body').value.trim();
   const file = $('#chat-file').files[0];
   if(!body && !file) return;
@@ -5340,9 +5384,29 @@ function registerClanForm(){
     '<div class="row"><button class="primary" onclick="submitClan()">Enviar petición</button>' +
     '<button onclick="closeModal()">'+t('cancel')+'</button></div></div>');
 }
+/* Nombre de clan normalizado para comparar duplicados:
+   minúsculas, sin acentos, espacios recortados y colapsados. */
+function normClanName(s){
+  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().trim().replace(/\s+/g,' ');
+}
+/* Busca un clan (aprobado o pendiente, nunca rechazado) cuyo nombre
+   normalizado sea igual al dado. excludeId ignora un clan (al aprobar). */
+async function findClanNameClash(name, excludeId, approvedOnly){
+  const target = normClanName(name);
+  if(!target) return null;
+  const res = await sb.from('clans').select('id,name,status').neq('status','rejected');
+  const rows = ((!res.error && res.data) ? res.data : Object.values(CLANS))
+    .filter(c=>c.status!=='rejected');
+  return rows.find(c=>c.id!==excludeId && (!approvedOnly || c.status==='approved')
+    && normClanName(c.name)===target) || null;
+}
 async function submitClan(){
   const name=$('#cl-name').value.trim(), tag=$('#cl-tag').value.trim();
   if(!name||!tag) return toast('Escribe nombre e iniciales del clan.');
+  // Sin nombres repetidos: ni contra clanes existentes ni contra peticiones pendientes.
+  const clash = await findClanNameClash(name);
+  if(clash) return toast('Ya existe un clan con un nombre similar: «'+clash.name+'». Elige otro nombre para tu clan.');
   try{
     let flag=null, bg=null; const file=$('#cl-flag').files[0];
     if(file) flag=(await uploadMedia(file,400)).url;
@@ -5352,7 +5416,11 @@ async function submitClan(){
       name, tag, flag_url:flag, description:$('#cl-desc').value.trim(),
       theme_color:$('#cl-color').value, bg_image_url:bg, leader_id:ME.id, status:'pending'
     }).select().single();
-    if(error) throw error;
+    if(error){
+      if(/clans_name_norm_unique|duplicate key/i.test(error.message||''))
+        return toast('Ya existe un clan con un nombre similar: «'+name+'». Elige otro nombre para tu clan.');
+      throw error;
+    }
     const admin = Object.values(PROFILES).find(p=>p.is_super_admin);
     if(admin) await notify(admin.id,'clan_request','Nueva petición de clan: '+name+' ['+tag+']','De '+ME.username,'admin',newClan.id);
     closeModal(); toast('✅ Petición enviada al administrador.');
@@ -6085,6 +6153,9 @@ function filterAdminUsers(q){
 async function approveClan(clanId, approve){
   const clan = CLANS[clanId];
   if(approve){
+    // No aprobar un segundo clan con el mismo nombre (normalizado) que uno ya aprobado.
+    const clash = await findClanNameClash(clan.name, clanId, true);
+    if(clash) return toast('No se puede aprobar: ya existe un clan con un nombre similar: «'+clash.name+'».');
     await sb.from('clans').update({ status:'approved' }).eq('id',clanId);
     await sb.from('clan_members').upsert(
       { clan_id:clanId, user_id:clan.leader_id, role:'leader', status:'accepted' },
