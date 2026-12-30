@@ -377,6 +377,9 @@ audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
 .clipbtn:active{transform:scale(.94)}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:1.1rem;padding:6px;box-shadow:none}
 .pw input{padding-right:46px}
+.pwmeter{height:8px;border-radius:99px;background:rgba(255,255,255,.12);margin:8px 2px 2px;overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+.pwmeter-fill{height:100%;width:0;border-radius:99px;transition:width .25s ease,background .25s ease}
+.pwmeter-label{margin:0 2px 6px;min-height:1em}
 .tabs{display:flex;gap:8px;margin:12px;flex-wrap:wrap}
 .tabs button.on{background:linear-gradient(135deg,#ff2b36,#8f040d);color:#fff;font-weight:800}
 .authbox{max-width:440px;margin:0 auto;padding:18px}
@@ -1044,9 +1047,42 @@ function dotsHtml(id, items){
   return '<div class="dotswrap"><button class="dotsbtn" aria-label="Opciones" onclick="event.stopPropagation();toggleDots(\''+id+'\',this)">⋮</button>' +
     '<div class="dotsmenu hidden" id="'+id+'">'+items+'</div></div>';
 }
-function pwField(id, label, autocomplete){
-  return '<label>'+esc(label)+'</label><div class="pw"><input type="password" id="'+id+'" autocomplete="'+(autocomplete||'current-password')+'">'+
-    '<button type="button" aria-label="Mostrar u ocultar contraseña" onclick="togglePw(\''+id+'\',this)">👁️</button></div>';
+function pwField(id, label, autocomplete, attrs, meterId){
+  return '<label>'+esc(label)+'</label><div class="pw"><input type="password" id="'+id+'" autocomplete="'+(autocomplete||'current-password')+'"'+(attrs||'')+
+    (meterId?' oninput="updatePwMeter(\''+id+'\',\''+meterId+'\')"':'')+'>'+
+    '<button type="button" aria-label="Mostrar u ocultar contraseña" onclick="togglePw(\''+id+'\',this)">👁️</button></div>' +
+    (meterId?pwMeterHtml(meterId):'');
+}
+/* ===== REGLA DE CONTRASEÑA (v53): 6 a 10 caracteres al registrar y al
+   cambiar. Las contraseñas viejas NO se tocan: el login sigue igual. ===== */
+const PW_MIN = 6, PW_MAX = 10;
+const PW_RULE_MSG = 'La contraseña debe tener de 6 a 10 caracteres.';
+function pwRuleOk(pw){ return typeof pw==='string' && pw.length>=PW_MIN && pw.length<=PW_MAX; }
+/* Barra «Contraseña segura»: se llena según la variedad de caracteres.
+   Solo letras = débil (roja) · letras+números = media (ámbar) ·
+   letras+números+símbolo o mayúsculas mezcladas = segura (verde). */
+function pwMeterHtml(mid){
+  return '<div class="pwmeter"><div class="pwmeter-fill" id="'+mid+'-fill"></div></div>' +
+    '<div class="pwmeter-label mut small" id="'+mid+'-label"></div>';
+}
+function pwStrength(pw){
+  if(!pw) return { pct:0, color:'', label:'' };
+  const variety = (/[a-záéíóúñ]/.test(pw)?1:0) + (/[A-ZÁÉÍÓÚÑ]/.test(pw)?1:0) +
+    (/[0-9]/.test(pw)?1:0) + (/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(pw)?1:0);
+  if(pw.length < PW_MIN || variety <= 1)
+    return { pct:30, color:'#ff2b36', label:'🔴 Débil' + (pw.length<PW_MIN ? ' · muy corta (mínimo '+PW_MIN+' caracteres)' : '') };
+  if(variety === 2) return { pct:65, color:'#ffb02e', label:'🟠 Media' };
+  return { pct:100, color:'#35d465', label:'🟢 Segura' };
+}
+function updatePwMeter(inputId, mid){
+  const input = document.getElementById(inputId);
+  const fill = document.getElementById(mid+'-fill');
+  const label = document.getElementById(mid+'-label');
+  if(!fill || !label) return;
+  const s = pwStrength(input ? input.value : '');
+  fill.style.width = s.pct + '%';
+  fill.style.background = s.color;
+  label.textContent = s.label ? ('Contraseña: ' + s.label) : '';
 }
 function togglePw(id, btn){ const i=document.getElementById(id); i.type = i.type==='password'?'text':'password'; btn.textContent = i.type==='password'?'👁️':'🙈'; }
 function fmtDate(d){ try{ return new Date(d).toLocaleString(); }catch(e){ return ''; } }
@@ -1136,8 +1172,9 @@ function renderAuth(){
         '<div class="notice warn">⚠️ '+esc(TXT.idWarn)+'</div>' +
         '<label>'+t('username')+'</label><input id="a-username">' +
         '<label>'+t('country')+'</label><select id="a-country" onchange="countryChanged(this.value)">'+countryOpts+'</select>' +
-        pwField('a-password', t('password'), 'new-password') +
-        pwField('a-password2', t('password')+' (repetir)', 'new-password')
+        pwField('a-password', t('password'), 'new-password', ' maxlength="10"', 'reg-pw-meter') +
+        '<div class="mut small">La contraseña debe tener de 6 a 10 caracteres.</div>' +
+        pwField('a-password2', t('password')+' (repetir)', 'new-password', ' maxlength="10"')
       : '<label>ID de MadOut 2</label><input id="a-playerid" autocomplete="username">' +
         pwField('a-password', t('password'))) +
     '<div class="notice">🔐 '+esc(TXT.pwWarn)+'</div>' +
@@ -1165,7 +1202,10 @@ async function submitAuth(){
   const playerId = $('#a-playerid').value.trim();
   const password = $('#a-password').value;
   if(!playerId) return toast('Escribe tu ID de MadOut 2.');
-  if(password.length < 6) return toast('La contraseña debe tener al menos 6 caracteres.');
+  if(authMode==='register'){
+    // Regla v53: al registrar, la contraseña debe tener de 6 a 10 caracteres.
+    if(!pwRuleOk(password)) return toast(PW_RULE_MSG);
+  } else if(password.length < 6) return toast('La contraseña debe tener al menos 6 caracteres.');
   try{
     if(authMode==='register'){
       const username = $('#a-username').value.trim();
@@ -5717,10 +5757,17 @@ async function renderSettings(){
     '<label>'+t('language')+'</label><select id="pf-lang">'+Object.keys(LANGS).map(l=>'<option value="'+l+'"'+(l===LANG?' selected':'')+'>'+LANGS[l]+'</option>').join('')+'</select>' +
     '<button class="small" onclick="saveLanguage()">'+t('save')+' '+t('language')+'</button>' +
     '<h4>🔐 '+t('changePassword')+'</h4>' +
-    pwField('pw-current', t('currentPassword')) + pwField('pw-new', t('newPassword'), 'new-password') +
-    pwField('pw-new2', t('newPassword')+' (repetir)', 'new-password') +
+    pwField('pw-current', t('currentPassword')) + pwField('pw-new', t('newPassword'), 'new-password', ' maxlength="10"', 'set-pw-meter') +
+    '<div class="mut small">La contraseña nueva debe tener de 6 a 10 caracteres.</div>' +
+    pwField('pw-new2', t('newPassword')+' (repetir)', 'new-password', ' maxlength="10"') +
     '<div class="notice">🔐 '+esc(TXT.pwWarn)+'</div>' +
     '<button class="small primary" onclick="changePassword()">'+t('changePassword')+'</button>' +
+    (p.is_super_admin
+      ? '<h4>🆔 Mi ID de jugador</h4>' +
+        '<div class="notice warn">⚠️ Solo tú, como Super Admin, puedes cambiar tu propio ID. Al cambiarlo, tu acceso cambia: entrarás con tu ID NUEVO y tu misma contraseña; el ID anterior dejará de servir para entrar.</div>' +
+        '<label>Mi ID de jugador</label><input id="pf-myid" value="'+esc(p.player_id)+'">' +
+        '<button class="small primary" onclick="changeMyId()">Cambiar mi ID</button>'
+      : '') +
     '<h4>📱 Instalar app</h4>' +
     '<button class="small primary" onclick="installApp()">📱 Instalar app</button>' +
     '<div class="mut small">Android: toca «Instalar app» o menú ⋮ del navegador → «Instalar aplicación». ' +
@@ -5777,12 +5824,67 @@ async function saveLanguage(){
 }
 async function changePassword(){
   const current = $('#pw-current').value, next = $('#pw-new').value;
-  if(next.length<6) return toast('La nueva contraseña debe tener al menos 6 caracteres.');
+  if(!pwRuleOk(next)) return toast(PW_RULE_MSG);
   if(next !== $('#pw-new2').value) return toast('Las contraseñas nuevas no coinciden.');
   const { error:reauth } = await sb.auth.signInWithPassword({ email:emailForId(ME.player_id), password:current });
   if(reauth) return toast('La contraseña actual no es correcta.');
   const { error } = await sb.auth.updateUser({ password:next });
   toast(error ? error.message : '✅ Contraseña cambiada.');
+}
+
+/* ===== CAMBIAR ID DE JUGADOR (v53) =====
+   Cambiar el player_id en profiles NO basta: el acceso deriva el
+   correo interno del ID (emailForId), así que el correo de Supabase
+   Auth debe cambiar al mismo tiempo. Eso solo puede hacerlo la Edge
+   Function «change-player-id» (usa la llave maestra en el servidor).
+   Si la función aún no está desplegada, se avisa y no se toca nada. */
+async function callChangePlayerId(targetUserId, newPlayerId){
+  let res;
+  try{
+    res = await sb.functions.invoke('change-player-id', {
+      body:{ target_user_id:targetUserId, new_player_id:newPlayerId } });
+  }catch(e){
+    throw new Error('⚠️ El cambio de ID todavía no está activo en el servidor. Falta activarlo; avísale al Administrador.');
+  }
+  const { data, error } = res || {};
+  if(error){
+    let status = 0, serverMsg = '';
+    try{
+      if(error.context && typeof error.context.status === 'number') status = error.context.status;
+      if(error.context && typeof error.context.clone === 'function'){
+        const body = await error.context.clone().json().catch(()=>null);
+        if(body && body.error) serverMsg = String(body.error);
+      }
+    }catch(e){}
+    if(status === 404 || /not found/i.test(error.message || ''))
+      throw new Error('⚠️ El cambio de ID todavía no está activo en el servidor. Falta activarlo; avísale al Administrador.');
+    throw new Error(serverMsg || error.message || 'No se pudo cambiar el ID.');
+  }
+  if(data && data.error) throw new Error(String(data.error));
+  if(!data || data.ok !== true) throw new Error('No se pudo cambiar el ID.');
+  return data;
+}
+/* Solo Super Admin (el campo solo se muestra a él en Ajustes): se
+   cambia su PROPIO ID y desde ese momento entra con el nuevo. */
+async function changeMyId(){
+  if(!ME || !ME.is_super_admin) return;
+  const input = $('#pf-myid');
+  const newId = input ? input.value.trim() : '';
+  if(!newId) return toast('Escribe tu nuevo ID de jugador.');
+  if(newId === ME.player_id) return toast('Ese ya es tu ID actual.');
+  confirmAction('Tu ID cambiará de '+ME.player_id+' a '+newId+'. Desde ese momento entrarás con el ID nuevo y tu misma contraseña.', async ()=>{
+    try{
+      await callChangePlayerId(ME.id, newId);
+      const oldId = ME.player_id;
+      ME.player_id = newId;
+      if(PROFILES[ME.id]) PROFILES[ME.id].player_id = newId;
+      // La cuenta guardada de este dispositivo apuntaba al ID viejo: se quita
+      // para que el «Cambiar de cuenta» no ofrezca un acceso que ya no existe.
+      try{ setSavedAccounts(getSavedAccounts().filter(a=>String(a.player_id)!==String(oldId))); }catch(e){}
+      toast('✅ Tu ID ahora es '+newId+'. Entra con ese ID y tu misma contraseña.');
+      renderApp();
+    }catch(e){ toast(e.message || 'No se pudo cambiar el ID.'); }
+  });
 }
 
 /* ===== NOTIFICACIONES ===== */
@@ -6023,21 +6125,29 @@ async function adminSuspend(userId, suspend){
 async function adminChangeId(userId){
   const p = PROFILES[userId];
   const newId = prompt('Nuevo ID de MadOut 2 para '+p.username+' (actual: '+p.player_id+')', p.player_id);
-  if(!newId || newId===p.player_id) return;
-  const { error } = await sb.rpc('admin_change_player_id', { p_user:userId, p_new_id:newId.trim() });
-  toast(error ? error.message : '✅ ID cambiado. El usuario entra ahora con el ID nuevo.');
+  if(!newId || newId.trim()===p.player_id) return;
+  const nid = newId.trim();
+  try{
+    // Pasa por la Edge Function: actualiza profiles Y el correo interno
+    // de Auth, para que el usuario entre con su ID nuevo y su misma
+    // contraseña (antes solo cambiaba profiles y el acceso se rompía).
+    await callChangePlayerId(userId, nid);
+    if(PROFILES[userId]) PROFILES[userId].player_id = nid;
+    if(ME && ME.id===userId) ME.player_id = nid;
+    toast('✅ ID cambiado. El usuario entra ahora con el ID nuevo y su misma contraseña.');
+  }catch(e){ toast(e.message || 'No se pudo cambiar el ID.'); }
   refreshView();
 }
 function adminResetPassword(userId){
   const p = PROFILES[userId];
   openModal('<h2>🔐 Restablecer contraseña</h2><p>'+esc(p.username)+' · ID: '+esc(p.player_id)+'</p>' +
-    pwField('admin-new-pw','Nueva contraseña','new-password') +
+    pwField('admin-new-pw','Nueva contraseña','new-password', ' maxlength="10"', 'admin-pw-meter') +
     '<div class="row"><button class="primary" onclick="submitAdminReset(\''+userId+'\')">Restablecer</button>' +
     '<button onclick="closeModal()">'+t('cancel')+'</button></div>');
 }
 function submitAdminReset(userId){
   const pw = $('#admin-new-pw').value;
-  if(pw.length<6) return toast('La contraseña debe tener al menos 6 caracteres.');
+  if(!pwRuleOk(pw)) return toast(PW_RULE_MSG);
   confirmAction('Se cambiará la contraseña de este usuario por la nueva que escribiste.', async ()=>{
     const { error } = await sb.rpc('admin_set_password', { p_user:userId, p_new_password:pw });
     if(error) return toast(error.message);
