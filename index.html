@@ -4758,6 +4758,11 @@ function toggleMuteSection(){
   MUTE_SECTION_OPEN = !MUTE_SECTION_OPEN;
   renderPushPrefs();
 }
+let PREFS_SECTION_OPEN = false;
+function togglePrefsSection(){
+  PREFS_SECTION_OPEN = !PREFS_SECTION_OPEN;
+  renderPushPrefs();
+}
 function pushPrefsHtml(){
   if(!ME) return '';
   const p = PUSH_PREFS || loadLocalPushPrefs();
@@ -4783,8 +4788,10 @@ function pushPrefsHtml(){
     '<div class="sndrow"><select class="snd-select" onchange="setNotifSound(this.value)">' +
     opts + '</select>' +
     '<button class="small" onclick="previewNotifSound(this)">' + t('sndListen') + '</button></div>' +
-    '<h4 style="margin-top:12px">🔔 ' + t('prefsTitle') + '</h4>' +
-    '<div class="mut small">' + t('prefsNote') + '</div>' + toggles +
+    '<h4 style="margin-top:12px;cursor:pointer" onclick="togglePrefsSection()">🔔 ' + t('prefsTitle') +
+    ' <span style="float:right">' + (PREFS_SECTION_OPEN ? '▾' : '▸') + '</span></h4>' +
+    '<div class="prefs-list"' + (PREFS_SECTION_OPEN ? '' : ' style="display:none"') + '>' +
+    '<div class="mut small">' + t('prefsNote') + '</div>' + toggles + '</div>' +
     '<h4 style="margin-top:12px;cursor:pointer" onclick="toggleMuteSection()">🔇 ' + t('muteTitle') +
     (people.length ? ' (' + people.length + ')' : '') +
     ' <span style="float:right">' + (MUTE_SECTION_OPEN ? '▾' : '▸') + '</span></h4>' +
