@@ -403,10 +403,42 @@ header.top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellip
 .adminlikes input{max-width:100%}
 .notifhead{max-width:100%}
 #snow-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:2000;pointer-events:none}
+/* SEO landing (v35): contenido real visible sin JavaScript para buscadores.
+   La app lo oculta al arrancar (display:none en el script principal), así
+   que no cambia la experiencia de los usuarios. */
+#seo-landing{max-width:680px;margin:0 auto;padding:28px 16px 8px;line-height:1.55}
+#seo-landing .seo-card{background:linear-gradient(160deg,rgba(42,42,54,.92),rgba(18,18,24,.94) 55%,rgba(32,8,12,.92));border:1px solid rgba(232,234,240,.20);border-radius:26px;padding:24px 20px;box-shadow:0 16px 36px rgba(0,0,0,.55)}
+#seo-landing img{width:84px;height:84px;object-fit:cover;border-radius:50%;border:2px solid var(--silver);display:block;margin:0 auto 10px}
+#seo-landing h1{font-size:1.5rem;line-height:1.25;margin:6px 0 10px;text-align:center}
+#seo-landing h1 span{color:var(--red2)}
+#seo-landing h2{font-size:1.08rem;margin:18px 0 6px}
+#seo-landing p{color:var(--mut);margin:8px 0}
+#seo-landing ul{color:var(--mut);margin:8px 0;padding-left:22px}
+#seo-landing li{margin:5px 0}
+#seo-landing .seo-by{text-align:center;color:var(--txt);font-weight:700;margin-top:16px}
 </style>
 </head>
 <body>
 <canvas id="snow-canvas" aria-hidden="true"></canvas>
+<main id="seo-landing">
+  <div class="seo-card">
+    <img src="logo.jpg" alt="Logotipo de MO2 Social by botitasof" width="84" height="84">
+    <h1>MO2 Social — <span>Red social de la comunidad MadOut 2</span></h1>
+    <p>MO2 Social es la red social creada para los jugadores de MadOut 2. Aquí la comunidad se reúne fuera del juego para compartir sus mejores momentos, conocer a otros jugadores, organizarse en clanes y mantenerse en contacto en todo momento.</p>
+    <p>Publica tus fotos y capturas, sube historias, reacciona y comenta las publicaciones de los demás, y entérate al instante de todo lo que pasa en la comunidad con las notificaciones en tiempo real.</p>
+    <h2>Lo que puedes hacer en MO2 Social</h2>
+    <ul>
+      <li>Publicar fotos e historias y compartirlas con toda la comunidad.</li>
+      <li>Chatear en tiempo real con tus amigos, con mensajes de texto, fotos y notas de voz.</li>
+      <li>Crear o unirte a clanes, y formar alianzas con otros clanes.</li>
+      <li>Agregar amigos, seguir su actividad y ver quién está en línea.</li>
+      <li>Recibir notificaciones de mensajes, comentarios, reacciones y avisos de tu clan, incluso en tu celular.</li>
+    </ul>
+    <h2>Registro fácil, solo con tu ID de jugador</h2>
+    <p>Para crear tu cuenta solo necesitas tu ID de jugador de MadOut 2, un nombre de usuario y una contraseña. Sin correos complicados: te registras en segundos y puedes entrar desde cualquier celular o computadora, e instalar MO2 Social como aplicación.</p>
+    <p class="seo-by">MO2 Social by botitasof 💎</p>
+  </div>
+</main>
 <div id="app"></div>
 <nav class="bottom hidden" id="bottomnav"></nav>
 <div id="modal"></div>
@@ -414,6 +446,10 @@ header.top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellip
 <div id="toast"></div>
 <script>
 'use strict';
+/* SEO landing (v35): el contenido para buscadores vive en #seo-landing y es
+   visible solo sin JavaScript; al arrancar la app se oculta de inmediato
+   para no alterar la experiencia. */
+(function(){ var sl = document.getElementById('seo-landing'); if(sl) sl.style.display = 'none'; })();
 /* ===== CONFIGURACIÓN (reemplazar al conectar el proyecto Supabase) ===== */
 const SUPABASE_URL = 'https://otyailrwpuixnmoyyiln.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_6_KgZakECm-tadIprHtuEQ_idgk3Be4';
