@@ -122,9 +122,15 @@ header.top .menuwrap{margin-left:0;z-index:70}
 header.top .menubtn{width:46px;height:46px;font-size:1.15rem}
 .badge{position:absolute;top:-4px;right:-2px;background:linear-gradient(135deg,#ff2b36,#a3040e);color:#fff;font-size:.68rem;font-weight:800;border-radius:999px;padding:2px 7px;box-shadow:0 0 12px rgba(255,43,54,.85)}
 nav.bottom{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;background:linear-gradient(145deg,rgba(38,38,50,.96),rgba(14,14,19,.97) 60%,rgba(52,6,11,.96));border:1px solid rgba(232,234,240,.28);border-radius:999px;box-shadow:0 18px 40px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.18);display:flex;padding:6px;backdrop-filter:blur(12px)}
-nav.bottom button{flex:1;background:none;border:0;border-radius:999px;padding:9px 2px;font-size:.76rem;color:var(--mut);position:relative;box-shadow:none;transition:background .2s ease,color .2s ease,transform .15s ease}
-nav.bottom button.on{color:#fff;font-weight:800;background:linear-gradient(135deg,#ff2b36,#8f040d);box-shadow:0 8px 20px rgba(229,9,20,.5),inset 0 1px 0 rgba(255,255,255,.4)}
-nav.bottom .nb{position:absolute;top:2px;right:calc(50% - 24px);background:linear-gradient(135deg,#ff2b36,#a3040e);color:#fff;font-size:.65rem;font-weight:800;border-radius:999px;padding:1px 6px;box-shadow:0 0 10px rgba(255,43,54,.9)}
+nav.bottom button{flex:1;background:none;border:0;border-radius:999px;padding:6px 2px 5px;font-size:.76rem;color:var(--mut);position:relative;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:2px;transition:background .2s ease,color .2s ease,transform .15s ease}
+/* Íconos de la barra inferior en círculos 3D (v41): degradado, brillo radial
+   y sombra con relieve, igual que los botones de llamada. */
+nav.bottom .navic{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;font-size:1.22rem;line-height:1;color:#fff;border:1.2px solid rgba(255,255,255,.28);background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.38),rgba(255,255,255,0) 48%),linear-gradient(145deg,#4b4b5e,#23232e 55%,#141419);box-shadow:0 5px 12px rgba(0,0,0,.5),inset 0 2px 3px rgba(255,255,255,.35),inset 0 -3px 5px rgba(0,0,0,.35);text-shadow:0 1px 3px rgba(0,0,0,.55);transition:transform .15s ease,box-shadow .2s ease,background .2s ease}
+nav.bottom button:active .navic{transform:scale(.92)}
+nav.bottom .navlab{font-size:.72rem;line-height:1.1}
+nav.bottom button.on{color:#fff;font-weight:800;background:radial-gradient(ellipse 70% 90% at 50% 0%,rgba(229,9,20,.20),rgba(229,9,20,0) 70%);box-shadow:none}
+nav.bottom button.on .navic{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(145deg,#ff5961,#e50914 52%,#7d030b);border-color:rgba(255,255,255,.55);box-shadow:0 6px 16px rgba(0,0,0,.55),0 0 16px rgba(229,9,20,.75),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 6px rgba(0,0,0,.3);transform:scale(1.07)}
+nav.bottom .nb{position:absolute;top:0;right:calc(50% - 27px);z-index:2;background:linear-gradient(135deg,#ff2b36,#a3040e);color:#fff;font-size:.65rem;font-weight:800;border-radius:999px;padding:1px 6px;box-shadow:0 0 10px rgba(255,43,54,.9)}
 .avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;background:var(--panel2);border:2px solid var(--silver);box-shadow:0 0 0 2px rgba(229,9,20,.65),0 8px 18px rgba(0,0,0,.55);flex:none}
 .avatar.big{width:98px;height:98px;border-width:3px}
 .avatarwrap{position:relative;display:inline-flex;flex:none;line-height:0}
@@ -200,13 +206,13 @@ img.postimg{cursor:zoom-in}
 .callbtn.hangup{width:70px;height:70px;font-size:1.8rem;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.6),rgba(255,255,255,0) 46%),linear-gradient(145deg,#ff6b5e,#e50914 52%,#8f040e);border-color:rgba(255,255,255,.55);box-shadow:0 10px 24px rgba(0,0,0,.6),0 0 20px rgba(229,9,20,.55),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -5px 8px rgba(0,0,0,.35)}
 .callbtn.hangup>span{display:inline-block;transform:rotate(135deg)}
 /* Botones de llamada de la cabecera del chat: circulares 3D con brillo */
-.callfab{width:42px;height:42px;min-width:42px;border-radius:50%!important;font-size:1.15rem;padding:0!important;display:inline-flex;align-items:center;justify-content:center;color:#fff;border:1.5px solid rgba(255,255,255,.5);text-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer}
+.callfab{width:34px;height:34px;min-width:34px;border-radius:50%!important;font-size:.98rem;padding:0!important;display:inline-flex;align-items:center;justify-content:center;color:#fff;border:1.2px solid rgba(255,255,255,.5);text-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer}
 .callfab:active{transform:scale(.92)}
 /* 📞/📹 siguen el color de tema del chat (--tc del contenedor .themed;
    sin tema definido safeColor deja el rojo por defecto de la app). */
 .themed .callfab{color:#fff}
-.callfab.voice{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(145deg,color-mix(in srgb,var(--tc,#e50914) 58%,#fff),var(--tc,#e50914) 52%,color-mix(in srgb,var(--tc,#e50914) 42%,#000));box-shadow:0 5px 13px rgba(0,0,0,.5),0 0 13px color-mix(in srgb,var(--tc,#e50914) 60%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 6px rgba(0,0,0,.3)}
-.callfab.video{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(225deg,color-mix(in srgb,var(--tc,#e50914) 72%,#fff),var(--tc,#e50914) 48%,color-mix(in srgb,var(--tc,#e50914) 30%,#000));box-shadow:0 5px 13px rgba(0,0,0,.5),0 0 13px color-mix(in srgb,var(--tc,#e50914) 60%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 6px rgba(0,0,0,.3)}
+.callfab.voice{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(145deg,color-mix(in srgb,var(--tc,#e50914) 58%,#fff),var(--tc,#e50914) 52%,color-mix(in srgb,var(--tc,#e50914) 42%,#000));box-shadow:0 4px 10px rgba(0,0,0,.5),0 0 10px color-mix(in srgb,var(--tc,#e50914) 60%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -3px 5px rgba(0,0,0,.3)}
+.callfab.video{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(225deg,color-mix(in srgb,var(--tc,#e50914) 72%,#fff),var(--tc,#e50914) 48%,color-mix(in srgb,var(--tc,#e50914) 30%,#000));box-shadow:0 4px 10px rgba(0,0,0,.5),0 0 10px color-mix(in srgb,var(--tc,#e50914) 60%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -3px 5px rgba(0,0,0,.3)}
 .calljoin{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.6),rgba(255,255,255,0) 48%),linear-gradient(145deg,color-mix(in srgb,var(--tc,#e50914) 58%,#fff),var(--tc,#e50914) 52%,color-mix(in srgb,var(--tc,#e50914) 42%,#000))!important;border:1.5px solid rgba(255,255,255,.5)!important;color:#fff!important;box-shadow:0 4px 12px rgba(0,0,0,.5),0 0 12px color-mix(in srgb,var(--tc,#e50914) 55%,transparent),inset 0 2px 3px rgba(255,255,255,.5)}
 /* Botones circulares de la pantalla de llamada entrante */
 .callinc-actions{display:flex;justify-content:center;gap:34px;margin-top:20px}
@@ -285,6 +291,20 @@ audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
 .chat-layout .chatbox{flex:1 1 auto;height:auto;min-height:170px;max-height:none;padding-bottom:18px;scroll-padding-bottom:18px}
 .chat-layout .typingind,.chat-layout #reply-bar,.chat-layout .ticketclosed{flex:0 0 auto}
 .chat-layout .recpanel{position:static;flex:0 0 auto}
+/* Cabecera de chat compacta (v41): botones y título más chicos para que el
+   aviso de retención de mensajes (⏳ chatExpire) se vea completo, sin que la
+   cabecera lo tape ni lo corte. La tarjeta ya no se recorta: flex fijo y sin
+   tope de altura que esconda los avisos. */
+.chat-layout>.card.chathead{flex:0 0 auto;overflow:visible;max-height:none;padding:9px 11px;margin:8px 12px 6px;border-radius:20px}
+.chathead .row{gap:6px}
+.chathead .chatback{padding:5px 11px;font-size:.82rem}
+.chathead .chattitle{min-width:0}
+.chathead .chattitle b{display:block;font-size:.95rem;line-height:1.18;overflow-wrap:anywhere}
+.chathead .themebar{height:6px;margin-top:3px;box-shadow:0 3px 9px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.5)}
+.chathead .chatsettings{padding:5px 10px;font-size:.76rem;white-space:nowrap}
+.chathead .notice{padding:6px 10px;margin:6px 0 0;font-size:.78rem;line-height:1.32;border-radius:13px}
+.chathead .ticketbanner{padding:8px 10px;margin:6px 0 0;font-size:.82rem;border-radius:14px;max-height:22dvh;overflow-y:auto}
+.chathead .ticketbanner button{padding:6px 12px;font-size:.8rem}
 .chatbox{display:flex;flex-direction:column;height:54dvh;min-height:320px;max-height:620px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0 12px;padding:12px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(165deg,rgba(30,30,40,.72),rgba(12,12,16,.82));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 36px rgba(0,0,0,.45)}
 .chatbox::-webkit-scrollbar{width:6px}.chatbox::-webkit-scrollbar-thumb{background:rgba(229,9,20,.55);border-radius:999px}
 .composer{position:relative;flex:0 0 auto;z-index:5;background:rgba(10,10,13,.92);border:1px solid var(--line);border-radius:999px;margin:8px 12px;padding:8px;box-shadow:0 16px 34px rgba(0,0,0,.6);display:flex;gap:8px;align-items:center;backdrop-filter:blur(10px)}
@@ -1768,7 +1788,7 @@ function renderNav(){
   const nav = $('#bottomnav'); if(!ME){ nav.classList.add('hidden'); return; }
   updateBellBadge();
   nav.classList.remove('hidden');
-  const item = (v,icon,label,badge)=>'<button class="'+((VIEW===v||(v==='profile'&&VIEW==='settings'))?'on':'')+'" onclick="go(\''+v+'\')">'+icon+'<br>'+label+(badge?'<span class="nb">'+badge+'</span>':'')+'</button>';
+  const item = (v,icon,label,badge)=>'<button class="'+((VIEW===v||(v==='profile'&&VIEW==='settings'))?'on':'')+'" onclick="go(\''+v+'\')"><span class="navic">'+icon+'</span><span class="navlab">'+label+'</span>'+(badge?'<span class="nb">'+badge+'</span>':'')+'</button>';
   softSetHtml(nav, item('wall','🏠',t('wall')) + item('messages','💬',t('messages'),UNREAD_MSGS) +
     item('clans','🛡️',t('clans')) + item('friends','👥',t('friends')) + item('profile','👤',t('profile')));
 }
@@ -3142,10 +3162,10 @@ async function renderChat(convId, keepScroll){
       mutedNote = '🔇 Estás silenciado temporalmente en este clan.';
   }
   setViewHtml('<div class="themed chat-layout" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
-    '<div class="card"><div class="row"><button class="small" onclick="go(\'messages\')">←</button>' +
-    '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
+    '<div class="card chathead"><div class="row"><button class="small chatback" onclick="go(\'messages\')">←</button>' +
+    '<div class="chattitle" style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
     (callEligible?'<button class="small callfab voice" title="Llamada de voz" onclick="startCall(\''+conv.id+'\',\'voice\')">📞</button><button class="small callfab video" title="Videollamada" onclick="startCall(\''+conv.id+'\',\'video\')">📹</button>':'') +
-    (ticket?'':'<button class="small" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>') +
+    (ticket?'':'<button class="small chatsettings" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>') +
     '</div><div class="notice warn">⏳ '+esc(TXT.chatExpire)+'</div>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
     (mutedNote?'<div class="notice">🔇 '+esc(mutedNote)+'</div>':'') + ticketBanner + '</div>' +
