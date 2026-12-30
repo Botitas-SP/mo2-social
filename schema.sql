@@ -1002,3 +1002,41 @@ end $$;
 drop policy if exists profile_likes_read_own on public.profile_likes;
 create policy profile_likes_read_own on public.profile_likes for select to authenticated
   using (liker_id = auth.uid() or public.is_super_admin());
+
+-- ===== v24: reacciones a comentarios (ver mo2-work/comentarios-v24.sql) =====
+create table if not exists public.comment_reactions (
+  id uuid primary key default gen_random_uuid(),
+  comment_id uuid not null references public.comments(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  emoji text not null check (emoji in ('👍','❤️','😂','😮','😢','😡')),
+  created_at timestamptz not null default now(),
+  unique (comment_id, user_id)
+);
+create index if not exists comment_reactions_comment_idx
+  on public.comment_reactions (comment_id);
+alter table public.comment_reactions enable row level security;
+drop policy if exists comment_reactions_read on public.comment_reactions;
+create policy comment_reactions_read on public.comment_reactions
+  for select to authenticated using (true);
+drop policy if exists comment_reactions_insert on public.comment_reactions;
+create policy comment_reactions_insert on public.comment_reactions
+  for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists comment_reactions_update on public.comment_reactions;
+create policy comment_reactions_update on public.comment_reactions
+  for update to authenticated
+  using (user_id = auth.uid() or public.is_super_admin())
+  with check (user_id = auth.uid());
+drop policy if exists comment_reactions_delete on public.comment_reactions;
+create policy comment_reactions_delete on public.comment_reactions
+  for delete to authenticated
+  using (user_id = auth.uid() or public.is_super_admin());
+grant select, insert, update, delete
+  on public.comment_reactions to authenticated;
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.comment_reactions;
+  exception when duplicate_object then null;
+  end;
+end $$;
+alter table public.comment_reactions replica identity full;

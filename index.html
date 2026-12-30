@@ -44,12 +44,19 @@ header.top h1 span{color:var(--red2)}
 .notifhead{position:sticky;top:-20px;z-index:6;display:flex;align-items:center;gap:8px;margin:-20px -20px 12px;padding:16px 20px 12px;background:linear-gradient(165deg,#262633,#17171f 70%);border-radius:30px 30px 0 0;border-bottom:1px solid var(--line)}
 .notifhead h2{flex:1;margin:0}
 .notifclose{flex:none;width:42px;height:42px;padding:0;border-radius:50%;font-size:1.05rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
-.notifcard{cursor:pointer}
+/* Tarjetas de notificación: ancho completo siempre. Sin backdrop-filter
+   propio (heredado de .card): anidado dentro del blur del modal, Android
+   a veces pinta solo media tarjeta al hacer scroll (bug de composición). */
+#notif-list{display:block;width:100%;min-width:0}
+.notifcard{display:block;width:100%;max-width:100%;margin:10px 0;cursor:pointer;overflow:hidden;overflow-wrap:anywhere;backdrop-filter:none;-webkit-backdrop-filter:none}
+.notifrow{display:flex;align-items:flex-start;gap:10px;width:100%;min-width:0}
+.notifmain{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.notifmain b,.notifmain div{overflow-wrap:anywhere}
 .notifcard.unread{border-color:var(--red);background:linear-gradient(150deg,rgba(229,9,20,.20),rgba(20,20,28,.92) 60%);box-shadow:0 0 0 1px rgba(229,9,20,.35),0 10px 26px rgba(0,0,0,.45)}
 .notifcard.read{opacity:.65}
 .notifdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff2b36;box-shadow:0 0 10px rgba(255,43,54,.95);margin-right:7px;vertical-align:middle}
 .notifhead{flex-wrap:wrap}
-.notifdel{flex:none;width:40px;height:40px;padding:0;border-radius:50%;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
+.notifdel{flex:0 0 40px;width:40px;height:40px;margin-left:auto;padding:0;border-radius:50%;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
 header.top .menuwrap{margin-left:0;z-index:70}
 header.top .menubtn{width:46px;height:46px;font-size:1.15rem}
 .badge{position:absolute;top:-4px;right:-2px;background:linear-gradient(135deg,#ff2b36,#a3040e);color:#fff;font-size:.68rem;font-weight:800;border-radius:999px;padding:2px 7px;box-shadow:0 0 12px rgba(255,43,54,.85)}
@@ -114,8 +121,12 @@ img.postimg{cursor:zoom-in}
 .notice{background:linear-gradient(145deg,rgba(74,10,16,.9),rgba(38,8,12,.9));border:1px solid rgba(255,43,54,.65);border-radius:18px;padding:11px 14px;margin:10px 0;font-size:.9rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 .warn{background:linear-gradient(145deg,rgba(64,50,10,.9),rgba(36,28,8,.9));border-color:#c9a13b}
 .modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.8);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)}
-.modal .sheet{background:linear-gradient(165deg,#262633,#121218 60%,#2a070c);border:1px solid rgba(232,234,240,.25);border-top:3px solid var(--red);border-radius:30px 30px 0 0;width:100%;max-width:680px;max-height:92vh;overflow:auto;padding:20px;box-shadow:0 -18px 44px rgba(0,0,0,.7)}
+.modal .sheet{background:linear-gradient(165deg,#262633,#121218 60%,#2a070c);border:1px solid rgba(232,234,240,.25);border-top:3px solid var(--red);border-radius:30px 30px 0 0;width:100%;max-width:680px;max-height:92vh;max-height:92dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:20px;box-shadow:0 -18px 44px rgba(0,0,0,.7)}
 @media(min-width:700px){.modal{align-items:center}.modal .sheet{border-radius:30px}}
+.cmtacts{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:2px}
+.cmtbtn{padding:1px 7px!important;font-size:12px!important;line-height:1.5;border-radius:999px}
+.cmtcounts{font-size:12px}
+.cmtpicker{display:flex;gap:2px;margin-top:2px}.cmtpicker button{padding:1px 5px!important;font-size:15px!important;border-radius:999px}
 .reactbar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .msg .reactbar{margin-top:4px}
 .msg .reactbar button.small{padding:3px 10px;font-size:.78rem}
@@ -296,10 +307,10 @@ const LANGS = {es:'Español',en:'English',pt:'Português',ru:'Русский'};
 const COUNTRY_LANG = {'México':'es','España':'es','Colombia':'es','Argentina':'es','Chile':'es','Perú':'es','Venezuela':'es','Ecuador':'es','Guatemala':'es','Bolivia':'es','Cuba':'es','República Dominicana':'es','Honduras':'es','Paraguay':'es','El Salvador':'es','Nicaragua':'es','Costa Rica':'es','Panamá':'es','Uruguay':'es','Estados Unidos':'en','Reino Unido':'en','Canadá':'en','Australia':'en','Brasil':'pt','Portugal':'pt','Rusia':'ru','Ucrania':'ru','Bielorrusia':'ru','Kazajistán':'ru'};
 const COUNTRIES = Object.keys(COUNTRY_LANG).concat(['Otro']);
 const I18N = {
-es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores'},
-en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players'},
-pt:{wall:'Mural',messages:'Mensagens',clans:'Clãs',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Criar conta',logout:'Encerrar sessão',publish:'Publicar',comment:'Comentar',comments:'Comentários',like:'Reagir',report:'Denunciar',edit:'Editar',edited:'(editado)',save:'Salvar',cancel:'Cancelar',send:'Enviar',search:'Buscar jogadores por nome ou ID…',addFriend:'Adicionar amigo',pending:'Solicitação pendente',accept:'Aceitar',reject:'Recusar',removeFriend:'Remover amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuários bloqueados',settings:'Configurações',language:'Idioma',changePassword:'Alterar senha',notifications:'Notificações',community:'Comunidade',whatsUp:'O que você quer compartilhar?',myProfile:'Meu perfil',admin:'Painel Admin',groups:'Grupos',newGroup:'Novo grupo',join:'Entrar',leave:'Sair do grupo',members:'Membros',alliances:'Alianças',manageClan:'Gerenciar clã',registerClan:'É líder? Registrar meu clã',requestJoin:'Solicitar entrada',clanChat:'Chat do clã',notices:'Avisos',photos:'Fotos / Publicações',status:'Status / frase',activity:'Atividade',theme:'Cor do meu perfil',country:'País',username:'Nome de usuário no jogo',password:'Senha',currentPassword:'Senha atual',newPassword:'Nova senha',noPosts:'Ainda não há publicações.',noChats:'Ainda sem conversas. Adicione amigos.',friendsList:'Meus amigos',requests:'Solicitações',discover:'Buscar jogadores'},
-ru:{wall:'Лента',messages:'Сообщения',clans:'Кланы',friends:'Друзья',profile:'Профиль',login:'Войти',register:'Создать аккаунт',logout:'Выйти из аккаунта',publish:'Опубликовать',comment:'Комментировать',comments:'Комментарии',like:'Реакция',report:'Пожаловаться',edit:'Изменить',edited:'(изменено)',save:'Сохранить',cancel:'Отмена',send:'Отправить',search:'Поиск игроков по имени или ID…',addFriend:'Добавить в друзья',pending:'Заявка отправлена',accept:'Принять',reject:'Отклонить',removeFriend:'Удалить из друзей',block:'Заблокировать',unblock:'Разблокировать',blocked:'Заблокированные',settings:'Настройки',language:'Язык',changePassword:'Сменить пароль',notifications:'Уведомления',community:'Сообщество',whatsUp:'Чем хочешь поделиться?',myProfile:'Мой профиль',admin:'Панель админа',groups:'Группы',newGroup:'Новая группа',join:'Вступить',leave:'Покинуть группу',members:'Участники',alliances:'Альянсы',manageClan:'Управление кланом',registerClan:'Ты лидер? Зарегистрировать клан',requestJoin:'Подать заявку',clanChat:'Чат клана',notices:'Объявления',photos:'Фото / Публикации',status:'Статус / фраза',activity:'Активность',theme:'Цвет профиля',country:'Страна',username:'Имя в игре',password:'Пароль',currentPassword:'Текущий пароль',newPassword:'Новый пароль',noPosts:'Пока нет публикаций.',noChats:'Пока нет чатов. Добавь друзей.',friendsList:'Мои друзья',requests:'Заявки',discover:'Найти игроков'}
+es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores',reply:'Responder',deleteComment:'Borrar comentario',deleteCommentQ:'¿Borrar este comentario? No se puede deshacer.',commentDeleted:'🗑️ Comentario borrado.'},
+en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players',reply:'Reply',deleteComment:'Delete comment',deleteCommentQ:'Delete this comment? This cannot be undone.',commentDeleted:'🗑️ Comment deleted.'},
+pt:{wall:'Mural',messages:'Mensagens',clans:'Clãs',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Criar conta',logout:'Encerrar sessão',publish:'Publicar',comment:'Comentar',comments:'Comentários',like:'Reagir',report:'Denunciar',edit:'Editar',edited:'(editado)',save:'Salvar',cancel:'Cancelar',send:'Enviar',search:'Buscar jogadores por nome ou ID…',addFriend:'Adicionar amigo',pending:'Solicitação pendente',accept:'Aceitar',reject:'Recusar',removeFriend:'Remover amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuários bloqueados',settings:'Configurações',language:'Idioma',changePassword:'Alterar senha',notifications:'Notificações',community:'Comunidade',whatsUp:'O que você quer compartilhar?',myProfile:'Meu perfil',admin:'Painel Admin',groups:'Grupos',newGroup:'Novo grupo',join:'Entrar',leave:'Sair do grupo',members:'Membros',alliances:'Alianças',manageClan:'Gerenciar clã',registerClan:'É líder? Registrar meu clã',requestJoin:'Solicitar entrada',clanChat:'Chat do clã',notices:'Avisos',photos:'Fotos / Publicações',status:'Status / frase',activity:'Atividade',theme:'Cor do meu perfil',country:'País',username:'Nome de usuário no jogo',password:'Senha',currentPassword:'Senha atual',newPassword:'Nova senha',noPosts:'Ainda não há publicações.',noChats:'Ainda sem conversas. Adicione amigos.',friendsList:'Meus amigos',requests:'Solicitações',discover:'Buscar jogadores',reply:'Responder',deleteComment:'Excluir comentário',deleteCommentQ:'Excluir este comentário? Não dá para desfazer.',commentDeleted:'🗑️ Comentário excluído.'},
+ru:{wall:'Лента',messages:'Сообщения',clans:'Кланы',friends:'Друзья',profile:'Профиль',login:'Войти',register:'Создать аккаунт',logout:'Выйти из аккаунта',publish:'Опубликовать',comment:'Комментировать',comments:'Комментарии',like:'Реакция',report:'Пожаловаться',edit:'Изменить',edited:'(изменено)',save:'Сохранить',cancel:'Отмена',send:'Отправить',search:'Поиск игроков по имени или ID…',addFriend:'Добавить в друзья',pending:'Заявка отправлена',accept:'Принять',reject:'Отклонить',removeFriend:'Удалить из друзей',block:'Заблокировать',unblock:'Разблокировать',blocked:'Заблокированные',settings:'Настройки',language:'Язык',changePassword:'Сменить пароль',notifications:'Уведомления',community:'Сообщество',whatsUp:'Чем хочешь поделиться?',myProfile:'Мой профиль',admin:'Панель админа',groups:'Группы',newGroup:'Новая группа',join:'Вступить',leave:'Покинуть группу',members:'Участники',alliances:'Альянсы',manageClan:'Управление кланом',registerClan:'Ты лидер? Зарегистрировать клан',requestJoin:'Подать заявку',clanChat:'Чат клана',notices:'Объявления',photos:'Фото / Публикации',status:'Статус / фраза',activity:'Активность',theme:'Цвет профиля',country:'Страна',username:'Имя в игре',password:'Пароль',currentPassword:'Текущий пароль',newPassword:'Новый пароль',noPosts:'Пока нет публикаций.',noChats:'Пока нет чатов. Добавь друзей.',friendsList:'Мои друзья',requests:'Заявки',discover:'Найти игроков',reply:'Ответить',deleteComment:'Удалить комментарий',deleteCommentQ:'Удалить этот комментарий? Это нельзя отменить.',commentDeleted:'🗑️ Комментарий удалён.'}
 };
 let LANG = localStorage.getItem('mo2_lang') || 'es';
 const t = k => (I18N[LANG] && I18N[LANG][k]) || I18N.es[k] || k;
@@ -343,6 +354,103 @@ let LIVE_REFRESH_TIMER = null, LIVE_REFRESH_PENDING = false;
 let LIVE_POSTS_AT = null, LIVE_STORIES_AT = null; // marcas de lo ya pintado
 let CURRENT_CHAT_ID = null, CURRENT_CHAT_MEMBERS = [], CHAT_LAST_AT = null;
 let CHAT_READ_TIMER = null;
+/* Actualización suave v24 (sin pestañeo): en refrescos de fondo NO se
+   reemplaza el innerHTML de la vista. Se parchea el DOM reutilizando los
+   nodos existentes (fotos/videos no se recargan, animaciones no se
+   reinician, foco/cursor/texto/scroll se quedan) y solo se inserta,
+   actualiza o quita lo que cambió. Si el HTML nuevo es idéntico al
+   anterior (misma firma), no se toca el DOM. */
+let SOFT_RENDER = 0; // >0 mientras un refresco de fondo repinta
+let LAST_VIEW_KEY = null; // vista+arg ya pintada (para no parchear otra)
+function softNodeKey(n){
+  if(!n || n.nodeType!==1) return null;
+  if(n.id) return 'id:'+n.id;
+  const d = n.getAttribute && (n.getAttribute('data-msg-id') || n.getAttribute('data-key'));
+  return d ? 'k:'+n.tagName+':'+d : null;
+}
+function softSameNode(a,b){
+  return a.nodeType===b.nodeType && (a.nodeType!==1 || a.tagName===b.tagName);
+}
+function softMorphAttrs(oldN, newN){
+  const tag = oldN.tagName;
+  const preserveHidden = !!oldN.id; // comentarios/menús/escribiendo: estado del usuario
+  const wasHidden = oldN.classList && oldN.classList.contains('hidden');
+  const wasMenuOpen = oldN.classList && oldN.classList.contains('menu-open');
+  for(const at of [...newN.attributes]){
+    if((tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') &&
+       (at.name==='value' || at.name==='checked')) continue; // lo escrito manda
+    if((tag==='IMG'||tag==='VIDEO'||tag==='AUDIO'||tag==='SOURCE') &&
+       at.name==='src' && oldN.getAttribute('src')===at.value) continue;
+    if(oldN.getAttribute(at.name)!==at.value) oldN.setAttribute(at.name, at.value);
+  }
+  for(const at of [...oldN.attributes]){
+    if(!newN.hasAttribute(at.name)) oldN.removeAttribute(at.name);
+  }
+  if(preserveHidden && oldN.classList)
+    oldN.classList.toggle('hidden', wasHidden);
+  if(wasMenuOpen && oldN.classList) oldN.classList.add('menu-open');
+}
+function softMorphNode(oldN, newN){
+  if(oldN.nodeType===3){
+    if(oldN.nodeValue!==newN.nodeValue) oldN.nodeValue = newN.nodeValue;
+    return oldN;
+  }
+  if(oldN.nodeType!==1) return oldN;
+  // Firma idéntica: ni tocar el subárbol (sin recargar imagen ni animar).
+  try{ if(oldN.outerHTML===newN.outerHTML) return oldN; }catch(e){}
+  softMorphAttrs(oldN, newN);
+  const tag = oldN.tagName;
+  if(tag==='IMG' || tag==='TEXTAREA' || tag==='INPUT' || tag==='SELECT' ||
+     tag==='VIDEO' || tag==='AUDIO') return oldN; // media/inputs: nodo intacto
+  // Contenido que maneja el usuario en vivo: no pisarlo al parchear.
+  if(oldN.id==='typing-ind' || oldN.id==='rec-panel' ||
+     oldN.id==='search-results' || oldN.id==='chat-results' ||
+     oldN.id==='clan-results' ||
+     (oldN.id && (oldN.id.startsWith('picker-') ||
+                  oldN.id.startsWith('cpicker-')))) return oldN;
+  softMorphChildren(oldN, newN);
+  return oldN;
+}
+function softMorphChildren(oldP, newP){
+  const oldKids = [...oldP.childNodes], newKids = [...newP.childNodes];
+  const keyed = new Map();
+  oldKids.forEach(k=>{ const key=softNodeKey(k);
+    if(key && !keyed.has(key)) keyed.set(key,k); });
+  const used = new Set(), result = [];
+  newKids.forEach((nk,i)=>{
+    let match = null;
+    const key = softNodeKey(nk);
+    if(key && keyed.has(key) && softSameNode(keyed.get(key), nk))
+      match = keyed.get(key);
+    else if(!key){
+      const cand = oldKids[i];
+      if(cand && !used.has(cand) && !softNodeKey(cand) && softSameNode(cand, nk))
+        match = cand;
+    }
+    if(match){ used.add(match); result.push(softMorphNode(match, nk)); }
+    else result.push(nk); // nodo nuevo: se inserta tal cual
+  });
+  oldKids.forEach(k=>{ if(!used.has(k)) k.remove(); });
+  result.forEach((node,i)=>{
+    const cur = oldP.childNodes[i];
+    if(cur!==node) oldP.insertBefore(node, cur||null);
+  });
+}
+function softSetHtml(el, html){
+  if(!el) return;
+  if(el.__softSig===html) return; // misma firma: cero pestañeo
+  el.__softSig = html;
+  if(!el.childNodes.length){ el.innerHTML = html; return; }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  softMorphChildren(el, tpl.content);
+}
+function setHtml(el, html){
+  if(!el) return;
+  if(SOFT_RENDER>0) softSetHtml(el, html);
+  else { el.__softSig = html; el.innerHTML = html; }
+}
+function setViewHtml(html){ setHtml($('#view'), html); }
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -777,8 +885,7 @@ function onlineCounterHtml(){
 function updatePresenceUI(){
   const c = onlineCounts();
   document.querySelectorAll('.js-online-counter').forEach(el=>{
-    el.innerHTML = '🟢 '+c.online+'/'+c.total+
-      ' usuarios en línea <span class="mut">· '+c.total+' registrados en la app</span>';
+    softSetHtml(el, '🟢 '+c.online+'/'+c.total+' usuarios en línea <span class="mut">· '+c.total+' registrados en la app</span>');
   });
   document.querySelectorAll('[data-presence-text]').forEach(el=>{
     const p = PROFILES[el.getAttribute('data-presence-text')];
@@ -972,7 +1079,10 @@ function scheduleLiveRefresh(delay){
     if((modalOpen() && !notifModalOpen()) || mediaPlaying() ||
        (typeof voiceRec!=='undefined' && voiceRec)) return; // reintenta el polling
     LIVE_REFRESH_PENDING = false;
-    if(VIEW==='chat') await renderChat(VIEW_ARG, true);
+    if(VIEW==='chat'){
+      SOFT_RENDER++;
+      try{ await renderChat(VIEW_ARG, true); } finally{ SOFT_RENDER--; }
+    }
     else await refreshView();
   }, delay==null ? 600 : delay);
 }
@@ -1033,7 +1143,7 @@ function updateSeenUi(member){
         '<div class="seenrow" title="Visto por" onclick="openSeenBy(\''+m.id+'\')"></div>');
       row = el.querySelector('.seenrow');
     }
-    row.innerHTML = html;
+    softSetHtml(row, html);
   });
 }
 function postVisible(postId){ return !!document.getElementById('post-'+postId); }
@@ -1055,7 +1165,7 @@ function onLiveCommentReaction(payload){
 async function refreshStoriesSlot(){
   await loadStories();
   const el = document.getElementById('stories-slot');
-  if(el) el.innerHTML = storiesRowHtml();
+  if(el) softSetHtml(el, storiesRowHtml());
   else if(['profile','user'].includes(VIEW)) scheduleLiveRefresh();
 }
 function startRealtime(){
@@ -1070,7 +1180,7 @@ function startRealtime(){
       if(n && notifModalOpen() && !NOTIFS.some(x=>x.id===n.id)){
         NOTIFS.unshift(n);
         const sheet = document.querySelector('#modal .sheet');
-        if(sheet) sheet.innerHTML = notifPanelHtml();
+        if(sheet) softSetHtml(sheet, notifPanelHtml());
       }
     })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'}, payload=>{
@@ -1092,6 +1202,13 @@ function startRealtime(){
     .on('postgres_changes',{event:'*',schema:'public',table:'posts'}, onLivePost)
     .on('postgres_changes',{event:'*',schema:'public',table:'comments'}, onLiveCommentReaction)
     .on('postgres_changes',{event:'*',schema:'public',table:'reactions'}, onLiveCommentReaction)
+    .on('postgres_changes',{event:'*',schema:'public',table:'comment_reactions'}, payload=>{
+      const row = payload.new && payload.new.id ? payload.new : payload.old;
+      if(!row) return;
+      if(payload.eventType==='INSERT' && row.user_id===ME.id) return;
+      const c = CURRENT_COMMENTS[row.comment_id];
+      if(c && postVisible(c.post_id)) scheduleLiveRefresh(800);
+    })
     .on('postgres_changes',{event:'*',schema:'public',table:'stories'}, payload=>{
       const row = payload.new && payload.new.id ? payload.new : payload.old;
       if(payload.eventType==='INSERT' && row && row.author_id===ME.id) return;
@@ -1201,12 +1318,12 @@ function renderNav(){
   updateBellBadge();
   nav.classList.remove('hidden');
   const item = (v,icon,label,badge)=>'<button class="'+((VIEW===v||(v==='profile'&&VIEW==='settings'))?'on':'')+'" onclick="go(\''+v+'\')">'+icon+'<br>'+label+(badge?'<span class="nb">'+badge+'</span>':'')+'</button>';
-  nav.innerHTML = item('wall','🏠',t('wall')) + item('messages','💬',t('messages'),UNREAD_MSGS) +
-    item('clans','🛡️',t('clans')) + item('friends','👥',t('friends')) + item('profile','👤',t('profile'));
+  softSetHtml(nav, item('wall','🏠',t('wall')) + item('messages','💬',t('messages'),UNREAD_MSGS) +
+    item('clans','🛡️',t('clans')) + item('friends','👥',t('friends')) + item('profile','👤',t('profile')));
 }
 function go(view, arg){ if(view!=='chat') teardownTyping(); VIEW=view; VIEW_ARG=arg||null; renderApp(); window.scrollTo(0,0); }
 // Refresca la vista actual sin regresar arriba: conserva scroll y comentarios abiertos.
-function refreshView(){ return renderView({keepScroll:true}); }
+function refreshView(){ return renderView({keepScroll:true, soft:true}); }
 /* Conserva lo escrito (composer, comentarios, buscador) al refrescar
    en vivo: valores por id + foco y cursor. Archivos no se pueden. */
 function captureFormState(){
@@ -1237,6 +1354,11 @@ function restoreFormState(state){
 }
 async function renderView(opts){
   const keep = !!(opts && opts.keepScroll);
+  // Suave solo si ya está pintada ESTA misma vista: parchear, no repintar.
+  const viewKey = VIEW+':'+(VIEW_ARG||'');
+  const soft = !!(opts && opts.soft && LAST_VIEW_KEY===viewKey &&
+    document.getElementById('view') && document.getElementById('view').childNodes.length);
+  if(soft) SOFT_RENDER++;
   const savedY = keep ? window.scrollY : 0;
   const openComments = keep
     ? [...document.querySelectorAll('[id^="comments-"]:not(.hidden)')].map(el=>el.id)
@@ -1256,6 +1378,8 @@ async function renderView(opts){
   else if(VIEW==='admin') await renderAdmin();
   else if(VIEW==='chat') await renderChat(VIEW_ARG, keep);
   else if(VIEW==='clan') await renderClanSpace(VIEW_ARG);
+  if(soft) SOFT_RENDER--;
+  LAST_VIEW_KEY = viewKey;
   if(keep){
     openComments.forEach(id=>{ const el=document.getElementById(id); if(el) el.classList.remove('hidden'); });
     // Restaurar tras pintar (publicaciones async ya cargadas) y otra vez
@@ -1511,7 +1635,7 @@ async function reportItem(type, id, content, reportedUser){
   }
   toast(error ? error.message : '🚩 Reporte enviado al administrador.');
 }
-function postHtml(post, reactions, comments, themeColor){
+function postHtml(post, reactions, comments, themeColor, commentReactions){
   const canEdit = post.author_id===ME.id || ME.is_super_admin ||
     (post.scope==='clan' && MYCLAN && MYCLAN.clan && MYCLAN.clan.id===post.clan_id && ['leader','subchief'].includes(MYCLAN.role));
   const postMenu =
@@ -1538,9 +1662,7 @@ function postHtml(post, reactions, comments, themeColor){
         (c.reply_to_id ? replyQuoteHtml(orig, orig&&orig.author_id, orig&&orig.body, null) : '') +
         '<div>'+linkify(c.body, c.mentions)+
         ' <span class="mut small">'+fmtDate(c.created_at)+(c.edited_at?' '+t('edited'):'')+'</span></div>' +
-        '<button class="small ghost" onclick="startReplyComment(\''+post.id+'\',\''+c.id+'\')">↩️ Responder</button>' +
-        '<button class="small ghost" onclick="reportItem(\'comment\',\''+c.id+'\',this.dataset.c,\''+c.author_id+'\')" data-c="'+esc(c.body)+'">🚩</button>' +
-        (c.author_id===ME.id?'<button class="small ghost" onclick="editComment(\''+c.id+'\')">✏️</button>':'') +
+        commentActionsHtml(post, c, (commentReactions||[]).filter(r=>r.comment_id===c.id)) +
         '</div></div>'; }).join('') +
       '<div id="reply-comment-'+post.id+'"></div>' +
       '<div class="row" style="margin-top:10px"><input id="comment-'+post.id+'" placeholder="'+t('comment')+'… @ para etiquetar" style="margin:0" oninput="handleMentionInput(this)">' +
@@ -1620,6 +1742,8 @@ async function addComment(postId, authorId){
     post_id:postId, author_id:ME.id, body, mentions,
     reply_to_id: reply ? reply.commentId : null });
   if(error) return toast(error.message);
+  const cInput = document.getElementById('comment-'+postId);
+  if(cInput) cInput.value = '';
   delete REPLY_COMMENT[postId];
   await notifyMentions(mentions,'un comentario',body,'wall',postId);
   if(reply && reply.authorId!==ME.id && !mentions.includes(reply.authorId))
@@ -1635,6 +1759,63 @@ async function editComment(id){
   const body = prompt(t('edit'), c.body); if(body===null) return;
   await sb.from('comments').update({ body, edited_at:new Date().toISOString() }).eq('id',id);
   refreshView();
+}
+/* Reacciones a comentarios en chiquito: un botón compacto con conteos
+   y picker mini; borrar solo autor o Super Admin (RLS lo refuerza). */
+function commentActionsHtml(post, c, reactions){
+  const mine = (reactions||[]).find(r=>r.user_id===ME.id);
+  const counts = {};
+  (reactions||[]).forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);
+  const summary = Object.keys(counts).map(e=>e+counts[e]).join(' ');
+  const canDelete = c.author_id===ME.id || ME.is_super_admin;
+  return '<div class="cmtacts">' +
+    '<button class="small ghost cmtbtn" title="'+t('like')+'" onclick="toggleCommentPicker(\''+c.id+'\')">' +
+      (mine?mine.emoji:'👍')+((reactions||[]).length?' '+(reactions||[]).length:'')+'</button>' +
+    (summary?'<span class="mut cmtcounts">'+summary+'</span>':'') +
+    '<button class="small ghost cmtbtn" onclick="startReplyComment(\''+post.id+'\',\''+c.id+'\')">↩️ '+t('reply')+'</button>' +
+    '<button class="small ghost cmtbtn" title="'+t('report')+'" onclick="reportItem(\'comment\',\''+c.id+'\',this.dataset.c,\''+c.author_id+'\')" data-c="'+esc(c.body)+'">🚩</button>' +
+    (c.author_id===ME.id?'<button class="small ghost cmtbtn" title="'+t('edit')+'" onclick="editComment(\''+c.id+'\')">✏️</button>':'') +
+    (canDelete?'<button class="small ghost cmtbtn" title="'+t('deleteComment')+'" onclick="deleteComment(\''+c.id+'\')">🗑️</button>':'') +
+    '</div><div id="cpicker-'+c.id+'"></div>';
+}
+function toggleCommentPicker(commentId){
+  const el = document.getElementById('cpicker-'+commentId);
+  if(!el) return;
+  softSetHtml(el, el.innerHTML ? '' : '<div class="cmtpicker">' +
+    REACTIONS.map(e=>'<button onclick="reactComment(\''+commentId+'\',\''+e+'\')">'+e+'</button>').join('') + '</div>');
+}
+async function reactComment(commentId, emoji){
+  const { data:existing, error:selErr } = await sb.from('comment_reactions')
+    .select('*').eq('user_id',ME.id).eq('comment_id',commentId).maybeSingle();
+  if(selErr) return toast(selErr.message);
+  if(existing && existing.emoji===emoji){
+    const { error } = await sb.from('comment_reactions').delete().eq('id',existing.id);
+    if(error) return toast(error.message);
+  } else if(existing){
+    const { error } = await sb.from('comment_reactions').update({emoji}).eq('id',existing.id);
+    if(error) return toast(error.message);
+  } else {
+    const { error } = await sb.from('comment_reactions')
+      .insert({ user_id:ME.id, comment_id:commentId, emoji });
+    if(error) return toast(error.message);
+    const c = CURRENT_COMMENTS[commentId];
+    if(c && c.author_id!==ME.id)
+      await notify(c.author_id,'reaction',
+        ME.username+' reaccionó '+emoji+' a tu comentario','',
+        'wall', c.post_id);
+  }
+  const pk = document.getElementById('cpicker-'+commentId);
+  if(pk) softSetHtml(pk, '');
+  refreshView(); // parcheo suave: solo cambia ese comentario
+}
+function deleteComment(id){
+  confirmAction(t('deleteCommentQ'), async ()=>{
+    const { error } = await sb.from('comments').delete().eq('id',id);
+    if(error) return toast(error.message);
+    delete CURRENT_COMMENTS[id];
+    toast(t('commentDeleted'));
+    refreshView();
+  });
 }
 async function editPost(id){
   const { data:p } = await sb.from('posts').select('*').eq('id',id).single();
@@ -1661,7 +1842,7 @@ async function loadPosts(filterFn, themeColor, emptyHtml){
   const { data:posts } = await q;
   (posts||[]).forEach(p=>{ if(!LIVE_POSTS_AT || p.created_at>LIVE_POSTS_AT) LIVE_POSTS_AT = p.created_at; });
   const ids = (posts||[]).map(p=>p.id);
-  let reactions=[], comments=[];
+  let reactions=[], comments=[], commentReactions=[];
   if(ids.length){
     const [r, c] = await Promise.all([
       sb.from('reactions').select('id,user_id,post_id,emoji').in('post_id',ids).limit(2000),
@@ -1670,9 +1851,17 @@ async function loadPosts(filterFn, themeColor, emptyHtml){
     ]);
     reactions = r.data || [];
     comments = (c.data || []).reverse(); // últimos 1000, en orden cronológico
+    if(comments.length){
+      // Si la tabla aún no existe (SQL v24 sin ejecutar), se ignora.
+      const cr = await sb.from('comment_reactions')
+        .select('id,user_id,comment_id,emoji')
+        .in('comment_id', comments.map(x=>x.id)).limit(2000);
+      if(!cr.error) commentReactions = cr.data || [];
+    }
   }
   return (posts||[]).map(p=>postHtml(p,
-    reactions.filter(r=>r.post_id===p.id), comments.filter(c=>c.post_id===p.id), themeColor)).join('')
+    reactions.filter(r=>r.post_id===p.id), comments.filter(c=>c.post_id===p.id),
+    themeColor, commentReactions)).join('')
     || (emptyHtml!==undefined ? emptyHtml : '<div class="card mut">'+t('noPosts')+'</div>');
 }
 function composerHtml(scope, clanId, themeColor){
@@ -1752,6 +1941,10 @@ async function publishPost(scope, clanId){
     await notifyFriends('new_post',
       (row.is_notice?'📢 ':'📝 ')+ME.username+(row.is_notice?' publicó un aviso':' subió una publicación'),
       (body||'').slice(0,120), 'wall', newPost && newPost.id, clanOnlyPost, row.mentions);
+    const cb2 = $('#composer-body'); if(cb2) cb2.value = '';
+    const cf2 = $('#composer-file'); if(cf2) cf2.value = '';
+    const fn2 = document.getElementById('composer-file-name'); if(fn2) fn2.textContent = '';
+    if(prog) prog.textContent = '';
     toast('✅ Publicado.'); refreshView();
   }catch(e){
     if(prog) prog.textContent = '';
@@ -1760,18 +1953,30 @@ async function publishPost(scope, clanId){
   }
 }
 async function renderWall(){
-  $('#view').innerHTML = '<h2 style="margin:14px">🏠 '+t('community')+'</h2>' +
+  const shell = storiesHtml => '<h2 style="margin:14px">🏠 '+t('community')+'</h2>' +
     onlineCounterHtml() +
-    '<div id="stories-slot"></div>' + composerHtml('wall') +
-    '<div id="avisos"></div><div id="posts">…</div>';
+    '<div id="stories-slot">'+(storiesHtml||'')+'</div>' + composerHtml('wall');
+  if(SOFT_RENDER>0){
+    // Fondo: primero datos, luego un solo parcheo. Sin esqueleto vacío.
+    const [, noticesHtml, postsHtml] = await Promise.all([
+      loadStories(),
+      loadPosts(q=>q.eq('scope','wall').eq('is_notice',true), null, ''),
+      loadPosts(q=>q.in('scope',['wall','profile']).eq('is_notice',false))
+    ]);
+    setViewHtml(shell(storiesRowHtml()) +
+      '<div id="avisos">'+(noticesHtml?'<h2 style="margin:14px">📢 Avisos</h2>'+noticesHtml:'')+'</div>' +
+      '<div id="posts">'+postsHtml+'</div>');
+    return;
+  }
+  setViewHtml(shell('') + '<div id="avisos"></div><div id="posts">…</div>');
   const [noticesHtml, postsHtml] = await Promise.all([
-    loadStories().then(()=>{ const el=$('#stories-slot'); if(el) el.innerHTML=storiesRowHtml(); return ''; }),
+    loadStories().then(()=>{ const el=$('#stories-slot'); if(el) softSetHtml(el, storiesRowHtml()); return ''; }),
     loadPosts(q=>q.eq('scope','wall').eq('is_notice',true), null, ''),
     loadPosts(q=>q.in('scope',['wall','profile']).eq('is_notice',false))
   ]).then(r=>[r[1], r[2]]);
   const av = $('#avisos'), po = $('#posts');
-  if(av && noticesHtml) av.innerHTML = '<h2 style="margin:14px">📢 Avisos</h2>' + noticesHtml;
-  if(po) po.innerHTML = postsHtml;
+  if(av && noticesHtml) softSetHtml(av, '<h2 style="margin:14px">📢 Avisos</h2>' + noticesHtml);
+  if(po) softSetHtml(po, postsHtml);
 }
 
 /* ===== AMIGOS ===== */
@@ -1916,13 +2121,13 @@ async function likeProfile(userId){
       if(nb) nb.classList.add('likepop');
     }
     const btnBox = document.getElementById('profile-like-btn');
-    if(btnBox && PROFILES[userId]) btnBox.innerHTML = likeButtonHtml(PROFILES[userId]);
+    if(btnBox && PROFILES[userId]) softSetHtml(btnBox, likeButtonHtml(PROFILES[userId]));
     toast(ME.is_super_admin ? '❤️ ¡Like enviado! 👑 Sin espera: puedes dar otro ya.' : '❤️ ¡Like enviado! Podrás dar otro en 10 minutos.');
   } else {
     const min = Math.max(1, Math.ceil((row.wait_seconds||0)/60));
     LIKE_WAIT[userId] = Date.now() + (row.wait_seconds||0)*1000;
     const btnBox = document.getElementById('profile-like-btn');
-    if(btnBox && PROFILES[userId]) btnBox.innerHTML = likeButtonHtml(PROFILES[userId]);
+    if(btnBox && PROFILES[userId]) softSetHtml(btnBox, likeButtonHtml(PROFILES[userId]));
     toast('Podrás dar otro like en '+min+' min.');
   }
 }
@@ -1964,7 +2169,7 @@ async function renderFriends(){
     .map(f=>PROFILES[f.requester_id===ME.id?f.addressee_id:f.requester_id]).filter(Boolean)
     .sort((a,b)=>(isOnline(b)-isOnline(a)) || a.username.localeCompare(b.username));
   const friendsOnline = friends.filter(p=>isOnline(p)).length;
-  $('#view').innerHTML = '<h2 style="margin:14px">👥 '+t('friends')+'</h2>' +
+  setViewHtml('<h2 style="margin:14px">👥 '+t('friends')+'</h2>' +
     onlineCounterHtml() +
     '<h3 style="margin:14px">🔍 '+t('discover')+'</h3>' +
     '<div class="card"><input id="search-q" placeholder="'+t('search')+'" oninput="searchPlayers(this.value)"><div id="search-results"></div></div>' +
@@ -1976,15 +2181,15 @@ async function renderFriends(){
     (incoming.length?'<h3 style="margin:14px">'+t('requests')+' ('+incoming.length+')</h3>'+
       incoming.map(f=>userCard(PROFILES[f.requester_id])).join(''):'') +
     '<h3 style="margin:14px">'+t('friendsList')+' ('+friends.length+') · 🟢 '+friendsOnline+' en línea</h3>' +
-    (friends.map(p=>userCard(p)).join('') || '<div class="card mut">—</div>');
+    (friends.map(p=>userCard(p)).join('') || '<div class="card mut">—</div>'));
 }
 function searchPlayers(q){
   q = q.trim().toLowerCase();
-  const box = $('#search-results'); if(!q){ box.innerHTML=''; return; }
+  const box = $('#search-results'); if(!q){ softSetHtml(box,''); return; }
   const found = Object.values(PROFILES).filter(p=>
     (p.username.toLowerCase().includes(q) || p.player_id.toLowerCase().includes(q)))
     .sort((a,b)=>(b.id===ME.id)-(a.id===ME.id)).slice(0,20);
-  box.innerHTML = found.map(p=>userCard(p)).join('') || '<p class="mut">Sin resultados.</p>';
+  softSetHtml(box, found.map(p=>userCard(p)).join('') || '<p class="mut">Sin resultados.</p>');
 }
 
 /* ===== MENSAJES / CHATS ===== */
@@ -2205,8 +2410,8 @@ async function onChatSearch(value){
   const box = document.getElementById('chat-results');
   if(!box) return;
   if(!q){
-    box.innerHTML = chatListHtml(CHAT_LIST, null) ||
-      '<div class="card mut">'+t('noChats')+'</div>';
+    softSetHtml(box, chatListHtml(CHAT_LIST, null) ||
+      '<div class="card mut">'+t('noChats')+'</div>');
     return;
   }
   chatSearchTimer = setTimeout(async ()=>{
@@ -2236,8 +2441,8 @@ async function onChatSearch(value){
     const entries = CHAT_LIST.filter(e=>matchedIds.has(e.id));
     const box2 = document.getElementById('chat-results');
     if(!box2) return;
-    box2.innerHTML = entries.length ? chatListHtml(entries, snippets)
-      : '<div class="card mut">Sin resultados para “'+esc(q)+'”.</div>';
+    softSetHtml(box2, entries.length ? chatListHtml(entries, snippets)
+      : '<div class="card mut">Sin resultados para “'+esc(q)+'”.</div>');
   }, 300);
 }
 async function renderMessages(){
@@ -2314,7 +2519,7 @@ async function renderMessages(){
     (chatListHtml(CHAT_LIST, null) ||
       (invites.length ? '' : '<div class="card mut">'+t('noChats')+'</div>')) +
     '</div>';
-  $('#view').innerHTML = html;
+  setViewHtml(html);
 }
 async function answerGroupInvite(convId, join){
   if(join){
@@ -2411,7 +2616,7 @@ async function renderChat(convId, keepScroll){
       .eq('conversation_id',convId).order('created_at',{ascending:false}).limit(150)
   ]);
   const conv = convRes.data;
-  if(!conv){ $('#view').innerHTML='<div class="card">Chat no encontrado.</div>'; return; }
+  if(!conv){ setViewHtml('<div class="card">Chat no encontrado.</div>'); return; }
   const members = membersRes.data;
   CURRENT_CHAT_ID = convId; CURRENT_CHAT_MEMBERS = members || [];
   const messages = (messagesRes.data || []).reverse(); // últimos 150, cronológico
@@ -2460,8 +2665,7 @@ async function renderChat(convId, keepScroll){
     if(myMember && myMember.muted_until && new Date(myMember.muted_until) > new Date() && !ME.is_super_admin)
       mutedNote = '🔇 Estás silenciado temporalmente en este clan.';
   }
-  $('#view').innerHTML =
-    '<div class="themed chat-layout" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
+  setViewHtml('<div class="themed chat-layout" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
     '<div class="card"><div class="row"><button class="small" onclick="go(\'messages\')">←</button>' +
     '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
     (ticket?'':'<button class="small" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>') +
@@ -2491,7 +2695,7 @@ async function renderChat(convId, keepScroll){
     '<span class="filename" id="chat-file-name" style="margin:0;max-width:90px"></span>' +
     '<textarea id="chat-body" rows="1" placeholder="'+t('messages')+'… @ para etiquetar" oninput="sendTyping();handleMentionInput(this)"></textarea>' +
     '<button class="clipbtn micbtn" id="mic-btn" title="🎤 Nota de voz (1 seg a 2 min)" onclick="toggleRecording(\''+conv.id+'\')">🎤</button>' +
-    '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div>') + '</div>';
+    '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div>') + '</div>');
   if(prevDraft){ const cb=document.getElementById('chat-body'); if(cb) cb.value = prevDraft; }
   setupTyping(convId, conv.type);
   const box = document.getElementById('chatbox');
@@ -2503,7 +2707,7 @@ async function renderChat(convId, keepScroll){
   scrollChat();
   requestAnimationFrame(scrollChat);
   setTimeout(scrollChat, 150); // fotos/voz que terminan de acomodar el alto
-  window.scrollTo(0,0);
+  if(!keepScroll) window.scrollTo(0,0);
   // Marcar leído y contadores en segundo plano: no bloquean ver el chat.
   sb.from('conversation_members').update({ last_read_at:new Date().toISOString() })
     .eq('conversation_id',convId).eq('user_id',ME.id)
@@ -3277,13 +3481,13 @@ function deleteMyStory(){
 /* ===== CLANES ===== */
 async function renderClans(){
   const approved = Object.values(CLANS).filter(c=>c.status==='approved');
-  $('#view').innerHTML = '<h2 style="margin:14px">🛡️ '+t('clans')+'</h2>' +
+  setViewHtml('<h2 style="margin:14px">🛡️ '+t('clans')+'</h2>' +
     (MYCLAN && MYCLAN.clan
       ? '<div class="card"><b>Mi clan:</b> '+esc(MYCLAN.clan.name)+' ['+esc(MYCLAN.clan.tag)+'] '+rankIcon(MYCLAN.role)+
         '<div style="margin-top:10px"><button class="primary" onclick="go(\'clan\',\''+MYCLAN.clan.id+'\')">Entrar a mi clan</button></div></div>'
       : '<div class="card"><button class="primary" onclick="registerClanForm()">'+t('registerClan')+'</button></div>') +
     '<div class="card"><input id="clan-q" placeholder="Buscar clan por nombre o iniciales…" oninput="searchClans(this.value)"><div id="clan-results">' +
-    approved.map(clanCard).join('') + '</div></div>';
+    approved.map(clanCard).join('') + '</div></div>');
 }
 function clanCard(c){
   const member = (window.CLAN_MEMBERS||[]).some(m=>m.clan_id===c.id&&m.user_id===ME.id);
@@ -3300,7 +3504,7 @@ function searchClans(q){
   q=q.trim().toLowerCase();
   const found = Object.values(CLANS).filter(c=>c.status==='approved' &&
     (c.name.toLowerCase().includes(q)||c.tag.toLowerCase().includes(q)));
-  $('#clan-results').innerHTML = found.map(clanCard).join('') || '<p class="mut">Sin resultados.</p>';
+  softSetHtml($('#clan-results'), found.map(clanCard).join('') || '<p class="mut">Sin resultados.</p>');
 }
 function registerClanForm(){
   openModal('<div class="themed" id="cl-themed"'+themeStyle('#e50914')+'><h2>🛡️ '+t('registerClan')+'</h2>' +
@@ -3354,7 +3558,7 @@ async function ensureClanChat(clanId){
   return conv;
 }
 async function renderClanSpace(clanId){
-  const clan = CLANS[clanId]; if(!clan){ $('#view').innerHTML='<div class="card">Clan no encontrado.</div>'; return; }
+  const clan = CLANS[clanId]; if(!clan){ setViewHtml('<div class="card">Clan no encontrado.</div>'); return; }
   const members = (window.CLAN_MEMBERS||[]).filter(m=>m.clan_id===clanId);
   const my = members.find(m=>m.user_id===ME.id);
   const isStaff = ME.is_super_admin || (my && ['leader','subchief'].includes(my.role));
@@ -3378,8 +3582,14 @@ async function renderClanSpace(clanId){
       return userCard(p, extra);
     }).join('');
   html += '</div>';
-  $('#view').innerHTML = html;
-  $('#clan-posts').innerHTML = await loadPosts(q=>q.eq('scope','clan').eq('clan_id',clanId), clan.theme_color);
+  if(SOFT_RENDER>0){
+    const postsHtml = await loadPosts(q=>q.eq('scope','clan').eq('clan_id',clanId), clan.theme_color);
+    setViewHtml(html.replace('<div id="clan-posts">…</div>',
+      '<div id="clan-posts">'+postsHtml+'</div>'));
+    return;
+  }
+  setViewHtml(html);
+  softSetHtml($('#clan-posts'), await loadPosts(q=>q.eq('scope','clan').eq('clan_id',clanId), clan.theme_color));
 }
 async function openClanChat(clanId){
   const conv = await ensureClanChat(clanId);
@@ -3568,7 +3778,7 @@ async function addExternalAlly(clanId){
 /* ===== PERFIL Y AJUSTES ===== */
 function openUser(id){ if(id) go('user', id); }
 async function renderProfile(userId){
-  const p = PROFILES[userId]; if(!p){ $('#view').innerHTML='<div class="card">Jugador no encontrado.</div>'; return; }
+  const p = PROFILES[userId]; if(!p){ setViewHtml('<div class="card">Jugador no encontrado.</div>'); return; }
   await loadStories(); // mismas historias del muro, con su privacidad
   const mine = userId===ME.id;
   if(!mine || ME.is_super_admin) await loadLikeWait(userId);
@@ -3598,14 +3808,19 @@ async function renderProfile(userId){
     html += '<h3 style="margin:14px">📸 '+t('photos')+'</h3>' + composerHtml('profile', null, p.theme_color);
   }
   html += '<div id="profile-posts">…</div></div>';
-  $('#view').innerHTML = html;
-  $('#profile-posts').innerHTML = await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId), p.theme_color);
+  if(SOFT_RENDER>0){
+    const postsHtml = await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId), p.theme_color);
+    setViewHtml(html.replace('<div id="profile-posts">…</div>',
+      '<div id="profile-posts">'+postsHtml+'</div>'));
+    return;
+  }
+  setViewHtml(html);
+  softSetHtml($('#profile-posts'), await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId), p.theme_color));
 }
 async function renderSettings(){
   const p = ME;
   removeProfileBg = false; removePageBg = false;
-  $('#view').innerHTML =
-    '<div style="margin:14px 12px 0"><button class="small" onclick="go(\'profile\')">⬅️ '+t('profile')+'</button>' +
+  setViewHtml('<div style="margin:14px 12px 0"><button class="small" onclick="go(\'profile\')">⬅️ '+t('profile')+'</button>' +
     '<h2 style="display:inline-block;margin-left:10px">⚙️ '+t('settings')+'</h2></div>' +
     '<div class="card '+themedClass(p.bg_image_url)+'" id="settings-card"'+themeStyle(p.theme_color, p.bg_image_url)+'><h3>✏️ '+t('myProfile')+'</h3>' +
     '<label>'+t('username')+'</label><input id="pf-username" value="'+esc(p.username)+'">' +
@@ -3638,7 +3853,7 @@ async function renderSettings(){
     FRIENDSHIPS.filter(f=>f.requester_id===ME.id&&f.status==='blocked')
       .map(f=>userCard(PROFILES[f.addressee_id],
         '<button class="small" onclick="unblockUser(\''+f.id+'\')">'+t('unblock')+'</button>')).join('') +
-    '</div><hr><button onclick="logout()">🚪 '+t('logout')+'</button></div>';
+    '</div><hr><button onclick="logout()">🚪 '+t('logout')+'</button></div>');
 }
 async function saveProfile(){
   try{
@@ -3678,9 +3893,11 @@ let NOTIFS = [];
 function notifListHtml(){
   if(!NOTIFS.length) return '<p class="mut">Sin notificaciones.</p>';
   return NOTIFS.map(n=>
-    '<div class="card notifcard '+(n.is_read?'read':'unread')+'" style="margin:10px 0" ' +
+    // data-key: el parcheo suave reutiliza ESTA tarjeta (no la de esa
+    // posición), así una notificación nueva arriba no desplaza nodos.
+    '<div class="card notifcard '+(n.is_read?'read':'unread')+'" data-key="notif-'+n.id+'" ' +
       'onclick="openNotification(\''+n.id+'\')">' +
-      '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0">' +
+      '<div class="notifrow"><div class="notifmain">' +
       (n.is_read?'':'<span class="notifdot" title="No leída"></span>') +
       '<b>'+esc(n.title)+'</b>'+(n.body?'<div>'+linkify(n.body)+'</div>':'') +
       '<div class="mut small">'+fmtDate(n.created_at)+' · '+(n.is_read?'Leída':'<b>No leída</b>')+' · Toca para ir ›</div></div>' +
@@ -3712,7 +3929,7 @@ async function markAllNotificationsRead(){
   NOTIFS.forEach(n=>n.is_read = true);
   UNREAD_NOTIFS = 0; updateBellBadge();
   const sheet = document.querySelector('#modal .sheet');
-  if(sheet) sheet.innerHTML = notifPanelHtml();
+  if(sheet) softSetHtml(sheet, notifPanelHtml());
   toast('✔️ Todas marcadas como leídas.');
 }
 async function markNotificationRead(n){
@@ -3733,7 +3950,7 @@ async function deleteNotification(id){
   }
   NOTIFS = NOTIFS.filter(n=>n.id!==id);
   const sheet = document.querySelector('#modal .sheet');
-  if(sheet) sheet.innerHTML = notifPanelHtml();
+  if(sheet) softSetHtml(sheet, notifPanelHtml());
   toast('🗑️ Notificación borrada.');
 }
 function deleteAllNotifications(){
@@ -3744,7 +3961,7 @@ function deleteAllNotifications(){
     NOTIFS = [];
     UNREAD_NOTIFS = 0; updateBellBadge();
     const sheet = document.querySelector('#modal .sheet');
-    if(sheet) sheet.innerHTML = notifPanelHtml();
+    if(sheet) softSetHtml(sheet, notifPanelHtml());
     toast('🗑️ Notificaciones borradas.');
   });
 }
@@ -3807,7 +4024,7 @@ async function openNotification(id){
 
 /* ===== PANEL SUPER ADMIN ===== */
 async function renderAdmin(){
-  if(!ME.is_super_admin){ $('#view').innerHTML='<div class="card">No tienes acceso a esta sección.</div>'; return; }
+  if(!ME.is_super_admin){ setViewHtml('<div class="card">No tienes acceso a esta sección.</div>'); return; }
   const pendingClans = Object.values(CLANS).filter(c=>c.status==='pending');
   const { data:reports } = await sb.from('reports').select('*')
     .eq('status','open').order('created_at',{ascending:false});
@@ -3831,7 +4048,7 @@ async function renderAdmin(){
     '<div class="card"><input id="admin-user-search" placeholder="🔍 Buscar usuario por nombre o ID…" ' +
     'oninput="filterAdminUsers(this.value)" style="margin:0"></div>' +
     '<div id="admin-users-list">'+adminUsersHtml('')+'</div>';
-  $('#view').innerHTML = html;
+  setViewHtml(html);
 }
 
 function adminUsersHtml(q){
@@ -3860,7 +4077,7 @@ function adminUsersHtml(q){
 }
 function filterAdminUsers(q){
   const box = document.getElementById('admin-users-list');
-  if(box) box.innerHTML = adminUsersHtml(q);
+  if(box) softSetHtml(box, adminUsersHtml(q));
 }
 async function approveClan(clanId, approve){
   const clan = CLANS[clanId];
