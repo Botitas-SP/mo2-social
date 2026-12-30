@@ -1674,6 +1674,49 @@ function markStorySeen(id){
   if(!ids.includes(id)){ ids.push(id);
     try{ localStorage.setItem('mo2_seen_stories_'+ME.id, JSON.stringify(ids.slice(-300))); }catch(e){} }
 }
+const STORY_PRIVACY = { public:'🌎 Todos', friends:'👥 Solo amigos', clan:'🛡️ Solo mi clan' };
+function storyPrivacyLabel(v){ return STORY_PRIVACY[v] || STORY_PRIVACY.public; }
+function canSeeStory(st){
+  if(!st) return false;
+  if(st.author_id===ME.id || ME.is_super_admin) return true;
+  const vis = st.visibility || 'public';
+  if(vis==='public') return true;
+  if(vis==='friends') return isFriend(st.author_id);
+  if(vis==='clan'){
+    const mine = (window.CLAN_MEMBERS||[]).filter(m=>m.user_id===ME.id).map(m=>m.clan_id);
+    return (window.CLAN_MEMBERS||[]).some(m=>m.user_id===st.author_id && mine.includes(m.clan_id));
+  }
+  return false;
+}
+function storyPrivacyOptions(selected){
+  return Object.keys(STORY_PRIVACY).map(v=>
+    '<option value="'+v+'"'+(v===selected?' selected':'')+'>'+STORY_PRIVACY[v]+'</option>').join('');
+}
+function openStoryPrivacy(){
+  const current = ME.story_privacy || 'public';
+  openModal('<h2>⚙️ Ajustes de historias</h2>' +
+    '<p class="mut">Elige quién puede ver tus historias. El cambio se aplica también a tus historias activas (las de las últimas 24 horas), no solo a las nuevas.</p>' +
+    '<label>¿Quién puede ver mis historias?</label>' +
+    '<select id="story-privacy-pref">'+storyPrivacyOptions(current)+'</select>' +
+    '<div class="row" style="margin-top:12px"><button class="primary" onclick="saveStoryPrivacy(document.getElementById(\'story-privacy-pref\').value)">Guardar</button>' +
+    '<button onclick="closeModal()">Cancelar</button></div>');
+}
+async function saveStoryPrivacy(value){
+  if(!STORY_PRIVACY[value]) value = 'public';
+  try{
+    const { data, error } = await sb.from('profiles')
+      .update({ story_privacy:value }).eq('id',ME.id).select().single();
+    if(error) throw error;
+    ME = data;
+    const { error:stErr } = await sb.from('stories')
+      .update({ visibility:value }).eq('author_id',ME.id)
+      .gt('expires_at', new Date().toISOString());
+    if(stErr) throw stErr;
+    closeModal();
+    toast('⚙️ Privacidad de historias: '+storyPrivacyLabel(value)+'. Se aplicó también a tus historias activas.');
+    refreshView();
+  }catch(e){ toast(e.message); }
+}
 function timeAgo(d){
   const mins = Math.max(0, Math.floor((Date.now()-new Date(d).getTime())/60000));
   if(mins < 1) return 'ahora';
@@ -1688,7 +1731,7 @@ async function loadStories(){
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending:true }).limit(300);
     if(error) throw error;
-    STORIES = data || [];
+    STORIES = (data || []).filter(canSeeStory);
   }catch(e){ STORIES = []; } // tabla aún no migrada: la fila se ve igual
   const byAuthor = {};
   STORIES.forEach(st=>{ (byAuthor[st.author_id] = byAuthor[st.author_id] || []).push(st); });
@@ -1705,7 +1748,9 @@ function storiesRowHtml(){
   const seen = seenStoryIds();
   let html = '<div class="storiesrow">' +
     '<div class="storyitem" onclick="openStoryUpload()">' +
-      '<div class="storyplus">➕</div><div class="storyname">Tu estado</div></div>';
+      '<div class="storyplus">➕</div><div class="storyname">Tu estado</div></div>' +
+    '<div class="storyitem" onclick="openStoryPrivacy()" title="Ajustes de historias">' +
+      '<div class="storyplus">⚙️</div><div class="storyname">Ajustes</div></div>';
   html += STORY_GROUPS.map((g,gi)=>{
     const pr = PROFILES[g.authorId]; if(!pr) return '';
     const allSeen = g.list.every(st=>seen.includes(st.id));
@@ -1722,6 +1767,9 @@ function openStoryUpload(){
     '<p class="mut">Foto o video de <b>máximo 10 segundos</b> (se comprime a HD 720p). ' +
     '⏳ Tu estado se elimina automáticamente en 24 horas.</p>' +
     uploadBtn('story-file','image/*,video/*','📷 Elegir foto o video') +
+    '<label>¿Quién puede ver esta historia?</label>' +
+    '<select id="story-visibility">'+storyPrivacyOptions(ME.story_privacy || 'public')+'</select>' +
+    '<div class="mut small">Tu preferencia guardada es '+storyPrivacyLabel(ME.story_privacy || 'public')+'; puedes cambiarla solo para esta historia o en ⚙️ Ajustes de historias.</div>' +
     '<label>Texto (opcional)</label><input id="story-caption" maxlength="140" placeholder="Escribe algo…">' +
     '<div class="row" style="margin-top:12px"><button class="primary" onclick="publishStory()">Publicar estado</button>' +
     '<button onclick="closeModal()">Cancelar</button></div>');
@@ -1776,8 +1824,8 @@ async function publishStory(){
     let media;
     if(file.type.startsWith('video/')){
       const dur = await readMediaDuration(file);
-      if(dur && dur > 10.5)
-        return toast('🎬 El video de estado dura máximo 10 segundos. El tuyo dura '+Math.round(dur)+' s.');
+      if(dur && dur > 10)
+        return toast('Este video supera el límite de tiempo (máximo 10 segundos).');
       toast('🎬 Comprimiendo tu video a HD…');
       let blob = await compressStoryVideo(file, { duration: dur || 10 });
       let ext = 'webm', ctype = 'video/webm';
@@ -1797,9 +1845,11 @@ async function publishStory(){
       media = await uploadMedia(file, 1080);
       media.type = 'image';
     }
+    const visibility = ($('#story-visibility') && STORY_PRIVACY[$('#story-visibility').value])
+      ? $('#story-visibility').value : (ME.story_privacy || 'public');
     const { error } = await sb.from('stories').insert({
       author_id:ME.id, media_url:media.url, media_path:media.path,
-      media_type:media.type, caption
+      media_type:media.type, caption, visibility
     });
     if(error) throw error;
     closeModal(); toast('📸 Estado publicado. Se elimina en 24 horas.');
@@ -2303,6 +2353,9 @@ async function renderProfile(userId){
     (mine?'':'<div style="margin-top:12px">'+friendButtons(p)+'</div>') +
     '</div>';
   if(mine){
+    html += '<div class="row" style="margin:14px 12px 0;gap:8px;flex-wrap:wrap">' +
+      '<button class="primary" onclick="openStoryUpload()">➕ Subir historia</button>' +
+      '<button class="small" onclick="openStoryPrivacy()">⚙️ Privacidad de historias: '+storyPrivacyLabel(ME.story_privacy || 'public')+'</button></div>';
     html += '<h3 style="margin:14px">📸 '+t('photos')+'</h3>' + composerHtml('profile', null, p.theme_color);
   }
   html += '<div id="profile-posts">…</div></div>';
@@ -2338,6 +2391,11 @@ async function renderSettings(){
     pwField('pw-new2', t('newPassword')+' (repetir)', 'new-password') +
     '<div class="notice">🔐 '+esc(TXT.pwWarn)+'</div>' +
     '<button class="small primary" onclick="changePassword()">'+t('changePassword')+'</button>' +
+    '<h4>📸 Historias</h4>' +
+    '<label>¿Quién puede ver mis historias?</label>' +
+    '<select id="pf-story-privacy">'+storyPrivacyOptions(p.story_privacy || 'public')+'</select>' +
+    '<div class="mut small">El cambio se aplica también a tus historias activas (últimas 24 horas), no solo a las nuevas.</div>' +
+    '<button class="small primary" onclick="saveStoryPrivacy(document.getElementById(\'pf-story-privacy\').value)">Guardar privacidad de historias</button>' +
     '<h4>📱 Instalar app</h4>' +
     '<button class="small primary" onclick="installApp()">📱 Instalar app</button>' +
     '<div class="mut small">Android: toca «Instalar app» o menú ⋮ del navegador → «Instalar aplicación». ' +
