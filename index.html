@@ -346,11 +346,16 @@ audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
 .attachmenu{position:absolute;left:0;bottom:58px;z-index:60;min-width:215px;padding:8px;border-radius:20px;background:linear-gradient(160deg,rgba(44,44,58,.98),rgba(16,16,22,.98) 65%,rgba(44,7,12,.98));border:1px solid color-mix(in srgb,var(--tc,#e50914) 55%,rgba(255,255,255,.3));box-shadow:0 22px 46px rgba(0,0,0,.78)}
 .attachmenu label{display:block;padding:12px 14px;border-radius:14px;cursor:pointer;font-weight:700;color:#fff}
 .attachmenu label:active,.attachmenu label:hover{background:rgba(255,255,255,.08)}
-.emojiwrap{position:relative;flex:0 0 auto}
-.emojipanel{position:absolute;left:-60px;bottom:60px;z-index:60;width:min(336px,calc(100vw - 24px));max-height:262px;overflow-y:auto;padding:10px;border-radius:20px;background:linear-gradient(160deg,rgba(44,44,58,.98),rgba(16,16,22,.98) 65%,rgba(44,7,12,.98));border:1px solid color-mix(in srgb,var(--tc,#e50914) 55%,rgba(255,255,255,.3));box-shadow:0 22px 46px rgba(0,0,0,.78);display:grid;grid-template-columns:repeat(8,1fr);gap:2px;scrollbar-width:thin}
-.emojipanel::-webkit-scrollbar{width:5px}.emojipanel::-webkit-scrollbar-thumb{background:rgba(229,9,20,.55);border-radius:999px}
-.emojipanel button{background:none;border:0;box-shadow:none;font-size:1.45rem;line-height:1.15;padding:7px 0;border-radius:12px;cursor:pointer;color:#fff}
-.emojipanel button:active,.emojipanel button:hover{background:rgba(255,255,255,.12)}
+.emojiwrap{position:static;flex:0 0 auto;display:inline-flex}
+.emojipanel{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:60;max-height:308px;padding:8px;border-radius:22px;background:linear-gradient(160deg,rgba(40,40,54,.99),rgba(15,15,21,.99) 65%,rgba(40,6,11,.99));border:1px solid color-mix(in srgb,var(--tc,#e50914) 55%,rgba(255,255,255,.3));box-shadow:0 22px 46px rgba(0,0,0,.78);display:flex;flex-direction:column}
+.emojitabs{display:flex;gap:2px;padding:0 2px 6px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.09);overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+.emojitabs::-webkit-scrollbar{display:none}
+.emojitabs button{flex:1 0 auto;background:none;border:0;box-shadow:none;font-size:1.12rem;line-height:1;padding:6px 7px;border-radius:10px;cursor:pointer;color:#fff;opacity:.5}
+.emojitabs button.on{opacity:1;background:rgba(255,255,255,.13)}
+.emojigrid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;overflow-y:auto;scrollbar-width:thin;flex:1 1 auto;min-height:0}
+.emojigrid::-webkit-scrollbar{width:5px}.emojigrid::-webkit-scrollbar-thumb{background:rgba(229,9,20,.55);border-radius:999px}
+.emojigrid button{background:none;border:0;box-shadow:none;font-size:1.42rem;line-height:1.15;padding:7px 0;border-radius:12px;cursor:pointer;color:#fff}
+.emojigrid button:active,.emojigrid button:hover{background:rgba(255,255,255,.12)}
 .picker{display:flex;gap:4px;background:linear-gradient(145deg,#2e2e3c,#17171f);border:1px solid var(--line);border-radius:999px;padding:6px;margin-top:8px;width:fit-content;box-shadow:0 12px 26px rgba(0,0,0,.55)}
 .picker button{font-size:1.35rem;background:none;border:0;padding:4px 8px;border-radius:999px;box-shadow:none}
 .msg{position:relative;max-width:84%;padding:11px 44px 11px 14px;border-radius:22px 22px 22px 8px;margin:6px 0;background:linear-gradient(155deg,#2c2c3a,#191922);border:1px solid var(--line);box-shadow:0 10px 22px rgba(0,0,0,.45)}
@@ -376,8 +381,20 @@ audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
 .chathead .ticketbanner button{padding:6px 12px;font-size:.8rem}
 .chatbox{display:flex;flex-direction:column;height:54dvh;min-height:320px;max-height:620px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0 12px;padding:12px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(165deg,rgba(30,30,40,.72),rgba(12,12,16,.82));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 36px rgba(0,0,0,.45)}
 .chatbox::-webkit-scrollbar{width:6px}.chatbox::-webkit-scrollbar-thumb{background:rgba(229,9,20,.55);border-radius:999px}
-.composer{position:relative;flex:0 0 auto;z-index:5;background:rgba(10,10,13,.92);border:1px solid var(--line);border-radius:999px;margin:8px 12px;padding:8px;box-shadow:0 16px 34px rgba(0,0,0,.6);display:flex;gap:8px;align-items:center;backdrop-filter:blur(10px)}
-.composer textarea{flex:1;margin:0;max-height:110px;border-radius:999px;padding:12px 16px}
+.composer{position:relative;flex:0 0 auto;z-index:5;background:linear-gradient(165deg,rgba(34,34,46,.97),rgba(13,13,18,.98) 70%);border:1px solid rgba(255,255,255,.14);border-radius:999px;margin:8px 12px;padding:5px 6px;box-shadow:0 10px 24px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.09);display:flex;gap:4px;align-items:flex-end}
+.composer textarea{flex:1;margin:0;background:transparent;border:0;box-shadow:none;border-radius:20px;padding:8px 4px 8px 6px;max-height:110px;min-height:34px;resize:none;line-height:1.35}
+.composer textarea:focus{border-color:transparent;box-shadow:none;outline:none}
+.themed .composer textarea:focus{border-color:transparent;box-shadow:none}
+.cbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;padding:0;border-radius:50%;cursor:pointer;font-size:1.05rem;line-height:1;color:#fff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.05);box-shadow:none;flex:0 0 auto;transition:background .15s ease,transform .12s ease}
+.cbtn:active{transform:scale(.92);background:rgba(255,255,255,.15)}
+.cbtn.emojibtn.on{background:color-mix(in srgb,var(--tc,#e50914) 32%,rgba(255,255,255,.07));box-shadow:0 0 0 1px color-mix(in srgb,var(--tc,#e50914) 55%,transparent),0 0 12px color-mix(in srgb,var(--tc,#e50914) 35%,transparent)}
+.cbtn.micbtn.recording{width:auto;min-width:32px;padding:0 10px;border-radius:999px;font-size:.78rem;font-weight:800}
+.sendbtn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-width:38px;padding:0;border-radius:50%;cursor:pointer;font-size:1.02rem;line-height:1;color:#fff;background:linear-gradient(135deg,#ff5961,#e50914 55%,#7d030b);border:1px solid rgba(255,255,255,.35);box-shadow:0 8px 18px rgba(229,9,20,.4),inset 0 1px 0 rgba(255,255,255,.45);flex:0 0 auto;transition:transform .12s ease}
+.sendbtn:active{transform:scale(.93)}
+.themed .sendbtn{background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 65%,#fff) 0%,var(--tc) 50%,color-mix(in srgb,var(--tc) 55%,#000) 100%);box-shadow:0 8px 18px color-mix(in srgb,var(--tc) 50%,transparent),inset 0 1px 0 rgba(255,255,255,.45)}
+.composer .attachmenu{left:auto;right:-2px;bottom:46px}
+.composer .filename{position:absolute;left:14px;top:-24px;margin:0;max-width:70vw;background:rgba(16,16,22,.95);border:1px solid rgba(255,255,255,.18);padding:2px 10px;border-radius:999px;font-size:.72rem;color:#e8eaf0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:6}
+.composer .filename:empty{display:none}
 .clipbtn{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;padding:0 14px;border-radius:999px;cursor:pointer;font-size:1.15rem;color:#fff;background:linear-gradient(135deg,#3a3a4a,#17171f 60%,#4a070d);border:1px solid rgba(232,234,240,.35);box-shadow:0 8px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s ease}
 .clipbtn:active{transform:scale(.94)}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:1.1rem;padding:6px;box-shadow:none}
@@ -424,7 +441,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .themed .notice{border-color:var(--tc)}
 .themed a{color:color-mix(in srgb,var(--tc) 45%,#fff)}
 .themed .dropdown{border-color:var(--tc)}
-.themed .composer{border-color:var(--tc);box-shadow:0 16px 34px rgba(0,0,0,.6),0 0 20px color-mix(in srgb,var(--tc) 40%,transparent)}
+.themed .composer{border-color:color-mix(in srgb,var(--tc) 55%,rgba(255,255,255,.14));box-shadow:0 10px 24px rgba(0,0,0,.5),0 0 16px color-mix(in srgb,var(--tc) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.09)}
 .themed .picker{border-color:var(--tc)}
 .hasbg{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
 .chatbox.hasbg{border-radius:26px;margin:0 12px;padding:12px;border:1px solid var(--tc);box-shadow:0 16px 36px rgba(0,0,0,.55),0 0 22px color-mix(in srgb,var(--tc) 45%,transparent)}
@@ -1008,7 +1025,7 @@ document.addEventListener('click', e=>{
 document.addEventListener('click', e=>{
   if(!e.target.closest('.dotswrap')) closeAllDots();
   if(!e.target.closest('.attachwrap')){ const am=document.getElementById('attach-menu'); if(am) am.classList.add('hidden'); }
-  if(!e.target.closest('.emojiwrap')){ const ep=document.getElementById('emoji-panel'); if(ep) ep.classList.add('hidden'); }
+  if(!e.target.closest('.emojiwrap')){ const ep=document.getElementById('emoji-panel'); if(ep) ep.classList.add('hidden'); const eb=document.getElementById('emoji-btn'); if(eb) eb.classList.remove('on'); }
   const a = e.target.closest('[data-extlink]');
   if(a){ e.preventDefault(); confirmLink(a.dataset.extlink); }
 });
@@ -3670,21 +3687,22 @@ async function renderChat(convId, keepScroll){
           ? '🎫 Ticket cerrado'
           : '🎫 Ticket pendiente de aprobación') + '</div>'
       : '<div id="reply-bar">'+(REPLY_TO && REPLY_TO.convId===conv.id ? replyBarHtml() : '')+'</div>' +
-      '<div class="composer"><div class="attachwrap">' +
-      '<button type="button" class="clipbtn" title="Adjuntar" onclick="toggleAttachMenu(event)">📎</button>' +
+      '<div class="composer">' +
+      '<span class="emojiwrap">' +
+      '<button type="button" class="cbtn emojibtn" id="emoji-btn" title="Emojis" onclick="toggleEmojiPanel(event)">😊</button>' +
+      '<div id="emoji-panel" class="emojipanel hidden">' + emojiPanelHtml() + '</div></span>' +
+    '<textarea id="chat-body" rows="1" placeholder="'+t('messages')+'… @ para etiquetar" oninput="sendTyping();handleMentionInput(this)"></textarea>' +
+    '<div class="attachwrap">' +
+      '<button type="button" class="cbtn" title="Adjuntar" onclick="toggleAttachMenu(event)">📎</button>' +
       '<div id="attach-menu" class="attachmenu hidden">' +
         '<label for="chat-file">📷 Foto'+(ME.is_super_admin?' / Video':'')+'</label>' +
         '<label for="chat-audio-file">🎵 Audio o canción</label>' +
       '</div></div>' +
-      '<span class="emojiwrap">' +
-      '<button type="button" class="clipbtn" title="Emojis" onclick="toggleEmojiPanel(event)">😊</button>' +
-      '<div id="emoji-panel" class="emojipanel hidden">' + emojiPanelHtml() + '</div></span>' +
     '<input type="file" id="chat-file" class="hiddenfile" accept="'+(ME.is_super_admin?'image/*,video/*':'image/*')+'" onchange="showFileName(this);closeAttachMenu()">' +
     '<input type="file" id="chat-audio-file" class="hiddenfile" accept="audio/*" onchange="sendAudioFile(\''+conv.id+'\',this)">' +
-    '<span class="filename" id="chat-file-name" style="margin:0;max-width:90px"></span>' +
-    '<textarea id="chat-body" rows="1" placeholder="'+t('messages')+'… @ para etiquetar" oninput="sendTyping();handleMentionInput(this)"></textarea>' +
-    '<button class="clipbtn micbtn" id="mic-btn" title="🎤 Nota de voz" onclick="toggleRecording(\''+conv.id+'\')">🎤</button>' +
-    '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div>') + '</div>');
+    '<span class="filename" id="chat-file-name"></span>' +
+    '<button type="button" class="cbtn micbtn" id="mic-btn" title="🎤 Nota de voz" onclick="toggleRecording(\''+conv.id+'\')">🎤</button>' +
+    '<button type="button" class="sendbtn" title="'+t('send')+'" aria-label="'+t('send')+'" onclick="sendMessage(\''+conv.id+'\')">➤</button></div>') + '</div>');
   if(prevDraft){ const cb=document.getElementById('chat-body'); if(cb) cb.value = prevDraft; }
   setupTyping(convId, conv.type);
   initChatCall(conv, callEligible, title);
@@ -4508,27 +4526,52 @@ function closeAttachMenu(){
   const m = document.getElementById('attach-menu');
   if(m) m.classList.add('hidden');
 }
-/* ===== EMOJIS DEL CHAT (panel predeterminado, sin librerías) ===== */
-const CHAT_EMOJIS = ['😀','😁','😂','🤣','😊','😍','😘','😎',
-  '🤩','🥳','😏','😌','😴','🤔','😐','🙄',
-  '😬','🤯','🥺','😢','😭','😤','😡','😅',
-  '😉','🫡','💀','👍','👎','👏','🙌','🙏',
-  '💪','🤝','👊','✌️','🤟','👀','🔥','❤️',
-  '🧡','💛','💚','💙','💜','🖤','💯','⭐',
-  '🎮','🚗','🏎️','💨','🏆','🥇','🎉','🎊',
-  '🍕','🍔','🌮','🍺','⚽','🏀','🎧','🎲'];
+/* ===== EMOJIS DEL CHAT (set completo tipo teclado, por categorías, sin librerías) =====
+   Cada categoría se guarda como texto separado por espacios y SOLO se
+   renderiza la categoría activa: el panel abre sin lag aunque el set
+   completo tenga más de mil emojis. */
+const EMOJI_CATS = [
+ { id:'caritas', icon:'😀', label:'Caritas', list:'😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😶‍🌫️ 😏 😒 🙄 😬 😮‍💨 🤥 🫤 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵‍💫 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖 🎃 😺 😸 😹 😻 😼 😽 🙀 😿 😾' },
+ { id:'gestos', icon:'👋', label:'Gestos y personas', list:'👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦 🫶 👶 👧 🧒 👦 👩 🧑 👨 👵 🧓 👴 👱‍♀️ 👱‍♂️ 🧔‍♀️ 🧔 🧔‍♂️ 👩‍🦰 👨‍🦰 👩‍🦱 👨‍🦱 👩‍🦳 👨‍🦳 👩‍🦲 👨‍🦲 👲 🧕 👳‍♀️ 👳‍♂️ 👮‍♀️ 👮‍♂️ 👷‍♀️ 👷‍♂️ 💂‍♀️ 💂‍♂️ 🕵️‍♀️ 🕵️‍♂️ 👩‍⚕️ 👨‍⚕️ 👩‍🎓 👨‍🎓 👩‍🏫 👨‍🏫 👩‍⚖️ 👨‍⚖️ 👩‍🌾 👨‍🌾 👩‍🍳 👨‍🍳 👩‍🔧 👨‍🔧 👩‍🏭 👨‍🏭 👩‍💼 👨‍💼 👩‍🔬 👨‍🔬 👩‍💻 👨‍💻 👩‍🎤 👨‍🎤 👩‍🎨 👨‍🎨 👩‍✈️ 👨‍✈️ 👩‍🚀 👨‍🚀 👩‍🚒 👨‍🚒 👸 🤴 🦸‍♀️ 🦸‍♂️ 🦹‍♀️ 🦹‍♂️ 🤶 🎅 🧙‍♀️ 🧙‍♂️ 🧝‍♀️ 🧝‍♂️ 🧛‍♀️ 🧛‍♂️ 🧟‍♀️ 🧟‍♂️ 🧞‍♀️ 🧞‍♂️ 🧜‍♀️ 🧜‍♂️ 🧚‍♀️ 🧚‍♂️ 👼 🤰 🤱 🙇‍♀️ 🙇‍♂️ 💁‍♀️ 💁‍♂️ 🙅‍♀️ 🙅‍♂️ 🙆‍♀️ 🙆‍♂️ 🙋‍♀️ 🙋‍♂️ 🧏‍♀️ 🧏‍♂️ 🤦‍♀️ 🤦‍♂️ 🤷‍♀️ 🤷‍♂️ 🙎‍♀️ 🙎‍♂️ 🙍‍♀️ 🙍‍♂️ 💇‍♀️ 💇‍♂️ 💆‍♀️ 💆‍♂️ 🧖‍♀️ 🧖‍♂️ 💃 🕺 👯‍♀️ 👯‍♂️ 🚶‍♀️ 🚶‍♂️ 🧎‍♀️ 🧎‍♂️ 🏃‍♀️ 🏃‍♂️ 🧍‍♀️ 🧍‍♂️ 👭 👬' },
+ { id:'corazones', icon:'❤️', label:'Corazones y amor', list:'❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💔 ❤️‍🔥 ❤️‍🩹 💕 💞 💓 💗 💖 💘 💝 💟 ♥️ 💋 💌 💍 💎 🌹 🥀 🌷 🌸 💐 🌺 🌻 😍 🥰 😘 😻 💑 💏 💒 🏩 ✨ 💫 🌟 ⭐ 🔥 🎉 💯 🫶' },
+ { id:'animales', icon:'🐶', label:'Animales y naturaleza', list:'🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐻‍❄️ 🐨 🐯 🦁 🐮 🐷 🐽 🐸 🐵 🙈 🙉 🙊 🐒 🐔 🐧 🐦 🐤 🐣 🐥 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🪰 🦟 🦗 🕷️ 🦂 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦞 🦀 🐡 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🦍 🦧 🐘 🦛 🦏 🐪 🐫 🦒 🦘 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🦙 🐐 🦌 🐕 🐩 🦮 🐈 🐈‍⬛ 🐓 🦃 🦤 🦚 🦜 🦢 🦩 🕊️ 🐇 🦝 🦨 🦡 🦦 🦥 🐁 🐀 🐿️ 🦔 🐾 🐉 🐲 🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🎋 🍃 🍂 🍁 🍄 🐚 🌾 🌞 🌝 🌛 🌜 🌚 🌕 🌙 ⭐ 🌟 ✨ ⚡ ☄️ 💥 🔥 🌪️ 🌈 ☀️ 🌤️ ⛅ ☁️ 🌧️ ⛈️ 🌩️ 🌨️ ❄️ ☃️ ⛄ 🌊 💧 💦 ☂️ ☔' },
+ { id:'comida', icon:'🍔', label:'Comida', list:'🍇 🍈 🍉 🍊 🍋 🍌 🍍 🥭 🍎 🍏 🍐 🍑 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🍆 🥔 🥕 🌽 🌶️ 🫑 🥒 🥬 🥦 🧄 🧅 🥜 🌰 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🥣 🥗 🍿 🧈 🧂 🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🍧 🍨 🍦 🥧 🧁 🍰 🎂 🍮 🍭 🍬 🍫 🍩 🍪 🥛 🫖 ☕ 🍵 🧃 🥤 🧋 🍶 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🧉 🍾 🧊 🥄 🍴 🍽️ 🥢' },
+ { id:'deportes', icon:'⚽', label:'Deportes y actividades', list:'⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🥏 🎱 🪀 🏓 🏸 🏒 🏑 🥍 🏏 🥅 ⛳ 🪁 🏹 🎣 🤿 🥊 🥋 🎽 🛹 🛼 🛷 ⛸️ 🥌 🎿 ⛷️ 🏂 🪂 🏋️‍♀️ 🏋️‍♂️ 🤼‍♀️ 🤼‍♂️ 🤸‍♀️ 🤸‍♂️ ⛹️‍♀️ ⛹️‍♂️ 🤺 🤾‍♀️ 🤾‍♂️ 🏌️‍♀️ 🏌️‍♂️ 🏇 🧘‍♀️ 🧘‍♂️ 🏄‍♀️ 🏄‍♂️ 🏊‍♀️ 🏊‍♂️ 🤽‍♀️ 🤽‍♂️ 🚣‍♀️ 🚣‍♂️ 🧗‍♀️ 🧗‍♂️ 🚵‍♀️ 🚵‍♂️ 🚴‍♀️ 🚴‍♂️ 🏆 🥇 🥈 🥉 🏅 🎖️ 🎫 🎟️ 🎪 🤹‍♀️ 🤹‍♂️ 🎭 🩰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🎸 🪕 🎻 🎲 ♟️ 🎯 🎳 🎮 🕹️ 🎰 🧩' },
+ { id:'viajes', icon:'🚗', label:'Viajes y objetos', list:'🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🛻 🚚 🚛 🚜 🚲 🛵 🏍️ 🛺 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 ✈️ 🛫 🛬 🛩️ 💺 🚀 🛸 🚁 🛶 ⛵ 🚤 🛳️ ⛴️ 🚢 ⚓ 🚧 ⛽ 🚏 🚦 🚥 🏁 🚩 ⌚ 📱 📲 💻 ⌨️ 🖥️ 🖨️ 🖱️ 📷 📸 📹 🎥 📞 ☎️ 📺 📻 🎙️ 🔋 🔌 💡 🔦 🕯️ 💸 💵 💴 💶 💷 🪙 💰 💳 💎 ⚖️ 🧰 🔧 🔨 ⚒️ 🛠️ ⛏️ 🪓 🪚 🔩 ⚙️ 🧲 🔫 💣 🧨 🔪 🗡️ ⚔️ 🛡️ ⚰️ 🔮 📿 🧿 💈 🔭 🔬 💊 💉 🩸 🧬 🧪 🌡️ 🧹 🧺 🧻 🚽 🚿 🛁 🧼 🪒 🧽 🧴 🔑 🗝️ 🚪 🪑 🛋️ 🛏️ 🧸 🖼️ 🛍️ 🛒 🎁 🎈 🎏 🎀 🪄 🎊 🎉 🎎 🏮 🎐 🧧 ✉️ 📩 📨 📧 📥 📤 📦 🏷️ 📫 📪 📬 📭 📮 ✏️ ✒️ 🖋️ 🖊️ 🖌️ 🖍️ 📝 ✂️ 📁 📂 📅 📆 📋 📌 📍 📎 🖇️ 📏 📐 🗃️ 🗄️ 🗑️ 🔒 🔓 🔏 🔐' },
+ { id:'simbolos', icon:'🔣', label:'Símbolos y banderas', list:'🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 ▪️ ▫️ ◾ ◽ ◼️ ◻️ ♠️ ♥️ ♦️ ♣️ 🃏 🔇 🔈 🔉 🔊 📢 📣 🔔 🔕 🎵 🎶 💤 💢 💬 💭 ♨️ 💯 💥 💦 💨 ⬆️ ⬇️ ⬅️ ➡️ ↖️ ↗️ ↘️ ↙️ ↔️ ↕️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔚 🔛 🔜 🔝 ☮️ ✝️ ☪️ 🕉️ ☸️ ✡️ 🔯 🕎 ☯️ ☦️ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ ▶️ ⏩ ⏭️ ⏯️ ⏸️ ⏹️ ⏺️ ⏏️ 🔅 🔆 📶 📳 📴 ✖️ ➕ ➖ ➗ 🟰 ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ ➰ ➿ 🔱 ⚜️ 🔰 ♻️ ✅ ❇️ ✳️ ❎ 🌐 Ⓜ️ 🌀 🏧 🚾 ♿ 🅰️ 🅱️ 🆎 🅾️ 🆘 ❌ ⭕ 🛑 ⛔ 📛 🚫 🔞 📵 ⚠️ 🚸 🇲🇽 🇦🇷 🇧🇴 🇧🇷 🇨🇱 🇨🇴 🇨🇷 🇨🇺 🇩🇴 🇪🇨 🇸🇻 🇬🇹 🇭🇳 🇳🇮 🇵🇦 🇵🇾 🇵🇪 🇺🇾 🇻🇪 🇪🇸 🇵🇹 🇺🇸 🇨🇦 🇫🇷 🇮🇹 🇩🇪 🇬🇧 🇯🇵 🇰🇷 🇨🇳 🇮🇳 🇦🇺' }
+];
+let EMOJI_CAT = 'caritas';
 function emojiPanelHtml(){
-  return CHAT_EMOJIS.map(e=>'<button type="button" onclick="insertEmoji(\''+e+'\')">'+e+'</button>').join('');
+  const cat = EMOJI_CATS.find(c=>c.id===EMOJI_CAT) || EMOJI_CATS[0];
+  return '<div class="emojitabs">' +
+    EMOJI_CATS.map(c=>'<button type="button" title="'+c.label+'" aria-label="'+c.label+'" class="'+(c.id===cat.id?'on':'')+'" onclick="setEmojiCat(\''+c.id+'\',event)">'+c.icon+'</button>').join('') +
+    '</div>' +
+    '<div class="emojigrid" onclick="emojiGridClick(event)">' +
+    cat.list.split(' ').map(e=>'<button type="button" data-emoji="'+e+'">'+e+'</button>').join('') +
+    '</div>';
+}
+function setEmojiCat(id, ev){
+  if(ev) ev.stopPropagation();
+  EMOJI_CAT = id;
+  const p = document.getElementById('emoji-panel');
+  if(p) p.innerHTML = emojiPanelHtml();
+}
+function emojiGridClick(ev){
+  const b = ev.target && ev.target.closest ? ev.target.closest('button[data-emoji]') : null;
+  if(b) insertEmoji(b.getAttribute('data-emoji'));
 }
 function toggleEmojiPanel(ev){
   if(ev) ev.stopPropagation();
   closeAttachMenu();
   const p = document.getElementById('emoji-panel');
-  if(p) p.classList.toggle('hidden');
+  const b = document.getElementById('emoji-btn');
+  if(p){ const show = p.classList.contains('hidden'); p.classList.toggle('hidden'); if(b) b.classList.toggle('on', show); }
 }
 function closeEmojiPanel(){
   const p = document.getElementById('emoji-panel');
   if(p) p.classList.add('hidden');
+  const b = document.getElementById('emoji-btn');
+  if(b) b.classList.remove('on');
 }
 function insertEmoji(emoji){
   const el = document.getElementById('chat-body');
