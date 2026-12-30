@@ -118,7 +118,7 @@ create table if not exists public.messages (
   body text not null default '',
   media_url text,
   media_path text,
-  media_type text check (media_type in ('image','video')),
+  media_type text check (media_type in ('image','video','audio')),
   edited_at timestamptz,
   expires_at timestamptz not null default (now() + interval '30 days'),
   created_at timestamptz not null default now()
@@ -182,6 +182,18 @@ alter table public.posts add column if not exists pinned boolean not null defaul
 alter table public.posts add column if not exists is_notice boolean not null default false;
 create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);
 create index if not exists posts_notice_idx on public.posts (is_notice, created_at desc);
+
+-- Notas de audio en mensajes (BD ya existentes): media_type admite 'audio'
+-- (las publicaciones NO llevan audio; su check sigue en image/video)
+do $$
+begin
+  if exists (select 1 from pg_constraint where conname = 'messages_media_type_check') then
+    alter table public.messages drop constraint messages_media_type_check;
+  end if;
+  alter table public.messages
+    add constraint messages_media_type_check
+    check (media_type in ('image','video','audio'));
+end $$;
 
 -- ============ FUNCIONES AUXILIARES ============
 create or replace function public.is_super_admin()
