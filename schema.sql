@@ -32,6 +32,7 @@ create table if not exists public.profiles (
   activity_status text not null default 'Activo',
   theme_color text not null default '#e50914',
   bg_image_url text,
+  page_bg_image_url text,
   is_super_admin boolean not null default false,
   suspended boolean not null default false,
   clan_id uuid references public.clans(id) on delete set null,
@@ -174,6 +175,7 @@ create table if not exists public.reports (
 
 -- Imagen de fondo (temas completos) para BD ya existentes
 alter table public.profiles add column if not exists bg_image_url text;
+alter table public.profiles add column if not exists page_bg_image_url text;
 alter table public.clans add column if not exists bg_image_url text;
 alter table public.conversations add column if not exists bg_image_url text;
 alter table public.posts add column if not exists pinned boolean not null default false;

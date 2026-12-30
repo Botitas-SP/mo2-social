@@ -188,9 +188,23 @@ function themedClass(bgUrl){ return 'themed'+(bgUrl?' hasbg':''); }
 function previewTheme(input, selector){
   document.querySelectorAll(selector).forEach(el=>el.style.setProperty('--tc', input.value));
 }
-let removeProfileBg = false, removeClanBg = false;
+let removeProfileBg = false, removeClanBg = false, removePageBg = false;
+function applyPageBg(url){
+  if(url){
+    document.body.style.backgroundImage =
+      'linear-gradient(rgba(5,5,8,.62),rgba(5,5,8,.82)),url("'+String(url).replace(/"/g,'')+'")';
+    document.body.style.backgroundSize = 'cover';
+    document.body.style.backgroundPosition = 'center';
+    document.body.style.backgroundAttachment = 'fixed';
+  } else {
+    document.body.style.backgroundImage = '';
+    document.body.style.backgroundSize = '';
+    document.body.style.backgroundPosition = '';
+    document.body.style.backgroundAttachment = '';
+  }
+}
 function markRemoveBg(kind, btn){
-  if(kind==='profile') removeProfileBg = true; else removeClanBg = true;
+  if(kind==='profile') removeProfileBg = true; else if(kind==='pagebg') removePageBg = true; else removeClanBg = true;
   btn.textContent = '🗑️ El fondo se quitará al guardar';
   btn.disabled = true;
 }
@@ -431,6 +445,9 @@ function renderNav(){
 function go(view, arg){ VIEW=view; VIEW_ARG=arg||null; renderApp(); window.scrollTo(0,0); }
 async function renderView(){
   await refreshCaches();
+  if(VIEW==='profile' || VIEW==='settings') applyPageBg(ME && ME.page_bg_image_url);
+  else if(VIEW==='user') applyPageBg((PROFILES[VIEW_ARG]||{}).page_bg_image_url);
+  else applyPageBg(null);
   if(VIEW==='wall') return renderWall();
   if(VIEW==='messages') return renderMessages();
   if(VIEW==='clans') return renderClans();
@@ -1178,7 +1195,7 @@ async function renderProfile(userId){
 }
 async function renderSettings(){
   const p = ME;
-  removeProfileBg = false;
+  removeProfileBg = false; removePageBg = false;
   $('#view').innerHTML =
     '<div style="margin:14px 12px 0"><button class="small" onclick="go(\'profile\')">⬅️ '+t('profile')+'</button>' +
     '<h2 style="display:inline-block;margin-left:10px">⚙️ '+t('settings')+'</h2></div>' +
@@ -1192,6 +1209,10 @@ async function renderSettings(){
     '<label>'+t('theme')+'</label><input type="color" id="pf-color" value="'+esc(safeColor(p.theme_color))+'" oninput="previewTheme(this,\'#view .themed\')">' +
     '<label>Imagen de fondo de mi perfil</label>' + uploadBtn('pf-bg','image/*','🖼️ Subir imagen de fondo') +
     (p.bg_image_url?'<button class="small" onclick="markRemoveBg(\'profile\',this)">🗑️ Quitar fondo</button>':'') +
+    '<label>Imagen de fondo de TODA la página de mi perfil</label>' +
+    uploadBtn('pf-page-bg','image/*','🌌 Subir fondo de página') +
+    '<div class="mut small">Se ve detrás de todo, en el fondo completo de la página, cuando alguien entra a tu perfil.</div>' +
+    (p.page_bg_image_url?'<button class="small" onclick="markRemoveBg(\'pagebg\',this)">🗑️ Quitar fondo de página</button>':'') +
     '<button class="primary" style="width:100%" onclick="saveProfile()">'+t('save')+'</button></div>' +
     '<div class="card themed"'+themeStyle(p.theme_color)+'><h3>⚙️ '+t('settings')+'</h3>' +
     '<label>'+t('language')+'</label><select id="pf-lang">'+Object.keys(LANGS).map(l=>'<option value="'+l+'"'+(l===LANG?' selected':'')+'>'+LANGS[l]+'</option>').join('')+'</select>' +
@@ -1217,6 +1238,9 @@ async function saveProfile(){
     const bgFile = $('#pf-bg').files[0];
     if(bgFile) row.bg_image_url = (await uploadMedia(bgFile,1080)).url;
     else if(removeProfileBg) row.bg_image_url = null;
+    const pageBgFile = $('#pf-page-bg').files[0];
+    if(pageBgFile) row.page_bg_image_url = (await uploadMedia(pageBgFile,1080)).url;
+    else if(removePageBg) row.page_bg_image_url = null;
     const { data, error } = await sb.from('profiles').update(row).eq('id',ME.id).select().single();
     if(error) throw error;
     ME = data; toast('✅ Perfil guardado.'); renderApp();
