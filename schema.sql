@@ -34,6 +34,7 @@ create table if not exists public.profiles (
   bg_image_url text,
   page_bg_image_url text,
   story_privacy text not null default 'public' check (story_privacy in ('public','friends','clan')),
+  last_seen_at timestamptz,
   is_super_admin boolean not null default false,
   suspended boolean not null default false,
   clan_id uuid references public.clans(id) on delete set null,
@@ -216,6 +217,9 @@ alter table public.stories add column if not exists visibility text not null def
 -- Destino de la notificación (a dónde lleva al tocarla) para BD ya existentes
 alter table public.notifications add column if not exists target_view text;
 alter table public.notifications add column if not exists target_id text;
+-- Presencia en línea: última actividad (en línea si fue hace <= 1 minuto)
+alter table public.profiles add column if not exists last_seen_at timestamptz;
+create index if not exists profiles_last_seen_idx on public.profiles (last_seen_at desc);
 create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);
 create index if not exists posts_notice_idx on public.posts (is_notice, created_at desc);
 
@@ -264,6 +268,19 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (select 1 from public.profiles where lower(player_id) = lower(trim(p_player_id)));
 $$;
 grant execute on function public.player_id_exists(text) to anon, authenticated;
+
+-- Contador público de usuarios en línea / registrados (pantalla de
+-- inicio de sesión y registro, antes de entrar): solo números, sin datos
+-- personales. En línea = actividad en el último minuto.
+create or replace function public.online_stats()
+returns table (en_linea integer, total integer)
+language sql stable security definer set search_path = public as $$
+  select
+    (select count(*)::integer from public.profiles
+      where last_seen_at > now() - interval '1 minute'),
+    (select count(*)::integer from public.profiles);
+$$;
+grant execute on function public.online_stats() to anon, authenticated;
 
 -- Crear perfil automáticamente al registrarse en Auth
 create or replace function public.handle_new_user()

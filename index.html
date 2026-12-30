@@ -55,6 +55,13 @@ nav.bottom button.on{color:#fff;font-weight:800;background:linear-gradient(135de
 nav.bottom .nb{position:absolute;top:2px;right:calc(50% - 24px);background:linear-gradient(135deg,#ff2b36,#a3040e);color:#fff;font-size:.65rem;font-weight:800;border-radius:999px;padding:1px 6px;box-shadow:0 0 10px rgba(255,43,54,.9)}
 .avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;background:var(--panel2);border:2px solid var(--silver);box-shadow:0 0 0 2px rgba(229,9,20,.65),0 8px 18px rgba(0,0,0,.55);flex:none}
 .avatar.big{width:98px;height:98px;border-width:3px}
+.avatarwrap{position:relative;display:inline-flex;flex:none;line-height:0}
+.presencedot{position:absolute;right:1px;bottom:2px;width:13px;height:13px;border-radius:50%;background:#8a8f98;border:2px solid #101014;box-shadow:0 2px 6px rgba(0,0,0,.6);z-index:2}
+.presencedot.on{background:#2ecc71;box-shadow:0 0 10px rgba(46,204,113,.95),0 2px 6px rgba(0,0,0,.6)}
+.onlinebar{display:flex;align-items:center;gap:8px;margin:0 12px 4px;padding:10px 16px;border-radius:999px;background:linear-gradient(135deg,rgba(46,204,113,.20),rgba(18,24,20,.92) 55%,rgba(42,8,12,.92));border:1px solid rgba(46,204,113,.55);box-shadow:0 10px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14);font-weight:800;font-size:.92rem}
+.onlinebar .mut{font-weight:600}
+.presenceline{font-size:.84rem;font-weight:700;margin-top:2px}
+.presenceline.on{color:#51e88c}.presenceline.off{color:var(--mut)}
 .row{display:flex;gap:10px;align-items:center}
 .mut{color:var(--mut);font-size:.88rem}
 .small{font-size:.82rem}
@@ -261,6 +268,9 @@ let VIEW = 'wall';          // wall|messages|clans|friends|profile|admin|chat|cl
 let VIEW_ARG = null;
 let UNREAD_MSGS = 0, UNREAD_NOTIFS = 0;
 let realtimeStarted = false;
+let presenceStarted = false, lastPresenceWrite = 0;
+let PRESENCE_TOTAL = null, PRESENCE_ONLINE_IDS = null; // de la última consulta ligera
+let AUTH_ONLINE = null, authOnlineTimer = null; // contador antes de entrar (RPC pública)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -415,6 +425,21 @@ async function uploadMedia(file, maxSize){
 
 /* ===== AUTENTICACIÓN (solo por ID) ===== */
 let authMode = 'login';
+function authOnlineCounterHtml(){
+  const c = AUTH_ONLINE;
+  return '<div class="onlinebar js-auth-online-counter" style="justify-content:center;margin:12px 0 4px">🟢 '+
+    (c ? c.online+'/'+c.total : '—/—')+
+    ' usuarios en línea'+(c ? ' <span class="mut">· '+c.total+' registrados en la app</span>' : '')+'</div>';
+}
+async function refreshAuthOnline(){
+  const { data, error } = await sb.rpc('online_stats');
+  if(error || !data || !data.length) return; // BD aún sin la RPC: queda el marcador
+  AUTH_ONLINE = { online:Number(data[0].en_linea)||0, total:Number(data[0].total)||0 };
+  document.querySelectorAll('.js-auth-online-counter').forEach(el=>{
+    el.innerHTML = '🟢 '+AUTH_ONLINE.online+'/'+AUTH_ONLINE.total+
+      ' usuarios en línea <span class="mut">· '+AUTH_ONLINE.total+' registrados en la app</span>';
+  });
+}
 function renderAuth(){
   $('#bottomnav').classList.add('hidden');
   const countryOpts = COUNTRIES.map(c=>'<option>'+esc(c)+'</option>').join('');
@@ -422,6 +447,7 @@ function renderAuth(){
     '<img class="logo" src="'+LOGO+'" alt="MO2 Social by botitasof">' +
     '<h2 class="center">MO2 <span style="color:var(--red2)">SOCIAL</span></h2>' +
     '<p class="center mut">by botitasof · Comunidad MadOut 2</p>' +
+    authOnlineCounterHtml() +
     '<div class="tabs" style="justify-content:center">' +
       '<button class="'+(authMode==='login'?'on':'')+'" onclick="authMode=\'login\';renderAuth()">'+t('login')+'</button>' +
       '<button class="'+(authMode==='register'?'on':'')+'" onclick="authMode=\'register\';renderAuth()">'+t('register')+'</button></div>' +
@@ -439,6 +465,10 @@ function renderAuth(){
     '<label style="display:block;margin-top:14px">'+t('language')+'</label>' +
     '<select onchange="setLang(this.value)">'+Object.keys(LANGS).map(l=>'<option value="'+l+'"'+(l===LANG?' selected':'')+'>'+LANGS[l]+'</option>').join('')+'</select>' +
     '</div>';
+  refreshAuthOnline();
+  if(!authOnlineTimer) authOnlineTimer = setInterval(()=>{
+    if(!ME && document.querySelector('.js-auth-online-counter')) refreshAuthOnline();
+  }, 30000);
 }
 function countryChanged(country){
   const lang = COUNTRY_LANG[country] || 'en';
@@ -475,7 +505,13 @@ async function submitAuth(){
     await boot();
   }catch(e){ toast(e.message || 'Algo salió mal.'); }
 }
-async function logout(){ await sb.auth.signOut(); ME=null; renderAuth(); }
+async function logout(){
+  try{
+    if(ME) await sb.from('profiles')
+      .update({ last_seen_at:new Date(Date.now()-2*60000).toISOString() }).eq('id', ME.id);
+  }catch(e){}
+  await sb.auth.signOut(); ME=null; PRESENCE_ONLINE_IDS=null; PRESENCE_TOTAL=null; renderAuth();
+}
 
 /* ===== CARGA DE DATOS ===== */
 async function boot(){
@@ -488,9 +524,11 @@ async function boot(){
     return toast('Tu cuenta está suspendida. Contacta al administrador @botitasof.');
   }
   ME = profile;
+  startPresence(); touchPresence(true);
   LANG = profile.language || LANG; localStorage.setItem('mo2_lang', LANG);
   sb.rpc('cleanup_expired').then(()=>{}, ()=>{}); // limpieza al entrar
   await refreshCaches();
+  refreshPresence();
   startRealtime();
   VIEW='wall'; renderApp();
 }
@@ -527,9 +565,118 @@ function nameHtml(userId){
   }
   return h;
 }
+/* ===== PRESENCIA EN LÍNEA =====
+   En línea = last_seen_at dentro del último minuto. Se actualiza al entrar,
+   al tocar/dar clic en la página (máx. 1 vez cada 25 s), con latido cada
+   30 s si la pestaña está visible y al volver a la pestaña. Si el usuario
+   sale, en 1 minuto se ve desconectado solo, sin cerrar sesión. */
+const ONLINE_WINDOW_MS = 60 * 1000;
+function isOnline(p){
+  if(!p) return false;
+  if(ME && p.id===ME.id) return document.visibilityState==='visible';
+  if(PRESENCE_ONLINE_IDS) return PRESENCE_ONLINE_IDS.has(p.id);
+  if(!p.last_seen_at) return false;
+  return (Date.now() - new Date(p.last_seen_at).getTime()) <= ONLINE_WINDOW_MS;
+}
+function agoText(d){
+  const mins = Math.max(1, Math.round((Date.now() - new Date(d).getTime()) / 60000));
+  if(mins < 60) return 'hace '+mins+' min';
+  const hrs = Math.round(mins/60);
+  if(hrs < 24) return 'hace '+hrs+' h';
+  const days = Math.round(hrs/24);
+  return 'hace '+days+(days===1?' día':' días');
+}
+function presenceText(p){
+  if(isOnline(p)) return '🟢 En línea';
+  return '⚪ Desconectado' + (p && p.last_seen_at ? ' · '+agoText(p.last_seen_at) : '');
+}
+function presenceLineHtml(p){
+  if(!p) return '';
+  return '<div class="presenceline '+(isOnline(p)?'on':'off')+'" data-presence-text="'+p.id+'">'+presenceText(p)+'</div>';
+}
+function onlineCounts(){
+  const all = Object.values(PROFILES);
+  let online, total;
+  if(PRESENCE_ONLINE_IDS && PRESENCE_TOTAL!==null){
+    total = PRESENCE_TOTAL;
+    online = PRESENCE_ONLINE_IDS.size;
+  } else {
+    total = all.length;
+    online = all.filter(p=>isOnline(p)).length;
+  }
+  if(ME && document.visibilityState==='visible' && online<1) online = 1;
+  if(total<online) total = online;
+  return { online, total };
+}
+function onlineCounterHtml(){
+  const c = onlineCounts();
+  return '<div class="onlinebar js-online-counter">🟢 '+c.online+'/'+c.total+
+    ' usuarios en línea <span class="mut">· '+c.total+' registrados en la app</span></div>';
+}
+function updatePresenceUI(){
+  const c = onlineCounts();
+  document.querySelectorAll('.js-online-counter').forEach(el=>{
+    el.innerHTML = '🟢 '+c.online+'/'+c.total+
+      ' usuarios en línea <span class="mut">· '+c.total+' registrados en la app</span>';
+  });
+  document.querySelectorAll('[data-presence-text]').forEach(el=>{
+    const p = PROFILES[el.getAttribute('data-presence-text')];
+    if(!p) return;
+    el.textContent = presenceText(p);
+    el.className = 'presenceline '+(isOnline(p)?'on':'off');
+  });
+  document.querySelectorAll('[data-presence-dot]').forEach(el=>{
+    const p = PROFILES[el.getAttribute('data-presence-dot')];
+    const on = isOnline(p);
+    el.classList.toggle('on', on);
+    el.title = on ? 'En línea' : 'Desconectado';
+  });
+}
+async function touchPresence(force){
+  if(!ME || document.visibilityState!=='visible') return;
+  const now = Date.now();
+  if(now - lastPresenceWrite < (force ? 5000 : 25000)) return;
+  lastPresenceWrite = now;
+  const iso = new Date(now).toISOString();
+  const { error } = await sb.from('profiles').update({ last_seen_at:iso }).eq('id', ME.id);
+  if(error) return; // BD aún sin la columna: no romper nada
+  ME.last_seen_at = iso;
+  if(PROFILES[ME.id]) PROFILES[ME.id].last_seen_at = iso;
+  if(PRESENCE_ONLINE_IDS) PRESENCE_ONLINE_IDS.add(ME.id);
+  updatePresenceUI();
+}
+async function refreshPresence(){
+  if(!ME) return;
+  const { data, error } = await sb.from('profiles').select('id,last_seen_at');
+  if(error || !data) return; // BD aún sin la columna
+  PRESENCE_TOTAL = data.length;
+  PRESENCE_ONLINE_IDS = new Set();
+  const now = Date.now();
+  data.forEach(r=>{
+    if(PROFILES[r.id]) PROFILES[r.id].last_seen_at = r.last_seen_at;
+    if(r.last_seen_at && (now - new Date(r.last_seen_at).getTime()) <= ONLINE_WINDOW_MS)
+      PRESENCE_ONLINE_IDS.add(r.id);
+  });
+  if(document.visibilityState==='visible') PRESENCE_ONLINE_IDS.add(ME.id);
+  updatePresenceUI();
+}
+function startPresence(){
+  if(presenceStarted) return;
+  presenceStarted = true;
+  document.addEventListener('pointerdown', ()=>touchPresence(false), { passive:true });
+  document.addEventListener('keydown', ()=>touchPresence(false));
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState==='visible'){ touchPresence(true); refreshPresence(); }
+    else updatePresenceUI();
+  });
+  setInterval(()=>{ if(document.visibilityState==='visible') touchPresence(false); }, 30000);
+  setInterval(()=>refreshPresence(), 30000);
+}
 function avatarHtml(userId, big){
   const p = PROFILES[userId];
-  return '<img class="avatar'+(big?' big':'')+'" src="'+esc((p&&p.avatar_url)||LOGO)+'" onclick="openUser(\''+userId+'\')">';
+  const on = isOnline(p);
+  return '<span class="avatarwrap"><img class="avatar'+(big?' big':'')+'" src="'+esc((p&&p.avatar_url)||LOGO)+'" onclick="openUser(\''+userId+'\')">' +
+    '<span class="presencedot'+(on?' on':'')+'" data-presence-dot="'+userId+'" title="'+(on?'En línea':'Desconectado')+'"></span></span>';
 }
 function friendshipWith(otherId){
   return FRIENDSHIPS.find(f=>(f.requester_id===ME.id&&f.addressee_id===otherId)||(f.addressee_id===ME.id&&f.requester_id===otherId));
@@ -960,6 +1107,7 @@ async function publishPost(scope, clanId){
 async function renderWall(){
   await loadStories();
   $('#view').innerHTML = '<h2 style="margin:14px">🏠 '+t('community')+'</h2>' +
+    onlineCounterHtml() +
     storiesRowHtml() + composerHtml('wall') +
     '<div id="avisos"></div><div id="posts">…</div>';
   const { data:notices } = await sb.from('posts').select('id')
@@ -991,7 +1139,8 @@ function friendButtons(other){
 }
 function userCard(p, extra){
   return '<div class="card"><div class="row">'+avatarHtml(p.id)+'<div style="flex:1">'+nameHtml(p.id)+
-    '<div class="mut small">ID: '+esc(p.player_id)+' · '+esc(p.country)+' · '+esc(p.activity_status)+'</div></div></div>' +
+    '<div class="mut small">ID: '+esc(p.player_id)+' · '+esc(p.country)+' · '+esc(p.activity_status)+'</div>' +
+    presenceLineHtml(p) + '</div></div>' +
     '<div style="margin-top:10px">'+(extra!==undefined?extra:friendButtons(p))+'</div></div>';
 }
 async function sendFriendRequest(otherId){
@@ -1029,15 +1178,19 @@ async function unblockUser(id){ await sb.from('friendships').delete().eq('id',id
 async function renderFriends(){
   const incoming = FRIENDSHIPS.filter(f=>f.addressee_id===ME.id && f.status==='pending');
   const friends = FRIENDSHIPS.filter(f=>f.status==='accepted')
-    .map(f=>PROFILES[f.requester_id===ME.id?f.addressee_id:f.requester_id]).filter(Boolean);
+    .map(f=>PROFILES[f.requester_id===ME.id?f.addressee_id:f.requester_id]).filter(Boolean)
+    .sort((a,b)=>(isOnline(b)-isOnline(a)) || a.username.localeCompare(b.username));
+  const friendsOnline = friends.filter(p=>isOnline(p)).length;
   $('#view').innerHTML = '<h2 style="margin:14px">👥 '+t('friends')+'</h2>' +
+    onlineCounterHtml() +
     '<div class="card themed"'+themeStyle(ME.theme_color, ME.bg_image_url)+'><div class="row">' +
       avatarHtml(ME.id) + '<div style="flex:1">' + nameHtml(ME.id) +
-      '<div class="mut small">🔖 Mensajes guardados — mándate mensajes a ti mismo</div></div>' +
+      '<div class="mut small">🔖 Mensajes guardados — mándate mensajes a ti mismo</div>' +
+      presenceLineHtml(ME) + '</div>' +
       '<button class="primary" onclick="openSelfChat()">💬 Abrir</button></div></div>' +
     (incoming.length?'<h3 style="margin:14px">'+t('requests')+' ('+incoming.length+')</h3>'+
       incoming.map(f=>userCard(PROFILES[f.requester_id])).join(''):'') +
-    '<h3 style="margin:14px">'+t('friendsList')+' ('+friends.length+')</h3>' +
+    '<h3 style="margin:14px">'+t('friendsList')+' ('+friends.length+') · 🟢 '+friendsOnline+' en línea</h3>' +
     (friends.map(p=>userCard(p)).join('') || '<div class="card mut">—</div>') +
     '<h3 style="margin:14px">'+t('discover')+'</h3>' +
     '<div class="card"><input id="search-q" placeholder="'+t('search')+'" oninput="searchPlayers(this.value)"><div id="search-results"></div></div>';
@@ -1147,7 +1300,9 @@ function chatListHtml(entries, snippets){
   return entries.map(e=>{
     const snip = snippets && snippets[e.id];
     return '<div class="card" onclick="go(\'chat\',\''+e.id+'\')" style="cursor:pointer"><div class="row">' +
-      '<img class="avatar" src="'+esc(e.photo)+'"><div style="flex:1"><b>'+esc(e.title)+'</b>' +
+      '<span class="avatarwrap"><img class="avatar" src="'+esc(e.photo)+'">' +
+      (e.otherId ? '<span class="presencedot'+(isOnline(PROFILES[e.otherId])?' on':'')+'" data-presence-dot="'+e.otherId+'" title="'+(isOnline(PROFILES[e.otherId])?'En línea':'Desconectado')+'"></span>' : '') +
+      '</span><div style="flex:1"><b>'+esc(e.title)+'</b>' +
       '<div class="mut small">'+esc(e.sub)+'</div>' +
       (snip?'<div class="mut small" style="margin-top:4px">💬 «'+esc(snip)+'»</div>':'') +
       '</div>' +
@@ -1223,7 +1378,7 @@ async function renderMessages(){
   for(const c of convs){
     const my = (members||[]).find(m=>m.conversation_id===c.id);
     if(!my || my.status!=='accepted') continue;
-    let title = c.name || 'Grupo', photo = c.photo_url || LOGO;
+    let title = c.name || 'Grupo', photo = c.photo_url || LOGO, otherId = null;
     let sub = c.type==='dm' ? 'Chat personal' : c.type==='clan' ? t('clanChat') : t('groups');
     if(isSelfChat(c)){
       title = '🔖 Mensajes guardados';
@@ -1232,12 +1387,12 @@ async function renderMessages(){
     } else if(c.type==='dm'){
       const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
       const other = PROFILES[((ms||[]).find(m=>m.user_id!==ME.id)||{}).user_id];
-      if(other){ title = other.username; photo = other.avatar_url || LOGO; }
+      if(other){ title = other.username; photo = other.avatar_url || LOGO; otherId = other.id; }
     }
     if(c.type==='clan' && CLANS[c.clan_id]){ title = '🛡️ '+CLANS[c.clan_id].name; photo = CLANS[c.clan_id].flag_url || LOGO; }
     const { count:unread } = await sb.from('messages').select('*',{count:'exact',head:true})
       .eq('conversation_id',c.id).neq('sender_id',ME.id).gt('created_at',my.last_read_at);
-    CHAT_LIST.push({ id:c.id, title, photo, sub, unread:unread||0,
+    CHAT_LIST.push({ id:c.id, title, photo, sub, otherId, unread:unread||0,
       searchText:(title+' '+(c.name||'')+' '+sub).toLowerCase() });
   }
   html += '<div id="chat-results">' +
@@ -2378,7 +2533,7 @@ async function renderProfile(userId){
     (co&&co.clan?'<div class="clanline">'+(co.clan.flag_url?'<img class="flagmini" src="'+esc(co.clan.flag_url)+'"> ':'')+
       esc(co.clan.name)+' ['+esc(co.clan.tag)+'] · '+co.role+'</div>':'') +
     '<div class="mut">ID: '+esc(p.player_id)+' · '+esc(p.country)+'</div>' +
-    '<div class="mut">🎮 '+esc(p.activity_status)+'</div>' +
+    '<div class="mut">🎮 '+esc(p.activity_status)+'</div>' + presenceLineHtml(p) +
     (p.status_text?'<p>'+esc(p.status_text)+'</p>':'') +
     '</div>' +
     (mine
