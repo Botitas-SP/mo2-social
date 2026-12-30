@@ -109,7 +109,8 @@ audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
 .picker button{font-size:1.35rem;background:none;border:0;padding:4px 8px;border-radius:999px;box-shadow:none}
 .msg{position:relative;max-width:84%;padding:11px 44px 11px 14px;border-radius:22px 22px 22px 8px;margin:6px 0;background:linear-gradient(155deg,#2c2c3a,#191922);border:1px solid var(--line);box-shadow:0 10px 22px rgba(0,0,0,.45)}
 .msg.me{margin-left:auto;background:linear-gradient(145deg,#6d060e,#3d0a0e 65%,#24060a);border-color:rgba(255,43,54,.7);border-radius:22px 22px 8px 22px}
-.chatbox{display:flex;flex-direction:column}
+.chatbox{display:flex;flex-direction:column;height:54dvh;min-height:320px;max-height:620px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0 12px;padding:12px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(165deg,rgba(30,30,40,.72),rgba(12,12,16,.82));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 36px rgba(0,0,0,.45)}
+.chatbox::-webkit-scrollbar{width:6px}.chatbox::-webkit-scrollbar-thumb{background:rgba(229,9,20,.55);border-radius:999px}
 .composer{position:sticky;bottom:92px;background:rgba(10,10,13,.92);border:1px solid var(--line);border-radius:999px;margin:8px 12px;padding:8px;box-shadow:0 16px 34px rgba(0,0,0,.6);display:flex;gap:8px;align-items:center;backdrop-filter:blur(10px)}
 .composer textarea{flex:1;margin:0;max-height:110px;border-radius:999px;padding:12px 16px}
 .clipbtn{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;padding:0 14px;border-radius:999px;cursor:pointer;font-size:1.15rem;color:#fff;background:linear-gradient(135deg,#3a3a4a,#17171f 60%,#4a070d);border:1px solid rgba(232,234,240,.35);box-shadow:0 8px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s ease}
@@ -158,7 +159,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .themed .composer{border-color:var(--tc);box-shadow:0 16px 34px rgba(0,0,0,.6),0 0 20px color-mix(in srgb,var(--tc) 40%,transparent)}
 .themed .picker{border-color:var(--tc)}
 .hasbg{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
-.chatbox.hasbg{border-radius:26px;margin:0 12px;padding:12px!important;border:1px solid var(--tc);box-shadow:0 16px 36px rgba(0,0,0,.55),0 0 22px color-mix(in srgb,var(--tc) 45%,transparent)}
+.chatbox.hasbg{border-radius:26px;margin:0 12px;padding:12px;border:1px solid var(--tc);box-shadow:0 16px 36px rgba(0,0,0,.55),0 0 22px color-mix(in srgb,var(--tc) 45%,transparent)}
 
 /* ===== Visto con miniaturas + escribiendo… ===== */
 .seenrow{display:flex;align-items:center;gap:0;margin-top:5px;cursor:pointer;width:fit-content;margin-left:auto}
@@ -1132,6 +1133,9 @@ async function createGroup(){
   }catch(e){ toast(e.message); }
 }
 async function renderChat(convId, keepScroll){
+  const prevBox = document.getElementById('chatbox');
+  const prevTop = prevBox ? prevBox.scrollTop : 0;
+  const wasNearBottom = prevBox ? (prevBox.scrollHeight - prevBox.scrollTop - prevBox.clientHeight < 140) : true;
   const { data:conv } = await sb.from('conversations').select('*').eq('id',convId).single();
   if(!conv){ $('#view').innerHTML='<div class="card">Chat no encontrado.</div>'; return; }
   const { data:members } = await sb.from('conversation_members').select('*').eq('conversation_id',convId);
@@ -1163,7 +1167,7 @@ async function renderChat(convId, keepScroll){
     '</div><div class="notice warn">⏳ '+esc(TXT.chatExpire)+'</div>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
     (mutedNote?'<div class="notice">🔇 '+esc(mutedNote)+'</div>':'') + '</div>' +
-    '<div class="chatbox'+(conv.bg_image_url?' hasbg':'')+'" style="padding:0 12px;'+bgStyle(conv.bg_image_url)+'">' +
+    '<div class="chatbox'+(conv.bg_image_url?' hasbg':'')+'" id="chatbox" style="'+bgStyle(conv.bg_image_url)+'">' +
     (messages||[]).map(m=>{
       const mine = m.sender_id===ME.id;
       // Visto: miembros aceptados (sin el autor) con last_read_at >= mensaje
@@ -1214,7 +1218,12 @@ async function renderChat(convId, keepScroll){
   await sb.from('conversation_members').update({ last_read_at:new Date().toISOString() })
     .eq('conversation_id',convId).eq('user_id',ME.id);
   await refreshCounts(); renderNav();
-  if(!keepScroll) window.scrollTo(0, document.body.scrollHeight);
+  const box = document.getElementById('chatbox');
+  if(box){
+    if(!keepScroll || wasNearBottom) box.scrollTop = box.scrollHeight;
+    else box.scrollTop = prevTop;
+  }
+  window.scrollTo(0,0);
 }
 
 /* ===== VISTO POR (miniaturas) + ESCRIBIENDO… ===== */
