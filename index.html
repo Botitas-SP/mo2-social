@@ -56,6 +56,12 @@ header.top h1 span{color:var(--red2)}
 .notifcard.read{opacity:.65}
 .notifdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff2b36;box-shadow:0 0 10px rgba(255,43,54,.95);margin-right:7px;vertical-align:middle}
 .notifhead{flex-wrap:wrap}
+.prefrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer}
+.prefrow input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;accent-color:var(--red)}
+.muterow{display:flex;align-items:center;gap:10px;padding:6px 2px}
+.muterow .avatar{width:34px;height:34px}
+.sndrow{display:flex;gap:8px;align-items:center;margin:6px 0}
+.sndrow select{flex:1;min-width:0}
 .notifdel{flex:0 0 40px;width:40px;height:40px;margin-left:auto;padding:0;border-radius:50%;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
 header.top .menuwrap{margin-left:0;z-index:70}
 header.top .menubtn{width:46px;height:46px;font-size:1.15rem}
@@ -364,10 +370,10 @@ const LANGS = {es:'Español',en:'English',pt:'Português',ru:'Русский'};
 const COUNTRY_LANG = {'México':'es','España':'es','Colombia':'es','Argentina':'es','Chile':'es','Perú':'es','Venezuela':'es','Ecuador':'es','Guatemala':'es','Bolivia':'es','Cuba':'es','República Dominicana':'es','Honduras':'es','Paraguay':'es','El Salvador':'es','Nicaragua':'es','Costa Rica':'es','Panamá':'es','Uruguay':'es','Estados Unidos':'en','Reino Unido':'en','Canadá':'en','Australia':'en','Brasil':'pt','Portugal':'pt','Rusia':'ru','Ucrania':'ru','Bielorrusia':'ru','Kazajistán':'ru'};
 const COUNTRIES = Object.keys(COUNTRY_LANG).concat(['Otro']);
 const I18N = {
-es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores',reply:'Responder',deleteComment:'Borrar comentario',deleteCommentQ:'¿Borrar este comentario? No se puede deshacer.',commentDeleted:'🗑️ Comentario borrado.',pushTitle:'Notificaciones al celular',pushDesc:'Recibe avisos en tu celular aunque no estés dentro de la app. Solo si tú das «Permitir».',pushEnable:'🔔 Activar notificaciones',pushDisable:'Desactivar',pushOn:'✅ Activadas en este celular',pushOff:'Están desactivadas en este celular',pushDenied:'🚫 Bloqueadas en el navegador. Actívalas en los ajustes del navegador para este sitio.',pushUnsupported:'Este navegador no soporta notificaciones push.',pushNotConfigured:'🔔 Muy pronto: las notificaciones al celular se están activando.',pushIos:'En iPhone primero instala la app: Compartir → «Añadir a pantalla de inicio», ábrela desde ahí y activa las notificaciones.',pushEnabledToast:'🔔 Notificaciones activadas en este celular.',pushDisabledToast:'🔕 Notificaciones desactivadas en este celular.',pushError:'No se pudieron activar. Inténtalo de nuevo.',notifAutoDelete:'Las notificaciones se borran solas cada semana (7 días).',clanPosts:'Publicaciones del clan',clanNotices:'Avisos del clan',leaveClan:'Dejar clan',backToClan:'Volver al perfil del clan',unreadMsgs:'sin leer',allianceNoPerm:'No puedes enviar ni responder alianzas. Solo el líder y los subjefes de este clan pueden hacerlo.',clanProfile:'Perfil del clan'},
-en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players',reply:'Reply',deleteComment:'Delete comment',deleteCommentQ:'Delete this comment? This cannot be undone.',commentDeleted:'🗑️ Comment deleted.',pushTitle:'Phone notifications',pushDesc:'Get alerts on your phone even when you are not in the app. Only if you tap «Allow».',pushEnable:'🔔 Turn on notifications',pushDisable:'Turn off',pushOn:'✅ On for this phone',pushOff:'They are off on this phone',pushDenied:'🚫 Blocked in the browser. Allow them in the browser settings for this site.',pushUnsupported:'This browser does not support push notifications.',pushNotConfigured:'🔔 Coming soon: phone notifications are being set up.',pushIos:'On iPhone, first install the app: Share → «Add to Home Screen», open it from there and turn notifications on.',pushEnabledToast:'🔔 Notifications on for this phone.',pushDisabledToast:'🔕 Notifications off for this phone.',pushError:'Could not turn them on. Try again.',notifAutoDelete:'Notifications delete themselves every week (7 days).',clanPosts:'Clan posts',clanNotices:'Clan notices',leaveClan:'Leave clan',backToClan:'Back to clan profile',unreadMsgs:'unread',allianceNoPerm:'You cannot send or answer alliances. Only the leader and subchiefs of this clan can do that.',clanProfile:'Clan profile'},
-pt:{wall:'Mural',messages:'Mensagens',clans:'Clãs',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Criar conta',logout:'Encerrar sessão',publish:'Publicar',comment:'Comentar',comments:'Comentários',like:'Reagir',report:'Denunciar',edit:'Editar',edited:'(editado)',save:'Salvar',cancel:'Cancelar',send:'Enviar',search:'Buscar jogadores por nome ou ID…',addFriend:'Adicionar amigo',pending:'Solicitação pendente',accept:'Aceitar',reject:'Recusar',removeFriend:'Remover amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuários bloqueados',settings:'Configurações',language:'Idioma',changePassword:'Alterar senha',notifications:'Notificações',community:'Comunidade',whatsUp:'O que você quer compartilhar?',myProfile:'Meu perfil',admin:'Painel Admin',groups:'Grupos',newGroup:'Novo grupo',join:'Entrar',leave:'Sair do grupo',members:'Membros',alliances:'Alianças',manageClan:'Gerenciar clã',registerClan:'É líder? Registrar meu clã',requestJoin:'Solicitar entrada',clanChat:'Chat do clã',notices:'Avisos',photos:'Fotos / Publicações',status:'Status / frase',activity:'Atividade',theme:'Cor do meu perfil',country:'País',username:'Nome de usuário no jogo',password:'Senha',currentPassword:'Senha atual',newPassword:'Nova senha',noPosts:'Ainda não há publicações.',noChats:'Ainda sem conversas. Adicione amigos.',friendsList:'Meus amigos',requests:'Solicitações',discover:'Buscar jogadores',reply:'Responder',deleteComment:'Excluir comentário',deleteCommentQ:'Excluir este comentário? Não dá para desfazer.',commentDeleted:'🗑️ Comentário excluído.',pushTitle:'Notificações no celular',pushDesc:'Receba avisos no celular mesmo fora do app. Só se você tocar em «Permitir».',pushEnable:'🔔 Ativar notificações',pushDisable:'Desativar',pushOn:'✅ Ativadas neste celular',pushOff:'Estão desativadas neste celular',pushDenied:'🚫 Bloqueadas no navegador. Permita nas configurações do navegador para este site.',pushUnsupported:'Este navegador não suporta notificações push.',pushNotConfigured:'🔔 Em breve: as notificações no celular estão sendo ativadas.',pushIos:'No iPhone, primeiro instale o app: Compartilhar → «Adicionar à Tela de Início», abra por lá e ative as notificações.',pushEnabledToast:'🔔 Notificações ativadas neste celular.',pushDisabledToast:'🔕 Notificações desativadas neste celular.',pushError:'Não foi possível ativar. Tente de novo.',notifAutoDelete:'As notificações se apagam sozinhas toda semana (7 dias).',clanPosts:'Publicações do clã',clanNotices:'Avisos do clã',leaveClan:'Sair do clã',backToClan:'Voltar ao perfil do clã',unreadMsgs:'não lidas',allianceNoPerm:'Você não pode enviar nem responder alianças. Só o líder e os subchefes deste clã podem fazer isso.',clanProfile:'Perfil do clã'},
-ru:{wall:'Лента',messages:'Сообщения',clans:'Кланы',friends:'Друзья',profile:'Профиль',login:'Войти',register:'Создать аккаунт',logout:'Выйти из аккаунта',publish:'Опубликовать',comment:'Комментировать',comments:'Комментарии',like:'Реакция',report:'Пожаловаться',edit:'Изменить',edited:'(изменено)',save:'Сохранить',cancel:'Отмена',send:'Отправить',search:'Поиск игроков по имени или ID…',addFriend:'Добавить в друзья',pending:'Заявка отправлена',accept:'Принять',reject:'Отклонить',removeFriend:'Удалить из друзей',block:'Заблокировать',unblock:'Разблокировать',blocked:'Заблокированные',settings:'Настройки',language:'Язык',changePassword:'Сменить пароль',notifications:'Уведомления',community:'Сообщество',whatsUp:'Чем хочешь поделиться?',myProfile:'Мой профиль',admin:'Панель админа',groups:'Группы',newGroup:'Новая группа',join:'Вступить',leave:'Покинуть группу',members:'Участники',alliances:'Альянсы',manageClan:'Управление кланом',registerClan:'Ты лидер? Зарегистрировать клан',requestJoin:'Подать заявку',clanChat:'Чат клана',notices:'Объявления',photos:'Фото / Публикации',status:'Статус / фраза',activity:'Активность',theme:'Цвет профиля',country:'Страна',username:'Имя в игре',password:'Пароль',currentPassword:'Текущий пароль',newPassword:'Новый пароль',noPosts:'Пока нет публикаций.',noChats:'Пока нет чатов. Добавь друзей.',friendsList:'Мои друзья',requests:'Заявки',discover:'Найти игроков',reply:'Ответить',deleteComment:'Удалить комментарий',deleteCommentQ:'Удалить этот комментарий? Это нельзя отменить.',commentDeleted:'🗑️ Комментарий удалён.',pushTitle:'Уведомления на телефон',pushDesc:'Получай оповещения на телефон, даже когда ты не в приложении. Только если нажмёшь «Разрешить».',pushEnable:'🔔 Включить уведомления',pushDisable:'Выключить',pushOn:'✅ Включены на этом телефоне',pushOff:'Выключены на этом телефоне',pushDenied:'🚫 Заблокированы в браузере. Разреши их в настройках браузера для этого сайта.',pushUnsupported:'Этот браузер не поддерживает push-уведомления.',pushNotConfigured:'🔔 Скоро: уведомления на телефон настраиваются.',pushIos:'На iPhone сначала установи приложение: Поделиться → «На экран Домой», открой его оттуда и включи уведомления.',pushEnabledToast:'🔔 Уведомления включены на этом телефоне.',pushDisabledToast:'🔕 Уведомления выключены на этом телефоне.',pushError:'Не удалось включить. Попробуй ещё раз.',notifAutoDelete:'Уведомления удаляются сами каждую неделю (7 дней).',clanPosts:'Публикации клана',clanNotices:'Объявления клана',leaveClan:'Покинуть клан',backToClan:'Назад к профилю клана',unreadMsgs:'непрочитано',allianceNoPerm:'Ты не можешь отправлять или отвечать на альянсы. Это могут только лидер и заместители этого клана.',clanProfile:'Профиль клана'}
+es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores',reply:'Responder',deleteComment:'Borrar comentario',deleteCommentQ:'¿Borrar este comentario? No se puede deshacer.',commentDeleted:'🗑️ Comentario borrado.',pushTitle:'Notificaciones al celular',pushDesc:'Recibe avisos en tu celular aunque no estés dentro de la app. Solo si tú das «Permitir».',pushEnable:'🔔 Activar notificaciones',pushDisable:'Desactivar',pushOn:'✅ Activadas en este celular',pushOff:'Están desactivadas en este celular',pushDenied:'🚫 Bloqueadas en el navegador. Actívalas en los ajustes del navegador para este sitio.',pushUnsupported:'Este navegador no soporta notificaciones push.',pushNotConfigured:'🔔 Muy pronto: las notificaciones al celular se están activando.',pushIos:'En iPhone primero instala la app: Compartir → «Añadir a pantalla de inicio», ábrela desde ahí y activa las notificaciones.',pushEnabledToast:'🔔 Notificaciones activadas en este celular.',pushDisabledToast:'🔕 Notificaciones desactivadas en este celular.',pushError:'No se pudieron activar. Inténtalo de nuevo.',notifAutoDelete:'Las notificaciones se borran solas cada semana (7 días).',clanPosts:'Publicaciones del clan',clanNotices:'Avisos del clan',leaveClan:'Dejar clan',backToClan:'Volver al perfil del clan',unreadMsgs:'sin leer',allianceNoPerm:'No puedes enviar ni responder alianzas. Solo el líder y los subjefes de este clan pueden hacerlo.',clanProfile:'Perfil del clan',sndTitle:'Sonido de avisos (dentro de la app)',sndListen:'▶ Escuchar',sndNone:'🔇 Sin sonido',snd_classic:'Clásico',snd_bell:'Campana',snd_arcade:'Arcade',snd_bubble:'Burbuja',snd_crystal:'Cristal',snd_wood:'Madera',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Qué avisos quieres recibir',prefsNote:'Aplica al push del celular y al sonido dentro de la app. Dentro de la app las notificaciones siempre quedan guardadas.',prefsSaved:'✅ Gustos guardados.',muteTitle:'Silenciar personas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Activar',mutedTag:'sin push ni sonido',noMutePeople:'Todavía no tienes amigos agregados.',cat_messages:'Mensajes',cat_comments:'Comentarios y reacciones',cat_mentions:'Etiquetas',cat_friends:'Solicitudes de amistad',cat_clan:'Clan (invitaciones, alianzas y chat)',cat_stories:'Historias',cat_notices:'Avisos y publicaciones',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema'},
+en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players',reply:'Reply',deleteComment:'Delete comment',deleteCommentQ:'Delete this comment? This cannot be undone.',commentDeleted:'🗑️ Comment deleted.',pushTitle:'Phone notifications',pushDesc:'Get alerts on your phone even when you are not in the app. Only if you tap «Allow».',pushEnable:'🔔 Turn on notifications',pushDisable:'Turn off',pushOn:'✅ On for this phone',pushOff:'They are off on this phone',pushDenied:'🚫 Blocked in the browser. Allow them in the browser settings for this site.',pushUnsupported:'This browser does not support push notifications.',pushNotConfigured:'🔔 Coming soon: phone notifications are being set up.',pushIos:'On iPhone, first install the app: Share → «Add to Home Screen», open it from there and turn notifications on.',pushEnabledToast:'🔔 Notifications on for this phone.',pushDisabledToast:'🔕 Notifications off for this phone.',pushError:'Could not turn them on. Try again.',notifAutoDelete:'Notifications delete themselves every week (7 days).',clanPosts:'Clan posts',clanNotices:'Clan notices',leaveClan:'Leave clan',backToClan:'Back to clan profile',unreadMsgs:'unread',allianceNoPerm:'You cannot send or answer alliances. Only the leader and subchiefs of this clan can do that.',clanProfile:'Clan profile',sndTitle:'Alert sound (inside the app)',sndListen:'▶ Listen',sndNone:'🔇 No sound',snd_classic:'Classic',snd_bell:'Bell',snd_arcade:'Arcade',snd_bubble:'Bubble',snd_crystal:'Crystal',snd_wood:'Wood',snd_digital:'Digital',snd_soft:'Soft',snd_alert:'Alert',snd_madout:'MadOut',prefsTitle:'Which alerts do you want',prefsNote:'Applies to phone push and the in-app sound. Inside the app, notifications are always kept.',prefsSaved:'✅ Preferences saved.',muteTitle:'Mute people',muteBtn:'🔇 Mute',unmuteBtn:'🔊 Unmute',mutedTag:'no push or sound',noMutePeople:'You have no added friends yet.',cat_messages:'Messages',cat_comments:'Comments and reactions',cat_mentions:'Mentions',cat_friends:'Friend requests',cat_clan:'Clan (invites, alliances and chat)',cat_stories:'Stories',cat_notices:'Notices and posts',cat_tickets:'Tickets',cat_profile_likes:'Profile likes',cat_system:'System'},
+pt:{wall:'Mural',messages:'Mensagens',clans:'Clãs',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Criar conta',logout:'Encerrar sessão',publish:'Publicar',comment:'Comentar',comments:'Comentários',like:'Reagir',report:'Denunciar',edit:'Editar',edited:'(editado)',save:'Salvar',cancel:'Cancelar',send:'Enviar',search:'Buscar jogadores por nome ou ID…',addFriend:'Adicionar amigo',pending:'Solicitação pendente',accept:'Aceitar',reject:'Recusar',removeFriend:'Remover amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuários bloqueados',settings:'Configurações',language:'Idioma',changePassword:'Alterar senha',notifications:'Notificações',community:'Comunidade',whatsUp:'O que você quer compartilhar?',myProfile:'Meu perfil',admin:'Painel Admin',groups:'Grupos',newGroup:'Novo grupo',join:'Entrar',leave:'Sair do grupo',members:'Membros',alliances:'Alianças',manageClan:'Gerenciar clã',registerClan:'É líder? Registrar meu clã',requestJoin:'Solicitar entrada',clanChat:'Chat do clã',notices:'Avisos',photos:'Fotos / Publicações',status:'Status / frase',activity:'Atividade',theme:'Cor do meu perfil',country:'País',username:'Nome de usuário no jogo',password:'Senha',currentPassword:'Senha atual',newPassword:'Nova senha',noPosts:'Ainda não há publicações.',noChats:'Ainda sem conversas. Adicione amigos.',friendsList:'Meus amigos',requests:'Solicitações',discover:'Buscar jogadores',reply:'Responder',deleteComment:'Excluir comentário',deleteCommentQ:'Excluir este comentário? Não dá para desfazer.',commentDeleted:'🗑️ Comentário excluído.',pushTitle:'Notificações no celular',pushDesc:'Receba avisos no celular mesmo fora do app. Só se você tocar em «Permitir».',pushEnable:'🔔 Ativar notificações',pushDisable:'Desativar',pushOn:'✅ Ativadas neste celular',pushOff:'Estão desativadas neste celular',pushDenied:'🚫 Bloqueadas no navegador. Permita nas configurações do navegador para este site.',pushUnsupported:'Este navegador não suporta notificações push.',pushNotConfigured:'🔔 Em breve: as notificações no celular estão sendo ativadas.',pushIos:'No iPhone, primeiro instale o app: Compartilhar → «Adicionar à Tela de Início», abra por lá e ative as notificações.',pushEnabledToast:'🔔 Notificações ativadas neste celular.',pushDisabledToast:'🔕 Notificações desativadas neste celular.',pushError:'Não foi possível ativar. Tente de novo.',notifAutoDelete:'As notificações se apagam sozinhas toda semana (7 dias).',clanPosts:'Publicações do clã',clanNotices:'Avisos do clã',leaveClan:'Sair do clã',backToClan:'Voltar ao perfil do clã',unreadMsgs:'não lidas',allianceNoPerm:'Você não pode enviar nem responder alianças. Só o líder e os subchefes deste clã podem fazer isso.',clanProfile:'Perfil do clã',sndTitle:'Som dos avisos (dentro do app)',sndListen:'▶ Ouvir',sndNone:'🔇 Sem som',snd_classic:'Clássico',snd_bell:'Sino',snd_arcade:'Arcade',snd_bubble:'Bolha',snd_crystal:'Cristal',snd_wood:'Madeira',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Quais avisos você quer receber',prefsNote:'Vale para o push no celular e o som dentro do app. Dentro do app as notificações sempre ficam salvas.',prefsSaved:'✅ Preferências salvas.',muteTitle:'Silenciar pessoas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Ativar',mutedTag:'sem push nem som',noMutePeople:'Você ainda não tem amigos adicionados.',cat_messages:'Mensagens',cat_comments:'Comentários e reações',cat_mentions:'Marcações',cat_friends:'Solicitações de amizade',cat_clan:'Clã (convites, alianças e chat)',cat_stories:'Histórias',cat_notices:'Avisos e publicações',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema'},
+ru:{wall:'Лента',messages:'Сообщения',clans:'Кланы',friends:'Друзья',profile:'Профиль',login:'Войти',register:'Создать аккаунт',logout:'Выйти из аккаунта',publish:'Опубликовать',comment:'Комментировать',comments:'Комментарии',like:'Реакция',report:'Пожаловаться',edit:'Изменить',edited:'(изменено)',save:'Сохранить',cancel:'Отмена',send:'Отправить',search:'Поиск игроков по имени или ID…',addFriend:'Добавить в друзья',pending:'Заявка отправлена',accept:'Принять',reject:'Отклонить',removeFriend:'Удалить из друзей',block:'Заблокировать',unblock:'Разблокировать',blocked:'Заблокированные',settings:'Настройки',language:'Язык',changePassword:'Сменить пароль',notifications:'Уведомления',community:'Сообщество',whatsUp:'Чем хочешь поделиться?',myProfile:'Мой профиль',admin:'Панель админа',groups:'Группы',newGroup:'Новая группа',join:'Вступить',leave:'Покинуть группу',members:'Участники',alliances:'Альянсы',manageClan:'Управление кланом',registerClan:'Ты лидер? Зарегистрировать клан',requestJoin:'Подать заявку',clanChat:'Чат клана',notices:'Объявления',photos:'Фото / Публикации',status:'Статус / фраза',activity:'Активность',theme:'Цвет профиля',country:'Страна',username:'Имя в игре',password:'Пароль',currentPassword:'Текущий пароль',newPassword:'Новый пароль',noPosts:'Пока нет публикаций.',noChats:'Пока нет чатов. Добавь друзей.',friendsList:'Мои друзья',requests:'Заявки',discover:'Найти игроков',reply:'Ответить',deleteComment:'Удалить комментарий',deleteCommentQ:'Удалить этот комментарий? Это нельзя отменить.',commentDeleted:'🗑️ Комментарий удалён.',pushTitle:'Уведомления на телефон',pushDesc:'Получай оповещения на телефон, даже когда ты не в приложении. Только если нажмёшь «Разрешить».',pushEnable:'🔔 Включить уведомления',pushDisable:'Выключить',pushOn:'✅ Включены на этом телефоне',pushOff:'Выключены на этом телефоне',pushDenied:'🚫 Заблокированы в браузере. Разреши их в настройках браузера для этого сайта.',pushUnsupported:'Этот браузер не поддерживает push-уведомления.',pushNotConfigured:'🔔 Скоро: уведомления на телефон настраиваются.',pushIos:'На iPhone сначала установи приложение: Поделиться → «На экран Домой», открой его оттуда и включи уведомления.',pushEnabledToast:'🔔 Уведомления включены на этом телефоне.',pushDisabledToast:'🔕 Уведомления выключены на этом телефоне.',pushError:'Не удалось включить. Попробуй ещё раз.',notifAutoDelete:'Уведомления удаляются сами каждую неделю (7 дней).',clanPosts:'Публикации клана',clanNotices:'Объявления клана',leaveClan:'Покинуть клан',backToClan:'Назад к профилю клана',unreadMsgs:'непрочитано',allianceNoPerm:'Ты не можешь отправлять или отвечать на альянсы. Это могут только лидер и заместители этого клана.',clanProfile:'Профиль клана',sndTitle:'Звук оповещений (в приложении)',sndListen:'▶ Слушать',sndNone:'🔇 Без звука',snd_classic:'Классика',snd_bell:'Колокол',snd_arcade:'Аркада',snd_bubble:'Пузырь',snd_crystal:'Хрусталь',snd_wood:'Дерево',snd_digital:'Цифровой',snd_soft:'Мягкий',snd_alert:'Тревога',snd_madout:'MadOut',prefsTitle:'Какие оповещения получать',prefsNote:'Действует на push на телефон и звук в приложении. Внутри приложения уведомления всегда сохраняются.',prefsSaved:'✅ Настройки сохранены.',muteTitle:'Заглушить людей',muteBtn:'🔇 Заглушить',unmuteBtn:'🔊 Включить',mutedTag:'без push и звука',noMutePeople:'У тебя пока нет добавленных друзей.',cat_messages:'Сообщения',cat_comments:'Комментарии и реакции',cat_mentions:'Отметки',cat_friends:'Заявки в друзья',cat_clan:'Клан (приглашения, альянсы и чат)',cat_stories:'Истории',cat_notices:'Объявления и публикации',cat_tickets:'Тикеты',cat_profile_likes:'Лайки профиля',cat_system:'Система'}
 };
 let LANG = localStorage.getItem('mo2_lang') || 'es';
 const t = k => (I18N[LANG] && I18N[LANG][k]) || I18N.es[k] || k;
@@ -852,6 +858,7 @@ async function boot(){
   startRealtime();
   VIEW='wall'; renderApp();
   syncPushSubscription();
+  loadPushPrefs();
   handlePushDeepLink();
 }
 const PROFILE_COLS = 'id,player_id,username,country,language,avatar_url,status_text,activity_status,theme_color,bg_image_url,page_bg_image_url,story_privacy,last_seen_at,profile_likes_count,is_super_admin,suspended,clan_id,clan_role,created_at';
@@ -1237,13 +1244,14 @@ function startRealtime(){
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',
         filter:'user_id=eq.'+ME.id}, payload=>{
       const n = payload.new;
+      maybePlayNotifSound(n);
       if(n && ['friend_request','friend_accepted','clan_request','clan_join',
                'clan_accepted','group_invite'].includes(n.type)) CACHE_AT = 0;
       scheduleRefreshCounts();
       if(n && notifModalOpen() && !NOTIFS.some(x=>x.id===n.id)){
         NOTIFS.unshift(n);
         const sheet = document.querySelector('#modal .sheet');
-        if(sheet) softSetHtml(sheet, notifPanelHtml()); refreshPushUi();
+        if(sheet) softSetHtml(sheet, notifPanelHtml()); refreshPushUi(); renderPushPrefs();
       }
     })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'}, payload=>{
@@ -2577,6 +2585,7 @@ async function renderMessages(){
       if(other){ title = other.username; photo = other.avatar_url || LOGO; otherId = other.id; }
     }
     if(c.type==='clan' && CLANS[c.clan_id]){ title = '🛡️ '+CLANS[c.clan_id].name; photo = CLANS[c.clan_id].flag_url || LOGO; }
+    if(c.type==='clan') CLAN_CONV_IDS.add(c.id);
     let unread = unreadByConv ? (unreadByConv[c.id] || 0) : null;
     if(unread===null){ // respaldo sin RPC (antes de migrar)
       const { count } = await sb.from('messages').select('*',{count:'exact',head:true})
@@ -4017,12 +4026,13 @@ async function renderSettings(){
     '<div class="mut small">Android: toca «Instalar app» o menú ⋮ del navegador → «Instalar aplicación». ' +
     'iPhone: Compartir → «Añadir a pantalla de inicio».</div>' +
     '<h4>🔔 '+t('pushTitle')+'</h4><div class="push-box"></div>' +
+    '<div class="push-prefs-box"></div>' +
     '<h4>🚫 '+t('blocked')+'</h4><div id="blocked-list">' +
     FRIENDSHIPS.filter(f=>f.requester_id===ME.id&&f.status==='blocked')
       .map(f=>userCard(PROFILES[f.addressee_id],
         '<button class="small" onclick="unblockUser(\''+f.id+'\')">'+t('unblock')+'</button>')).join('') +
     '</div><hr><button onclick="logout()">🚪 '+t('logout')+'</button></div>');
-  refreshPushUi();
+  refreshPushUi(); renderPushPrefs();
 }
 async function saveProfile(){
   try{
@@ -4082,6 +4092,7 @@ function notifPanelHtml(){
     (NOTIFS.length?'<button class="small" onclick="deleteAllNotifications()">🗑️ Borrar todas</button>':'') +
     '<button class="notifclose" onclick="closeModal()" aria-label="Cerrar">✕</button></div>' +
     '<div class="push-box" style="margin:0 0 8px"></div>' +
+    '<div class="push-prefs-box"></div>' +
     '<div class="mut small" style="margin:0 0 10px">🗑️ '+t('notifAutoDelete')+'</div>' +
     '<div id="notif-list">'+notifListHtml()+'</div>';
 }
@@ -4092,7 +4103,7 @@ async function openNotifications(){
   NOTIFS = data || [];
   // Abrir el panel NO marca nada como leído: solo clic, borrar o el botón.
   openModal(notifPanelHtml());
-  refreshPushUi();
+  refreshPushUi(); renderPushPrefs();
 }
 async function markAllNotificationsRead(){
   const { error } = await sb.from('notifications').update({ is_read:true })
@@ -4316,6 +4327,193 @@ function submitAdminReset(userId){
   });
 }
 
+
+
+/* ===== SONIDOS Y GUSTOS DE AVISOS (v28) =====
+   10 tonos generados con WebAudio (sin archivos) para cuando la app
+   está ABIERTA + gustos de push: qué tipos quieres y de quiénes no.
+   Los gustos viven en la cuenta (RPC get/set_push_prefs, SQL v28) y
+   en localStorage de este celular para aplicar el sonido al instante.
+   Sin SQL v28 la app degrada: suena y muestra los gustos con la copia
+   local; el push del celular se filtra al ejecutar el SQL. */
+const NOTIF_CATEGORIES = ['messages','comments','mentions','friends','clan',
+  'stories','notices','tickets','profile_likes','system'];
+const NOTIF_TYPE_CATEGORY = {
+  message:'messages', message_reply:'messages',
+  comment:'comments', comment_reply:'comments', reaction:'comments',
+  mention:'mentions',
+  friend_request:'friends', friend_accepted:'friends', group_invite:'friends',
+  clan_request:'clan', clan_join:'clan', clan_accepted:'clan',
+  clan_expelled:'clan', clan_approved:'clan', clan_rejected:'clan',
+  clan_leader:'clan', alliance_request:'clan',
+  new_story:'stories', story_reaction:'stories', story_comment:'stories',
+  clan_notice:'notices', new_post:'notices',
+  ticket:'tickets', ticket_approved:'tickets', ticket_rejected:'tickets',
+  profile_like:'profile_likes', report:'system' };
+let CLAN_CONV_IDS = new Set();
+function notifCategory(n){
+  if(!n) return 'system';
+  if((n.type==='message' || n.type==='message_reply') &&
+     n.target_view==='chat' && n.target_id && CLAN_CONV_IDS.has(n.target_id))
+    return 'clan';
+  return NOTIF_TYPE_CATEGORY[n.type] || 'system';
+}
+/* Notas: [freqIni, freqFin, retardo s, duración s, onda, volumen] */
+const NOTIF_SOUNDS = {
+  classic:{ notes:[[880,880,0,.13,'sine',.20],[1318,1318,.10,.20,'sine',.16]] },
+  bell:{ notes:[[1568,1568,0,.55,'sine',.20],[2093,2093,0,.38,'sine',.07],[1568,1568,.28,.45,'sine',.10]] },
+  arcade:{ notes:[[523,523,0,.09,'square',.10],[659,659,.09,.09,'square',.10],[784,784,.18,.09,'square',.10],[1046,1046,.27,.22,'square',.10]] },
+  bubble:{ notes:[[300,900,0,.14,'sine',.22],[420,1150,.12,.16,'sine',.18]] },
+  crystal:{ notes:[[2093,2093,0,.20,'triangle',.18],[2637,2637,.07,.26,'triangle',.14],[3136,3136,.14,.30,'triangle',.10]] },
+  wood:{ notes:[[210,160,0,.08,'triangle',.30],[210,160,.13,.08,'triangle',.24]] },
+  digital:{ notes:[[1200,1200,0,.07,'square',.12],[1200,1200,.12,.07,'square',.12],[1560,1560,.24,.12,'square',.12]] },
+  soft:{ notes:[[659,659,0,.35,'sine',.10],[880,880,.18,.45,'sine',.08]] },
+  alert:{ notes:[[740,740,0,.11,'sawtooth',.12],[740,740,.16,.11,'sawtooth',.12],[988,988,.32,.22,'sawtooth',.12]] },
+  madout:{ notes:[[110,220,0,.28,'sawtooth',.16],[880,880,.30,.12,'sine',.18],[1318,1318,.42,.20,'sine',.15]] }
+};
+const NOTIF_SOUND_IDS = ['classic','bell','arcade','bubble','crystal',
+  'wood','digital','soft','alert','madout'];
+let NOTIF_AUDIO_CTX = null, LAST_NOTIF_SOUND_AT = 0;
+function playSoundByName(name){
+  const snd = NOTIF_SOUNDS[name]; if(!snd) return;
+  const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
+  try{
+    NOTIF_AUDIO_CTX = NOTIF_AUDIO_CTX || new AC();
+    if(NOTIF_AUDIO_CTX.state === 'suspended') NOTIF_AUDIO_CTX.resume();
+    const t0 = NOTIF_AUDIO_CTX.currentTime + .01;
+    snd.notes.forEach(nt=>{
+      const o = NOTIF_AUDIO_CTX.createOscillator(),
+            g = NOTIF_AUDIO_CTX.createGain();
+      o.type = nt[4];
+      o.frequency.setValueAtTime(Math.max(30, nt[0]), t0 + nt[2]);
+      if(nt[1] && nt[1] !== nt[0])
+        o.frequency.exponentialRampToValueAtTime(Math.max(30, nt[1]), t0 + nt[2] + nt[3]);
+      g.gain.setValueAtTime(.0001, t0 + nt[2]);
+      g.gain.exponentialRampToValueAtTime(nt[5], t0 + nt[2] + .015);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + nt[2] + nt[3]);
+      o.connect(g); g.connect(NOTIF_AUDIO_CTX.destination);
+      o.start(t0 + nt[2]); o.stop(t0 + nt[2] + nt[3] + .05);
+    });
+  }catch(e){}
+}
+let PUSH_PREFS = null;
+function defaultPushPrefs(){
+  const types = {}; NOTIF_CATEGORIES.forEach(c=>types[c] = true);
+  let sound = 'classic';
+  try{ sound = localStorage.getItem('mo2_notif_sound_' + (ME ? ME.id : '')) || 'classic'; }catch(e){}
+  if(sound !== 'none' && !NOTIF_SOUNDS[sound]) sound = 'classic';
+  return { types, muted:[], sound };
+}
+function normalizePushPrefs(p){
+  const d = defaultPushPrefs(); if(!p) return d;
+  const types = Object.assign({}, d.types, (p.types && typeof p.types === 'object') ? p.types : {});
+  NOTIF_CATEGORIES.forEach(c=>{ types[c] = types[c] !== false; });
+  return { types,
+    muted: Array.isArray(p.muted) ? p.muted.filter(x=>typeof x === 'string') : [],
+    sound: (p.sound === 'none' || NOTIF_SOUNDS[p.sound]) ? p.sound : d.sound };
+}
+function loadLocalPushPrefs(){
+  try{
+    const raw = localStorage.getItem('mo2_pushprefs_' + ME.id);
+    if(raw) return normalizePushPrefs(JSON.parse(raw));
+  }catch(e){}
+  return defaultPushPrefs();
+}
+function cachePushPrefs(){
+  try{
+    localStorage.setItem('mo2_pushprefs_' + ME.id, JSON.stringify(PUSH_PREFS));
+    localStorage.setItem('mo2_notif_sound_' + ME.id, PUSH_PREFS.sound);
+  }catch(e){}
+}
+async function loadPushPrefs(){
+  if(!ME) return;
+  PUSH_PREFS = loadLocalPushPrefs();
+  renderPushPrefs();
+  try{
+    const { data, error } = await sb.rpc('get_push_prefs');
+    if(!error && data){ PUSH_PREFS = normalizePushPrefs(data); cachePushPrefs(); renderPushPrefs(); }
+  }catch(e){ /* SQL v28 aún no: se usa la copia local */ }
+}
+async function savePushPrefs(){
+  if(!PUSH_PREFS) PUSH_PREFS = loadLocalPushPrefs();
+  cachePushPrefs();
+  try{
+    await sb.rpc('set_push_prefs', { p_types:PUSH_PREFS.types,
+      p_muted:PUSH_PREFS.muted, p_sound:PUSH_PREFS.sound });
+  }catch(e){ /* sin SQL v28 queda solo en este celular */ }
+}
+function friendIdsAccepted(){
+  return [...new Set((FRIENDSHIPS || []).filter(f=>f.status === 'accepted')
+    .map(f=>f.requester_id === ME.id ? f.addressee_id : f.requester_id)
+    .filter(id=>id && id !== ME.id))];
+}
+function pushPrefsHtml(){
+  if(!ME) return '';
+  const p = PUSH_PREFS || loadLocalPushPrefs();
+  const opts = NOTIF_SOUND_IDS.map(id=>'<option value="' + id + '"' +
+      (p.sound === id ? ' selected' : '') + '>' + t('snd_' + id) + '</option>').join('') +
+    '<option value="none"' + (p.sound === 'none' ? ' selected' : '') + '>' + t('sndNone') + '</option>';
+  const toggles = NOTIF_CATEGORIES.map(c=>
+    '<label class="prefrow"><span>' + t('cat_' + c) + '</span>' +
+    '<input type="checkbox"' + (p.types[c] ? ' checked' : '') +
+    ' onchange="setPushType(\'' + c + '\',this.checked)"></label>').join('');
+  const people = [...new Set([...friendIdsAccepted(), ...p.muted])];
+  const rows = people.length ? people.map(id=>{
+    const pr = PROFILES[id];
+    const muted = p.muted.includes(id);
+    return '<div class="muterow"><img class="avatar" src="' +
+      esc((pr && pr.avatar_url) || LOGO) + '" alt="">' +
+      '<span style="flex:1;min-width:0"><b>' + esc(pr ? pr.username : '…') + '</b>' +
+      (muted ? '<div class="mut small">🔇 ' + t('mutedTag') + '</div>' : '') + '</span>' +
+      '<button class="small" onclick="toggleMuteActor(\'' + id + '\')">' +
+      (muted ? t('unmuteBtn') : t('muteBtn')) + '</button></div>';
+  }).join('') : '<div class="mut small">' + t('noMutePeople') + '</div>';
+  return '<h4 style="margin-top:14px">🎵 ' + t('sndTitle') + '</h4>' +
+    '<div class="sndrow"><select class="snd-select" onchange="setNotifSound(this.value)">' +
+    opts + '</select>' +
+    '<button class="small" onclick="previewNotifSound(this)">' + t('sndListen') + '</button></div>' +
+    '<h4 style="margin-top:12px">🔔 ' + t('prefsTitle') + '</h4>' +
+    '<div class="mut small">' + t('prefsNote') + '</div>' + toggles +
+    '<h4 style="margin-top:12px">🔇 ' + t('muteTitle') + '</h4>' + rows;
+}
+function renderPushPrefs(){
+  document.querySelectorAll('.push-prefs-box')
+    .forEach(b=>{ b.innerHTML = pushPrefsHtml(); });
+}
+function setNotifSound(v){
+  if(!PUSH_PREFS) PUSH_PREFS = loadLocalPushPrefs();
+  PUSH_PREFS.sound = v; savePushPrefs(); renderPushPrefs();
+  if(v !== 'none') playSoundByName(v);
+}
+function previewNotifSound(btn){
+  const box = btn && btn.closest ? btn.closest('.push-prefs-box') : null;
+  const sel = box ? box.querySelector('.snd-select') : document.querySelector('.snd-select');
+  const v = sel ? sel.value : ((PUSH_PREFS || {}).sound || 'classic');
+  if(v !== 'none') playSoundByName(v);
+}
+function setPushType(cat, on){
+  if(!PUSH_PREFS) PUSH_PREFS = loadLocalPushPrefs();
+  PUSH_PREFS.types[cat] = !!on; savePushPrefs(); toast(t('prefsSaved'));
+}
+function toggleMuteActor(id){
+  if(!PUSH_PREFS) PUSH_PREFS = loadLocalPushPrefs();
+  const i = PUSH_PREFS.muted.indexOf(id);
+  if(i >= 0) PUSH_PREFS.muted.splice(i, 1); else PUSH_PREFS.muted.push(id);
+  savePushPrefs(); renderPushPrefs(); toast(t('prefsSaved'));
+}
+function maybePlayNotifSound(n){
+  try{
+    if(!n || !ME || n.actor_id === ME.id) return;
+    const p = PUSH_PREFS || loadLocalPushPrefs();
+    if(!p.sound || p.sound === 'none') return;
+    if(n.actor_id && p.muted.includes(n.actor_id)) return;
+    if(p.types[notifCategory(n)] === false) return;
+    const now = Date.now();
+    if(now - LAST_NOTIF_SOUND_AT < 1200) return;
+    LAST_NOTIF_SOUND_AT = now;
+    playSoundByName(p.sound);
+  }catch(e){}
+}
 
 /* ===== PUSH AL CELULAR (v26) =====
    Solo si el usuario toca Activar y da «Permitir» en el navegador.
