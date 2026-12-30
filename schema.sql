@@ -33,6 +33,7 @@ create table if not exists public.profiles (
   theme_color text not null default '#e50914',
   bg_image_url text,
   page_bg_image_url text,
+  story_privacy text not null default 'public' check (story_privacy in ('public','friends','clan')),
   is_super_admin boolean not null default false,
   suspended boolean not null default false,
   clan_id uuid references public.clans(id) on delete set null,
@@ -182,6 +183,7 @@ create table if not exists public.stories (
   media_path text,
   media_type text not null check (media_type in ('image','video')),
   caption text not null default '',
+  visibility text not null default 'public' check (visibility in ('public','friends','clan')),
   expires_at timestamptz not null default (now() + interval '24 hours'),
   created_at timestamptz not null default now()
 );
@@ -205,6 +207,10 @@ alter table public.conversations add column if not exists bg_image_url text;
 alter table public.posts add column if not exists pinned boolean not null default false;
 alter table public.posts add column if not exists is_notice boolean not null default false;
 alter table public.messages add column if not exists duration_seconds numeric;
+alter table public.profiles add column if not exists story_privacy text not null default 'public'
+  check (story_privacy in ('public','friends','clan'));
+alter table public.stories add column if not exists visibility text not null default 'public'
+  check (visibility in ('public','friends','clan'));
 create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);
 create index if not exists posts_notice_idx on public.posts (is_notice, created_at desc);
 
@@ -598,12 +604,40 @@ drop policy if exists reports_admin on public.reports;
 create policy reports_admin on public.reports for all to authenticated
   using (public.is_super_admin()) with check (public.is_super_admin());
 
--- stories: leer no expiradas (autor/admin también expiradas); crear/borrar
--- propio; admin borra cualquiera. Video en historias: todos, máx. 10 s
+-- stories: privacidad real por RLS. Autor y Super Admin siempre;
+-- 'public' todos los autenticados; 'friends' solo amigos aceptados del
+-- autor; 'clan' solo miembros aceptados del mismo clan que el autor.
+-- Expiradas: solo autor/admin. Video en historias: todos, máx. 10 s
 -- (la duración la valida la app; aquí no aplica check_video_admin).
 drop policy if exists stories_read on public.stories;
 create policy stories_read on public.stories for select to authenticated
-  using (expires_at > now() or author_id = auth.uid() or public.is_super_admin());
+  using (
+    author_id = auth.uid()
+    or public.is_super_admin()
+    or (
+      expires_at > now()
+      and (
+        visibility = 'public'
+        or (visibility = 'friends' and exists (
+          select 1 from public.friendships f
+          where f.status = 'accepted'
+            and ((f.requester_id = author_id and f.addressee_id = auth.uid())
+              or (f.addressee_id = author_id and f.requester_id = auth.uid()))
+        ))
+        or (visibility = 'clan' and exists (
+          select 1
+          from public.clan_members a
+          join public.clan_members b on b.clan_id = a.clan_id
+          where a.user_id = author_id and a.status = 'accepted'
+            and b.user_id = auth.uid() and b.status = 'accepted'
+        ))
+      )
+    )
+  );
+drop policy if exists stories_update on public.stories;
+create policy stories_update on public.stories for update to authenticated
+  using (author_id = auth.uid() or public.is_super_admin())
+  with check (author_id = auth.uid() or public.is_super_admin());
 drop policy if exists stories_insert on public.stories;
 create policy stories_insert on public.stories for insert to authenticated
   with check (author_id = auth.uid());
@@ -612,10 +646,12 @@ create policy stories_delete on public.stories for delete to authenticated
   using (author_id = auth.uid() or public.is_super_admin());
 
 drop policy if exists story_reactions_read on public.story_reactions;
-create policy story_reactions_read on public.story_reactions for select to authenticated using (true);
+create policy story_reactions_read on public.story_reactions for select to authenticated
+  using (exists (select 1 from public.stories st where st.id = story_id));
 drop policy if exists story_reactions_insert on public.story_reactions;
 create policy story_reactions_insert on public.story_reactions for insert to authenticated
-  with check (user_id = auth.uid());
+  with check (user_id = auth.uid()
+    and exists (select 1 from public.stories st where st.id = story_id));
 drop policy if exists story_reactions_update on public.story_reactions;
 create policy story_reactions_update on public.story_reactions for update to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
