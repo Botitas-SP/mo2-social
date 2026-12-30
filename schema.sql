@@ -72,6 +72,10 @@ create table if not exists public.posts (
   media_url text,
   media_path text,
   media_type text check (media_type in ('image','video')),
+  -- Collage: arreglo de {url,path,type}, máx. 10 fotos. media_url sigue
+  -- siendo la primera foto (compatibilidad con posts/clientes viejos).
+  media_urls jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(media_urls) = 'array' and jsonb_array_length(media_urls) <= 10),
   vis_public boolean not null default true,
   vis_friends boolean not null default false,
   vis_clan boolean not null default false,
@@ -227,6 +231,22 @@ alter table public.profiles add column if not exists page_bg_image_url text;
 alter table public.clans add column if not exists bg_image_url text;
 alter table public.conversations add column if not exists bg_image_url text;
 alter table public.posts add column if not exists pinned boolean not null default false;
+-- Publicaciones con varias fotos tipo collage (máx. 10) para BD existentes
+alter table public.posts add column if not exists media_urls jsonb not null default '[]'::jsonb;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'posts_media_urls_check') then
+    alter table public.posts add constraint posts_media_urls_check
+      check (jsonb_typeof(media_urls) = 'array' and jsonb_array_length(media_urls) <= 10);
+  end if;
+end $$;
+update public.posts
+   set media_urls = jsonb_build_array(jsonb_build_object(
+         'url', media_url, 'path', media_path, 'type', media_type))
+ where media_url is not null and media_type = 'image'
+   and (media_urls is null or jsonb_array_length(media_urls) = 0);
+-- (los videos viejos se quedan con media_url; el cliente ya los lee de ahí
+-- y así el backfill no choca con el trigger de video solo-admin)
 alter table public.posts add column if not exists is_notice boolean not null default false;
 alter table public.messages add column if not exists duration_seconds numeric;
 alter table public.profiles add column if not exists story_privacy text not null default 'public'
@@ -367,7 +387,9 @@ begin
     new.expires_at := null;
   elsif new.expires_at is null then
     if new.scope = 'profile' then new.expires_at := now() + interval '14 days';
-    elsif new.media_url is not null then new.expires_at := now() + interval '7 days';
+    elsif new.media_url is not null
+       or jsonb_array_length(coalesce(new.media_urls, '[]'::jsonb)) > 0
+      then new.expires_at := now() + interval '7 days';
     end if;
   end if;
   return new;
@@ -395,8 +417,12 @@ create trigger clan_subchief_limit before insert or update on public.clan_member
 -- Solo el Super Admin sube videos (posts y mensajes)
 create or replace function public.check_video_admin()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare v_media jsonb := coalesce(to_jsonb(new)->'media_urls', '[]'::jsonb);
 begin
-  if new.media_type = 'video' and not public.is_super_admin() then
+  if (new.media_type = 'video'
+      or exists (select 1 from jsonb_array_elements(v_media) e
+                  where e->>'type' = 'video'))
+     and not public.is_super_admin() then
     raise exception 'Solo el administrador puede subir videos. Los usuarios únicamente pueden subir fotos.';
   end if;
   return new;
@@ -534,8 +560,12 @@ begin
   -- deja, se borran igual las filas (los archivos se limpian por Storage API).
   begin
     delete from storage.objects o using public.posts p
-     where p.expires_at < now() and p.media_path is not null
-       and o.bucket_id = 'media' and o.name = p.media_path;
+     where p.expires_at < now()
+       and o.bucket_id = 'media'
+       and (o.name = p.media_path
+            or exists (select 1
+                         from jsonb_array_elements(coalesce(p.media_urls, '[]'::jsonb)) e
+                        where e->>'path' = o.name));
   exception when others then null;
   end;
   delete from public.posts where expires_at < now();

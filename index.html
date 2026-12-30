@@ -82,6 +82,31 @@ nav.bottom .nb{position:absolute;top:2px;right:calc(50% - 24px);background:linea
 .flagmini{width:20px;height:20px;border-radius:7px;object-fit:cover;vertical-align:-4px;border:1px solid var(--silver)}
 .postimg{width:100%;max-height:520px;object-fit:cover;border-radius:20px;margin-top:10px;background:#000;box-shadow:0 12px 28px rgba(0,0,0,.55)}
 video.postimg{object-fit:contain}
+img.postimg{cursor:zoom-in}
+.collage{display:grid;gap:4px;margin-top:10px;border-radius:20px;overflow:hidden;background:#000;box-shadow:0 12px 28px rgba(0,0,0,.55)}
+.collage .ctile{position:relative;overflow:hidden;cursor:zoom-in;min-height:0;background:#111}
+.collage .ctile img{width:100%;height:100%;object-fit:cover;display:block}
+.collage.n2{grid-template-columns:1fr 1fr}.collage.n2 .ctile{height:270px}
+.collage.n3{grid-template-columns:2fr 1fr;grid-template-rows:170px 170px}
+.collage.n3 .ctile:first-child{grid-row:span 2}
+.collage.n4{grid-template-columns:1fr 1fr;grid-template-rows:185px 185px}
+.collage.n5{grid-template-columns:repeat(6,1fr);grid-template-rows:200px 155px}
+.collage.n5 .ctile:nth-child(1),.collage.n5 .ctile:nth-child(2){grid-column:span 3}
+.collage.n5 .ctile:nth-child(3),.collage.n5 .ctile:nth-child(4),.collage.n5 .ctile:nth-child(5){grid-column:span 2}
+.collage .cmore{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.58);color:#fff;font-size:2rem;font-weight:900;text-shadow:0 2px 12px #000}
+@media(max-width:480px){.collage.n2 .ctile{height:215px}.collage.n3{grid-template-rows:140px 140px}.collage.n4{grid-template-rows:150px 150px}.collage.n5{grid-template-rows:165px 125px}}
+.lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.96);display:flex;flex-direction:column}
+.lightbox .lbhead{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;color:#fff}
+.lightbox .lbcount{font-weight:900;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 14px}
+.lightbox .lbtitle{flex:1;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lightbox .lbclose{flex:none;width:46px;height:46px;padding:0;border-radius:50%;font-size:1.15rem;font-weight:900}
+.lightbox .lbbody{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 8px calc(14px + env(safe-area-inset-bottom))}
+.lightbox .lbbody img{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.8)}
+.lightbox .lbnav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:50px;height:50px;padding:0;border-radius:50%;font-size:1.7rem;font-weight:900;background:rgba(20,20,28,.78);border:1px solid rgba(255,255,255,.45)}
+.lightbox .lbprev{left:12px}.lightbox .lbnext{right:12px}
+.lightbox .lbside{position:absolute;top:0;bottom:0;width:24%;z-index:2}
+.lightbox .lbside.left{left:0}.lightbox .lbside.right{right:0}
+.avatar.big.zoomable{cursor:zoom-in}
 .notice{background:linear-gradient(145deg,rgba(74,10,16,.9),rgba(38,8,12,.9));border:1px solid rgba(255,43,54,.65);border-radius:18px;padding:11px 14px;margin:10px 0;font-size:.9rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 .warn{background:linear-gradient(145deg,rgba(64,50,10,.9),rgba(36,28,8,.9));border-color:#c9a13b}
 .modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.8);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)}
@@ -692,7 +717,11 @@ function startPresence(){
 function avatarHtml(userId, big){
   const p = PROFILES[userId];
   const on = isOnline(p);
-  return '<span class="avatarwrap"><img class="avatar'+(big?' big':'')+'" src="'+esc((p&&p.avatar_url)||LOGO)+'" onclick="openUser(\''+userId+'\')">' +
+  // Foto grande del perfil: tocarla la abre en grande. Avatar chico en
+  // tarjetas/listas: sigue llevando al perfil (el nombre también).
+  const zoom = !!(big && p && p.avatar_url);
+  return '<span class="avatarwrap"><img class="avatar'+(big?' big':'')+(zoom?' zoomable':'')+'" src="'+esc((p&&p.avatar_url)||LOGO)+'" ' +
+    (zoom?'title="Toca para ver en grande" onclick="openAvatarViewer(\''+userId+'\')"':'onclick="openUser(\''+userId+'\')"')+'>' +
     '<span class="presencedot'+(on?' on':'')+'" data-presence-dot="'+userId+'" title="'+(on?'En línea':'Desconectado')+'"></span></span>';
 }
 function friendshipWith(otherId){
@@ -862,6 +891,97 @@ function audioBarsHtml(seed){
   }
   return bars;
 }
+/* ===== FOTO EN GRANDE (lightbox) ===== */
+let LIGHTBOX = null; // {urls:[], idx, title}
+let POST_PHOTOS = {}; // postId -> [urls] para abrir el collage en grande
+function openLightbox(urls, idx, title){
+  urls = (urls||[]).filter(Boolean);
+  if(!urls.length) return;
+  LIGHTBOX = { urls, idx:Math.max(0, Math.min(idx||0, urls.length-1)), title:title||'' };
+  renderLightbox();
+}
+function openSinglePhoto(url, title){ openLightbox([url], 0, title||'Foto'); }
+function openPostPhoto(postId, idx){ openLightbox(POST_PHOTOS[postId]||[], idx, 'Foto de la publicación'); }
+function openAvatarViewer(userId){
+  const p = PROFILES[userId];
+  if(p && p.avatar_url) openLightbox([p.avatar_url], 0, 'Foto de perfil de '+p.username);
+}
+function closeLightbox(){
+  LIGHTBOX = null;
+  const el = document.getElementById('lightbox');
+  if(el) el.remove();
+  document.removeEventListener('keydown', lightboxKeys);
+}
+function lightboxStep(dir){
+  if(!LIGHTBOX || LIGHTBOX.urls.length<2) return;
+  LIGHTBOX.idx = (LIGHTBOX.idx + dir + LIGHTBOX.urls.length) % LIGHTBOX.urls.length;
+  renderLightbox();
+}
+function lightboxKeys(e){
+  if(!LIGHTBOX) return;
+  if(e.key==='Escape') closeLightbox();
+  else if(e.key==='ArrowRight') lightboxStep(1);
+  else if(e.key==='ArrowLeft') lightboxStep(-1);
+}
+function renderLightbox(){
+  if(!LIGHTBOX) return;
+  let el = document.getElementById('lightbox');
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'lightbox';
+    document.body.appendChild(el);
+    document.addEventListener('keydown', lightboxKeys);
+    let touchX = null;
+    el.addEventListener('touchstart', e=>{ touchX = e.changedTouches[0].clientX; }, {passive:true});
+    el.addEventListener('touchend', e=>{
+      if(touchX===null) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      touchX = null;
+      if(Math.abs(dx) > 45) lightboxStep(dx < 0 ? 1 : -1); // deslizar
+    }, {passive:true});
+  }
+  const n = LIGHTBOX.urls.length, i = LIGHTBOX.idx;
+  el.className = 'lightbox';
+  el.innerHTML =
+    '<div class="lbhead"><span class="lbcount">'+(i+1)+'/'+n+'</span>' +
+    '<span class="lbtitle">'+esc(LIGHTBOX.title)+'</span>' +
+    '<button class="lbclose" aria-label="Cerrar" onclick="closeLightbox()">✕</button></div>' +
+    '<div class="lbbody" onclick="if(event.target===this)closeLightbox()">' +
+    (n>1?'<div class="lbside left" onclick="lightboxStep(-1)"></div>' +
+         '<div class="lbside right" onclick="lightboxStep(1)"></div>' +
+         '<button class="lbnav lbprev" aria-label="Foto anterior" onclick="lightboxStep(-1)">‹</button>' +
+         '<button class="lbnav lbnext" aria-label="Foto siguiente" onclick="lightboxStep(1)">›</button>':'') +
+    '<img src="'+esc(LIGHTBOX.urls[i])+'" alt="Foto en grande"></div>';
+}
+/* Fotos de una publicación: media_urls (collage) o media_url (posts viejos) */
+function postMediaList(post){
+  if(post && Array.isArray(post.media_urls) && post.media_urls.length)
+    return post.media_urls.filter(m=>m && m.url)
+      .map(m=>({ url:m.url, path:m.path||null, type:m.type||'image' }));
+  if(post && post.media_url)
+    return [{ url:post.media_url, path:post.media_path||null, type:post.media_type||'image' }];
+  return [];
+}
+function postMediaHtml(post){
+  const list = postMediaList(post);
+  if(!list.length) return '';
+  if(list[0].type==='video')
+    return '<video class="postimg" src="'+esc(list[0].url)+'" controls playsinline></video>';
+  const photos = list.filter(m=>m.type!=='video');
+  POST_PHOTOS[post.id] = photos.map(m=>m.url);
+  if(photos.length===1)
+    return '<img class="postimg" src="'+esc(photos[0].url)+'" loading="lazy" title="Toca para ver en grande" onclick="openPostPhoto(\''+post.id+'\',0)">';
+  const shown = Math.min(photos.length, 5);
+  const cls = photos.length>=5 ? 'n5' : 'n'+photos.length;
+  let tiles = '';
+  for(let i=0;i<shown;i++){
+    const extra = (i===shown-1 && photos.length>shown) ? photos.length-shown+1 : 0;
+    tiles += '<div class="ctile" title="Toca para ver en grande" onclick="openPostPhoto(\''+post.id+'\','+i+')">' +
+      '<img src="'+esc(photos[i].url)+'" loading="lazy">' +
+      (extra?'<div class="cmore">+'+extra+'</div>':'') + '</div>';
+  }
+  return '<div class="collage '+cls+'">'+tiles+'</div>';
+}
 function mediaHtml(item){
   if(!item.media_url) return '';
   if(item.media_type==='audio'){
@@ -881,7 +1001,7 @@ function mediaHtml(item){
   }
   return item.media_type==='video'
     ? '<video class="postimg" src="'+esc(item.media_url)+'" controls playsinline></video>'
-    : '<img class="postimg" src="'+esc(item.media_url)+'" loading="lazy">';
+    : '<img class="postimg" src="'+esc(item.media_url)+'" loading="lazy" title="Toca para ver en grande" data-url="'+esc(item.media_url)+'" onclick="openSinglePhoto(this.dataset.url,\'Foto del chat\')">';
 }
 /* ===== REPRODUCTOR DE AUDIO propio (notas de voz y canciones) ===== */
 function audioEls(aid){
@@ -1018,7 +1138,7 @@ function postHtml(post, reactions, comments, themeColor){
     '<div class="themebar"></div>' +
     '<div class="row" style="margin-top:10px">'+avatarHtml(post.author_id)+'<div>'+nameHtml(post.author_id)+
     '<div class="mut small">'+fmtDate(post.created_at)+(post.edited_at?' · '+t('edited'):'')+'</div></div></div>' +
-    (post.body?'<p>'+linkify(post.body)+'</p>':'') + mediaHtml(post) +
+    (post.body?'<p>'+linkify(post.body)+'</p>':'') + postMediaHtml(post) +
     reactionSummary(reactions,'post',post.id) +
     '<div class="reactbar">' +
       '<button class="small" onclick="toggleComments(\''+post.id+'\')">💬 '+t('comments')+' ('+comments.length+')</button>' +
@@ -1082,7 +1202,11 @@ function composerHtml(scope, clanId, themeColor){
   const accept = ME.is_super_admin ? 'image/*,video/*' : 'image/*';
   return '<div class="card themed"'+themeStyle(themeColor||ME.theme_color)+'><textarea id="composer-body" rows="2" placeholder="'+t('whatsUp')+'"></textarea>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
-    uploadBtn('composer-file', accept) +
+    uploadBtn('composer-file', accept,
+      ME.is_super_admin ? '📷 Subir fotos o video' : '📷 Subir fotos', true) +
+    '<div class="mut small">Puedes elegir hasta 10 fotos para una publicación tipo collage.' +
+    (ME.is_super_admin?' El video va solo, uno por publicación.':'')+'</div>' +
+    '<div class="mut small" id="composer-progress"></div>' +
     (scope==='wall' && ME.is_super_admin
       ? '<div class="check"><input type="checkbox" id="post-notice"><label>📢 Publicar como aviso (sección Avisos, siempre arriba)</label></div>' +
         '<div class="check"><input type="checkbox" id="post-pinned"><label>📌 Fijar publicación hasta arriba</label></div>'
@@ -1093,25 +1217,49 @@ function composerHtml(scope, clanId, themeColor){
         '<div class="check"><input type="checkbox" id="vis-friends"><label>Solo amigos</label></div>' +
         '<div class="check"><input type="checkbox" id="vis-clan"><label>Miembros de mi clan</label></div>'
       : '<div class="notice warn">⏳ '+esc(TXT.wallExpire)+'</div>') +
-    '<button class="primary" style="width:100%" onclick="publishPost(\''+scope+'\',\''+(clanId||'')+'\')">'+t('publish')+'</button></div>';
+    '<button class="primary" id="composer-publish" style="width:100%" onclick="publishPost(\''+scope+'\',\''+(clanId||'')+'\')">'+t('publish')+'</button></div>';
 }
 async function publishPost(scope, clanId){
   const body = $('#composer-body').value.trim();
-  const file = $('#composer-file').files[0];
-  if(!body && !file) return toast('Escribe algo o agrega una foto.');
+  const files = Array.from(($('#composer-file')||{}).files || []);
+  if(!body && !files.length) return toast('Escribe algo o agrega una foto.');
+  const photos = files.filter(f=>!f.type.startsWith('video/'));
+  const videos = files.filter(f=>f.type.startsWith('video/'));
+  if(photos.length > 10)
+    return toast('📷 Puedes subir máximo 10 fotos por publicación. Elegiste '+photos.length+'; quita '+(photos.length-10)+'.');
+  if(videos.length > 1)
+    return toast('🎬 Solo puedes subir un video por publicación.');
+  if(videos.length && photos.length)
+    return toast('🎬 Sube un video solo o hasta 10 fotos, no mezclados.');
+  const vis = { vis_public:true, vis_friends:false, vis_clan:false };
+  if(scope==='profile'){
+    vis.vis_public = $('#vis-public').checked;
+    vis.vis_friends = $('#vis-friends').checked;
+    vis.vis_clan = $('#vis-clan').checked;
+    if(!vis.vis_public && !vis.vis_friends && !vis.vis_clan)
+      return toast('Elige al menos una opción de visibilidad.');
+  }
+  const btn = $('#composer-publish'), prog = $('#composer-progress');
+  if(btn) btn.disabled = true;
   try{
-    let media = null;
-    if(file) media = await uploadMedia(file, 1080);
+    const uploaded = [];
+    for(let i=0;i<files.length;i++){
+      const label = videos.length ? '🎬 Subiendo video…' :
+        '📷 Subiendo foto '+(i+1)+' de '+files.length+'…';
+      if(prog) prog.textContent = label;
+      toast(label);
+      uploaded.push(await uploadMedia(files[i], 1080));
+    }
+    if(prog) prog.textContent = files.length ? '✅ Fotos listas. Publicando…' : '';
+    const first = uploaded[0] || null;
     const row = { author_id:ME.id, scope, body,
       clan_id: clanId || (scope==='profile' && MYCLAN ? MYCLAN.clan.id : null),
-      media_url: media?media.url:null, media_path: media?media.path:null, media_type: media?media.type:null,
-      vis_public:true, vis_friends:false, vis_clan:false };
-    if(scope==='profile'){
-      row.vis_public = $('#vis-public').checked;
-      row.vis_friends = $('#vis-friends').checked;
-      row.vis_clan = $('#vis-clan').checked;
-      if(!row.vis_public && !row.vis_friends && !row.vis_clan) return toast('Elige al menos una opción de visibilidad.');
-    }
+      // media_url/media_path/media_type = primera foto (compatibilidad y
+      // expiración); media_urls = todas, para el collage.
+      media_url: first?first.url:null, media_path: first?first.path:null,
+      media_type: first?first.type:null,
+      media_urls: uploaded.map(m=>({ url:m.url, path:m.path, type:m.type })),
+      vis_public:vis.vis_public, vis_friends:vis.vis_friends, vis_clan:vis.vis_clan };
     if(scope==='clan'){ row.vis_public=false; row.vis_clan=true; }
     if(scope==='wall' && ME.is_super_admin){
       row.is_notice = !!($('#post-notice') && $('#post-notice').checked);
@@ -1124,7 +1272,11 @@ async function publishPost(scope, clanId){
       (row.is_notice?'📢 ':'📝 ')+ME.username+(row.is_notice?' publicó un aviso':' subió una publicación'),
       (body||'').slice(0,120), 'wall', newPost && newPost.id, clanOnlyPost);
     toast('✅ Publicado.'); refreshView();
-  }catch(e){ toast(e.message); }
+  }catch(e){
+    if(prog) prog.textContent = '';
+    if(btn) btn.disabled = false;
+    toast(e.message);
+  }
 }
 async function renderWall(){
   await loadStories();
