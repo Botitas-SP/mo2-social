@@ -161,9 +161,14 @@ audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
 .picker button{font-size:1.35rem;background:none;border:0;padding:4px 8px;border-radius:999px;box-shadow:none}
 .msg{position:relative;max-width:84%;padding:11px 44px 11px 14px;border-radius:22px 22px 22px 8px;margin:6px 0;background:linear-gradient(155deg,#2c2c3a,#191922);border:1px solid var(--line);box-shadow:0 10px 22px rgba(0,0,0,.45)}
 .msg.me{margin-left:auto;background:linear-gradient(145deg,#6d060e,#3d0a0e 65%,#24060a);border-color:rgba(255,43,54,.7);border-radius:22px 22px 8px 22px}
+.chat-layout{display:flex;flex-direction:column;height:calc(100dvh - 174px);min-height:560px}
+.chat-layout>.card{flex:0 1 auto;overflow-y:auto;max-height:42dvh}
+.chat-layout .chatbox{flex:1 1 auto;height:auto;min-height:170px;max-height:none;padding-bottom:18px;scroll-padding-bottom:18px}
+.chat-layout .typingind,.chat-layout #reply-bar,.chat-layout .ticketclosed{flex:0 0 auto}
+.chat-layout .recpanel{position:static;flex:0 0 auto}
 .chatbox{display:flex;flex-direction:column;height:54dvh;min-height:320px;max-height:620px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0 12px;padding:12px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(165deg,rgba(30,30,40,.72),rgba(12,12,16,.82));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 36px rgba(0,0,0,.45)}
 .chatbox::-webkit-scrollbar{width:6px}.chatbox::-webkit-scrollbar-thumb{background:rgba(229,9,20,.55);border-radius:999px}
-.composer{position:sticky;bottom:92px;background:rgba(10,10,13,.92);border:1px solid var(--line);border-radius:999px;margin:8px 12px;padding:8px;box-shadow:0 16px 34px rgba(0,0,0,.6);display:flex;gap:8px;align-items:center;backdrop-filter:blur(10px)}
+.composer{position:relative;flex:0 0 auto;z-index:5;background:rgba(10,10,13,.92);border:1px solid var(--line);border-radius:999px;margin:8px 12px;padding:8px;box-shadow:0 16px 34px rgba(0,0,0,.6);display:flex;gap:8px;align-items:center;backdrop-filter:blur(10px)}
 .composer textarea{flex:1;margin:0;max-height:110px;border-radius:999px;padding:12px 16px}
 .clipbtn{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;padding:0 14px;border-radius:999px;cursor:pointer;font-size:1.15rem;color:#fff;background:linear-gradient(135deg,#3a3a4a,#17171f 60%,#4a070d);border:1px solid rgba(232,234,240,.35);box-shadow:0 8px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s ease}
 .clipbtn:active{transform:scale(.94)}
@@ -304,7 +309,7 @@ const TXT = {
   idWarn:'Asegúrate de escribir tu ID correctamente. Una vez registrado, no podrás modificarlo; solo el administrador puede cambiarlo',
   pwWarn:'Guarda bien tu contraseña. No existe recuperación automática por correo; si la pierdes, deberás solicitar un cambio al administrador.',
   idTaken:'Este ID ya está en uso.',
-  videoOnly:'Solo el administrador puede subir videos. Los usuarios únicamente pueden subir fotos.',
+  videoOnly:'No puedes subir videos. Solo puedes subir fotos.',
   dmLock:'Debes ser amigo de este usuario para enviarle mensajes personales. Envía una solicitud primero.',
   linkWarn:'Estás saliendo de la red social. No ingreses tus contraseñas ni datos personales en enlaces desconocidos.',
   groupStranger:'En el grupo al que estás siendo invitado hay una persona que no está en tu lista de amigos.',
@@ -328,6 +333,9 @@ let realtimeStarted = false;
 let presenceStarted = false, lastPresenceWrite = 0;
 let PRESENCE_TOTAL = null, PRESENCE_ONLINE_IDS = null; // de la última consulta ligera
 let AUTH_ONLINE = null, authOnlineTimer = null; // contador antes de entrar (RPC pública)
+let CACHE_AT = 0, CACHE_PROMISE = null; // perfiles/clanes/amistades: TTL corto
+let CLAN_CONV_CACHE = null; // {at, key, convs, members} chats de clan ya asegurados
+let COUNTS_TIMER = null; // debounce de contadores en realtime
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -663,25 +671,35 @@ async function boot(){
   startPresence(); touchPresence(true);
   LANG = profile.language || LANG; localStorage.setItem('mo2_lang', LANG);
   sb.rpc('cleanup_expired').then(()=>{}, ()=>{}); // limpieza al entrar
-  await refreshCaches();
+  await refreshCaches(true);
   refreshPresence();
   startRealtime();
   VIEW='wall'; renderApp();
 }
-async function refreshCaches(){
-  const [p, c, cm, f] = await Promise.all([
-    sb.from('profiles').select('*'),
-    sb.from('clans').select('*'),
-    sb.from('clan_members').select('*').eq('status','accepted'),
-    sb.from('friendships').select('*')
-  ]);
-  PROFILES = {}; (p.data||[]).forEach(x=>PROFILES[x.id]=x);
-  CLANS = {}; (c.data||[]).forEach(x=>CLANS[x.id]=x);
-  window.CLAN_MEMBERS = cm.data || [];
-  FRIENDSHIPS = f.data || [];
-  const mine = (cm.data||[]).find(m=>m.user_id===ME.id);
-  MYCLAN = mine ? { clan: CLANS[mine.clan_id], role: mine.role } : null;
-  await refreshCounts();
+const PROFILE_COLS = 'id,player_id,username,country,language,avatar_url,status_text,activity_status,theme_color,bg_image_url,page_bg_image_url,story_privacy,last_seen_at,profile_likes_count,is_super_admin,suspended,clan_id,clan_role,created_at';
+const CLAN_COLS = 'id,name,tag,flag_url,description,theme_color,bg_image_url,status,leader_id,chat_muted,created_at';
+async function refreshCaches(force){
+  const fresh = Date.now() - CACHE_AT < 30000 && Object.keys(PROFILES).length;
+  if(!force && fresh) return; // cambiar de ventana no recarga todo
+  if(CACHE_PROMISE) return CACHE_PROMISE;
+  CACHE_PROMISE = (async ()=>{
+    const [p, c, cm, f] = await Promise.all([
+      sb.from('profiles').select(PROFILE_COLS),
+      sb.from('clans').select(CLAN_COLS),
+      sb.from('clan_members').select('clan_id,user_id,role,status,muted_until,created_at').eq('status','accepted'),
+      sb.from('friendships').select('id,requester_id,addressee_id,status,created_at')
+    ]);
+    PROFILES = {}; (p.data||[]).forEach(x=>PROFILES[x.id]=x);
+    if(ME && PROFILES[ME.id]) ME = Object.assign({}, ME, PROFILES[ME.id]);
+    CLANS = {}; (c.data||[]).forEach(x=>CLANS[x.id]=x);
+    window.CLAN_MEMBERS = cm.data || [];
+    FRIENDSHIPS = f.data || [];
+    const mine = (cm.data||[]).find(m=>m.user_id===ME.id);
+    MYCLAN = mine ? { clan: CLANS[mine.clan_id], role: mine.role } : null;
+    CACHE_AT = Date.now();
+    await refreshCounts();
+  })();
+  try{ await CACHE_PROMISE; } finally { CACHE_PROMISE = null; }
 }
 function clanOf(userId){
   const m = (window.CLAN_MEMBERS||[]).find(x=>x.user_id===userId);
@@ -783,16 +801,19 @@ async function touchPresence(force){
 }
 async function refreshPresence(){
   if(!ME) return;
-  const { data, error } = await sb.from('profiles').select('id,last_seen_at');
-  if(error || !data) return; // BD aún sin la columna
-  PRESENCE_TOTAL = data.length;
+  const cutoff = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
+  const [on, stats] = await Promise.all([
+    sb.from('profiles').select('id,last_seen_at').gt('last_seen_at', cutoff),
+    sb.rpc('online_stats')
+  ]);
+  if(on.error || !on.data) return; // BD aún sin la columna
   PRESENCE_ONLINE_IDS = new Set();
-  const now = Date.now();
-  data.forEach(r=>{
+  on.data.forEach(r=>{
     if(PROFILES[r.id]) PROFILES[r.id].last_seen_at = r.last_seen_at;
-    if(r.last_seen_at && (now - new Date(r.last_seen_at).getTime()) <= ONLINE_WINDOW_MS)
-      PRESENCE_ONLINE_IDS.add(r.id);
+    PRESENCE_ONLINE_IDS.add(r.id);
   });
+  const row = stats.data && stats.data[0];
+  PRESENCE_TOTAL = row ? row.total : Math.max(Object.keys(PROFILES).length, PRESENCE_ONLINE_IDS.size);
   if(document.visibilityState==='visible') PRESENCE_ONLINE_IDS.add(ME.id);
   updatePresenceUI();
 }
@@ -860,30 +881,57 @@ async function mergeClanConversations(convs, members){
   const myClanIds = [...new Set((window.CLAN_MEMBERS||[])
     .filter(m=>m.user_id===ME.id).map(m=>m.clan_id))];
   if(!ME.is_super_admin && !myClanIds.length) return { convs, members };
+  const key = (ME.is_super_admin?'admin':myClanIds.sort().join(','));
+  // Caché 60 s: no re-consultar ni re-intentar inserts en cada ventana.
+  if(CLAN_CONV_CACHE && CLAN_CONV_CACHE.key===key && Date.now()-CLAN_CONV_CACHE.at<60000){
+    CLAN_CONV_CACHE.convs.forEach(c=>{ if(!convs.some(x=>x.id===c.id)) convs.push(c); });
+    CLAN_CONV_CACHE.members.forEach(m=>{
+      const i = members.findIndex(x=>x.conversation_id===m.conversation_id);
+      if(i<0) members.push(m);
+      else if(m.last_read_at && (!members[i].last_read_at || m.last_read_at>members[i].last_read_at))
+        members[i] = Object.assign({}, members[i], { last_read_at:m.last_read_at });
+    });
+    return { convs, members };
+  }
   let q = sb.from('conversations').select('*').eq('type','clan');
   if(!ME.is_super_admin) q = q.in('clan_id', myClanIds);
   const { data:clanConvs } = await q;
+  const ensured = [];
   for(const c of (clanConvs||[])){
     if(!convs.some(x=>x.id===c.id)) convs.push(c);
-    if(!members.some(m=>m.conversation_id===c.id)){
-      const { data:row } = await sb.from('conversation_members')
-        .insert({ conversation_id:c.id, user_id:ME.id, status:'accepted' })
-        .select().single();
-      if(row) members.push(row);
-      else {
-        const { data:existing } = await sb.from('conversation_members').select('*')
-          .eq('conversation_id',c.id).eq('user_id',ME.id).maybeSingle();
-        if(existing && !members.some(m=>m.conversation_id===c.id)) members.push(existing);
-      }
+    const mine = members.find(m=>m.conversation_id===c.id);
+    if(mine){ ensured.push(mine); continue; }
+    const { data:row } = await sb.from('conversation_members')
+      .insert({ conversation_id:c.id, user_id:ME.id, status:'accepted' })
+      .select().single();
+    if(row){ members.push(row); ensured.push(row); }
+    else {
+      const { data:existing } = await sb.from('conversation_members')
+        .select('conversation_id,user_id,status,last_read_at')
+        .eq('conversation_id',c.id).eq('user_id',ME.id).maybeSingle();
+      if(existing && !members.some(m=>m.conversation_id===c.id)){ members.push(existing); ensured.push(existing); }
     }
   }
+  CLAN_CONV_CACHE = { at:Date.now(), key, convs:(clanConvs||[]).slice(), members:ensured };
   return { convs, members };
 }
 async function refreshCounts(){
+  // Una sola consulta en BD (RPC) en vez de contar chat por chat.
+  try{
+    const { data, error } = await sb.rpc('unread_counts');
+    const row = data && data[0];
+    if(!error && row){
+      UNREAD_NOTIFS = Number(row.notificaciones) || 0;
+      UNREAD_MSGS = Number(row.mensajes) || 0;
+      return;
+    }
+  }catch(e){}
+  // Respaldo si la BD aún no tiene la RPC (antes de migrar).
   const { count } = await sb.from('notifications').select('*',{count:'exact',head:true})
     .eq('user_id',ME.id).eq('is_read',false);
   UNREAD_NOTIFS = count || 0;
-  let { data:members } = await sb.from('conversation_members').select('*')
+  let { data:members } = await sb.from('conversation_members')
+    .select('conversation_id,user_id,status,last_read_at')
     .eq('user_id',ME.id).eq('status','accepted');
   members = (await mergeClanConversations([], members||[])).members
     .filter(m=>m.status==='accepted');
@@ -894,14 +942,19 @@ async function refreshCounts(){
     UNREAD_MSGS += c || 0;
   }
 }
+function scheduleRefreshCounts(){
+  if(COUNTS_TIMER) return;
+  COUNTS_TIMER = setTimeout(async ()=>{ COUNTS_TIMER=null; await refreshCounts(); renderNav(); }, 700);
+}
 function startRealtime(){
   if(realtimeStarted) return; realtimeStarted = true;
   sb.channel('mo2')
-    .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'}, async ()=>{
-      await refreshCounts(); renderNav();
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications'}, ()=>{
+      CACHE_AT = 0; // puede ser solicitud de amistad/clan: próxima ventana recarga
+      scheduleRefreshCounts();
     })
-    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'}, async payload=>{
-      await refreshCounts(); renderNav();
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'}, payload=>{
+      scheduleRefreshCounts();
       if(VIEW==='chat' && VIEW_ARG===payload.new.conversation_id) renderChat(VIEW_ARG, true);
     })
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'conversations'}, payload=>{
@@ -958,7 +1011,7 @@ async function renderView(opts){
   const openComments = keep
     ? [...document.querySelectorAll('[id^="comments-"]:not(.hidden)')].map(el=>el.id)
     : [];
-  await refreshCaches();
+  await refreshCaches(keep); // cambiar de ventana reusa caché reciente; tras una acción se refresca
   if(VIEW==='profile' || VIEW==='settings') applyPageBg(ME && ME.page_bg_image_url);
   else if(VIEW==='user') applyPageBg((PROFILES[VIEW_ARG]||{}).page_bg_image_url);
   else applyPageBg(null);
@@ -1293,6 +1346,8 @@ function startReplyMessage(convId, msgId){
     preview:replyPreviewText(m.body,m) };
   const bar = document.getElementById('reply-bar');
   if(bar) bar.innerHTML = replyBarHtml();
+  const box = document.getElementById('chatbox');
+  if(box) requestAnimationFrame(()=>{ box.scrollTop = box.scrollHeight; });
   const input = document.getElementById('chat-body');
   if(input) input.focus();
 }
@@ -1366,19 +1421,26 @@ async function togglePin(id, pin){
   toast(pin?'📌 Publicación fijada hasta arriba.':'📌 Publicación desfijada.');
   refreshView();
 }
-async function loadPosts(filterFn, themeColor){
-  let q = sb.from('posts').select('*').order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60);
+async function loadPosts(filterFn, themeColor, emptyHtml){
+  let q = sb.from('posts')
+    .select('id,author_id,clan_id,scope,body,media_url,media_path,media_type,media_urls,mentions,vis_public,vis_friends,vis_clan,pinned,is_notice,edited_at,created_at')
+    .order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60);
   q = filterFn(q);
   const { data:posts } = await q;
   const ids = (posts||[]).map(p=>p.id);
   let reactions=[], comments=[];
   if(ids.length){
-    reactions = (await sb.from('reactions').select('*').in('post_id',ids)).data || [];
-    comments = (await sb.from('comments').select('*').in('post_id',ids).order('created_at')).data || [];
+    const [r, c] = await Promise.all([
+      sb.from('reactions').select('id,user_id,post_id,emoji').in('post_id',ids).limit(2000),
+      sb.from('comments').select('id,post_id,author_id,reply_to_id,mentions,body,edited_at,created_at')
+        .in('post_id',ids).order('created_at',{ascending:false}).limit(1000)
+    ]);
+    reactions = r.data || [];
+    comments = (c.data || []).reverse(); // últimos 1000, en orden cronológico
   }
   return (posts||[]).map(p=>postHtml(p,
     reactions.filter(r=>r.post_id===p.id), comments.filter(c=>c.post_id===p.id), themeColor)).join('')
-    || '<div class="card mut">'+t('noPosts')+'</div>';
+    || (emptyHtml!==undefined ? emptyHtml : '<div class="card mut">'+t('noPosts')+'</div>');
 }
 function composerHtml(scope, clanId, themeColor){
   const accept = ME.is_super_admin ? 'image/*,video/*' : 'image/*';
@@ -1465,18 +1527,18 @@ async function publishPost(scope, clanId){
   }
 }
 async function renderWall(){
-  await loadStories();
   $('#view').innerHTML = '<h2 style="margin:14px">🏠 '+t('community')+'</h2>' +
     onlineCounterHtml() +
-    storiesRowHtml() + composerHtml('wall') +
+    '<div id="stories-slot"></div>' + composerHtml('wall') +
     '<div id="avisos"></div><div id="posts">…</div>';
-  const { data:notices } = await sb.from('posts').select('id')
-    .eq('scope','wall').eq('is_notice',true).limit(1);
-  if(notices && notices.length){
-    $('#avisos').innerHTML = '<h2 style="margin:14px">📢 Avisos</h2>' +
-      await loadPosts(q=>q.eq('scope','wall').eq('is_notice',true));
-  }
-  $('#posts').innerHTML = await loadPosts(q=>q.in('scope',['wall','profile']).eq('is_notice',false));
+  const [noticesHtml, postsHtml] = await Promise.all([
+    loadStories().then(()=>{ const el=$('#stories-slot'); if(el) el.innerHTML=storiesRowHtml(); return ''; }),
+    loadPosts(q=>q.eq('scope','wall').eq('is_notice',true), null, ''),
+    loadPosts(q=>q.in('scope',['wall','profile']).eq('is_notice',false))
+  ]).then(r=>[r[1], r[2]]);
+  const av = $('#avisos'), po = $('#posts');
+  if(av && noticesHtml) av.innerHTML = '<h2 style="margin:14px">📢 Avisos</h2>' + noticesHtml;
+  if(po) po.innerHTML = postsHtml;
 }
 
 /* ===== AMIGOS ===== */
@@ -1557,7 +1619,7 @@ async function loadLikeWait(userId){
 function likeButtonHtml(p){
   if(ME.is_super_admin) // 👑 admin: like sin espera, también a sí mismo
     return '<button class="small primary" onclick="likeProfile(\''+p.id+'\')">❤️ '+
-      (p.id===ME.id?'Darme like':'Dar like')+' 👑 sin espera</button>';
+      (p.id===ME.id?'Darme like':'Dar like')+'</button>';
   if(p.id===ME.id) return '';
   const wait = LIKE_WAIT[p.id];
   if(wait && wait>Date.now()){
@@ -1571,7 +1633,7 @@ function adminLikesHtml(p){
   const count = Number(p.profile_likes_count)||0;
   return '<div class="adminlikes"><b>👑 Likes: <span id="admin-likes-count">'+
     count.toLocaleString('es')+'</span></b>' +
-    '<div class="mut small" style="margin:4px 0 8px">Solo administrador: pon o quita likes sin límite, a ti o a cualquier usuario.</div>' +
+    '<div class="mut small" style="margin:4px 0 8px">Pon o quita likes sin límite, a ti o a cualquier usuario.</div>' +
     '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">' +
     '<input type="number" id="admin-likes-amount" value="1" min="0" step="1" aria-label="Cantidad de likes">' +
     '<button class="small primary" onclick="adminAdjustLikes(\''+p.id+'\',\'add\')">➕ Agregar</button>' +
@@ -1946,7 +2008,8 @@ async function onChatSearch(value){
   }, 300);
 }
 async function renderMessages(){
-  let { data:members } = await sb.from('conversation_members').select('*').eq('user_id',ME.id);
+  let { data:members } = await sb.from('conversation_members')
+    .select('conversation_id,user_id,status,last_read_at').eq('user_id',ME.id);
   members = members || [];
   const ids = members.map(m=>m.conversation_id);
   let convs = [];
@@ -1954,6 +2017,23 @@ async function renderMessages(){
     .order('created_at',{ascending:false})).data || [];
   // El chat del clan también aparece en Mensajes (con su contador)
   ({ convs, members } = await mergeClanConversations(convs, members));
+  const convIds = convs.map(c=>c.id);
+  // En lote (sin consultas por chat): miembros de todos + no leídos por chat.
+  const [allMembersRes, unreadRes] = await Promise.all([
+    convIds.length
+      ? sb.from('conversation_members').select('conversation_id,user_id,status').in('conversation_id',convIds)
+      : Promise.resolve({ data:[] }),
+    sb.rpc('unread_by_conversation')
+  ]);
+  const membersByConv = {};
+  (allMembersRes.data||[]).forEach(m=>{
+    (membersByConv[m.conversation_id] = membersByConv[m.conversation_id] || []).push(m);
+  });
+  let unreadByConv = null;
+  if(!unreadRes.error && unreadRes.data){
+    unreadByConv = {};
+    unreadRes.data.forEach(r=>{ unreadByConv[r.conversation_id] = Number(r.no_leidos) || 0; });
+  }
   const invites = (members||[]).filter(m=>m.status==='invited');
   let html = '<h2 style="margin:14px">💬 '+t('messages')+'</h2>' +
     '<div class="card"><input id="chat-search" placeholder="🔍 Buscar chat por nombre o mensaje…" ' +
@@ -1961,8 +2041,8 @@ async function renderMessages(){
     '<div class="card"><button class="primary" onclick="newGroupForm()">➕ '+t('newGroup')+'</button></div>';
   for(const inv of invites){
     const c = convs.find(x=>x.id===inv.conversation_id); if(!c) continue;
-    const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
-    const strangers = (ms||[]).filter(m=>m.user_id!==ME.id && !isFriend(m.user_id));
+    const ms = membersByConv[c.id] || [];
+    const strangers = ms.filter(m=>m.user_id!==ME.id && !isFriend(m.user_id));
     html += '<div class="card"><b>📩 Invitación a grupo: '+esc(c.name||'Grupo')+'</b>' +
       (strangers.length?'<div class="notice warn">⚠️ '+esc(TXT.groupStranger)+'</div>':'') +
       '<div class="row"><button class="primary" onclick="answerGroupInvite(\''+c.id+'\',true)">Unirse al grupo</button>' +
@@ -1982,14 +2062,18 @@ async function renderMessages(){
       photo = ME.avatar_url || LOGO;
       sub = 'Chat contigo mismo';
     } else if(c.type==='dm'){
-      const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
+      const ms = membersByConv[c.id] || [];
       const other = PROFILES[((ms||[]).find(m=>m.user_id!==ME.id)||{}).user_id];
       if(other){ title = other.username; photo = other.avatar_url || LOGO; otherId = other.id; }
     }
     if(c.type==='clan' && CLANS[c.clan_id]){ title = '🛡️ '+CLANS[c.clan_id].name; photo = CLANS[c.clan_id].flag_url || LOGO; }
-    const { count:unread } = await sb.from('messages').select('*',{count:'exact',head:true})
-      .eq('conversation_id',c.id).neq('sender_id',ME.id).gt('created_at',my.last_read_at);
-    CHAT_LIST.push({ id:c.id, title, photo, sub, otherId, unread:unread||0,
+    let unread = unreadByConv ? (unreadByConv[c.id] || 0) : null;
+    if(unread===null){ // respaldo sin RPC (antes de migrar)
+      const { count } = await sb.from('messages').select('*',{count:'exact',head:true})
+        .eq('conversation_id',c.id).neq('sender_id',ME.id).gt('created_at',my.last_read_at);
+      unread = count || 0;
+    }
+    CHAT_LIST.push({ id:c.id, title, photo, sub, otherId, unread,
       isTicket:ticket, ticketStatus:c.ticket_status||null,
       searchText:(title+' '+(c.name||'')+' '+sub+' '+(ticket?'ticket '+(c.ticket_reason||''):'')).toLowerCase() });
   }
@@ -2050,15 +2134,21 @@ async function renderChat(convId, keepScroll){
   const prevBox = document.getElementById('chatbox');
   const prevTop = prevBox ? prevBox.scrollTop : 0;
   const wasNearBottom = prevBox ? (prevBox.scrollHeight - prevBox.scrollTop - prevBox.clientHeight < 140) : true;
-  const { data:conv } = await sb.from('conversations').select('*').eq('id',convId).single();
+  const [convRes, membersRes, messagesRes] = await Promise.all([
+    sb.from('conversations').select('*').eq('id',convId).single(),
+    sb.from('conversation_members').select('conversation_id,user_id,status,last_read_at').eq('conversation_id',convId),
+    sb.from('messages')
+      .select('id,conversation_id,sender_id,reply_to_id,mentions,body,media_url,media_path,media_type,duration_seconds,edited_at,created_at')
+      .eq('conversation_id',convId).order('created_at',{ascending:false}).limit(150)
+  ]);
+  const conv = convRes.data;
   if(!conv){ $('#view').innerHTML='<div class="card">Chat no encontrado.</div>'; return; }
-  const { data:members } = await sb.from('conversation_members').select('*').eq('conversation_id',convId);
-  const { data:messages } = await sb.from('messages').select('*')
-    .eq('conversation_id',convId).order('created_at').limit(200);
+  const members = membersRes.data;
+  const messages = (messagesRes.data || []).reverse(); // últimos 150, cronológico
   CURRENT_MESSAGES = {};
   (messages||[]).forEach(m=>{ CURRENT_MESSAGES[m.id]=m; });
   const ids = (messages||[]).map(m=>m.id);
-  const reactions = ids.length ? (await sb.from('reactions').select('*').in('message_id',ids)).data||[] : [];
+  const reactions = ids.length ? (await sb.from('reactions').select('id,user_id,message_id,emoji').in('message_id',ids).limit(2000)).data||[] : [];
   let title = conv.name || 'Grupo';
   const ticket = isTicketConv(conv);
   const ticketStatus = ticket ? (conv.ticket_status || 'pending') : null;
@@ -2100,7 +2190,7 @@ async function renderChat(convId, keepScroll){
       mutedNote = '🔇 Estás silenciado temporalmente en este clan.';
   }
   $('#view').innerHTML =
-    '<div class="themed" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
+    '<div class="themed chat-layout" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
     '<div class="card"><div class="row"><button class="small" onclick="go(\'messages\')">←</button>' +
     '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
     (ticket?'':'<button class="small" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>') +
@@ -2165,15 +2255,20 @@ async function renderChat(convId, keepScroll){
     '<button class="clipbtn micbtn" id="mic-btn" title="🎤 Nota de voz (1 seg a 2 min)" onclick="toggleRecording(\''+conv.id+'\')">🎤</button>' +
     '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div>') + '</div>';
   setupTyping(convId, conv.type);
-  await sb.from('conversation_members').update({ last_read_at:new Date().toISOString() })
-    .eq('conversation_id',convId).eq('user_id',ME.id);
-  await refreshCounts(); renderNav();
   const box = document.getElementById('chatbox');
-  if(box){
-    if(!keepScroll || wasNearBottom) box.scrollTop = box.scrollHeight;
-    else box.scrollTop = prevTop;
-  }
+  const stickBottom = !keepScroll || wasNearBottom;
+  const scrollChat = ()=>{
+    const b = document.getElementById('chatbox'); if(!b) return;
+    b.scrollTop = stickBottom ? b.scrollHeight : prevTop;
+  };
+  scrollChat();
+  requestAnimationFrame(scrollChat);
+  setTimeout(scrollChat, 150); // fotos/voz que terminan de acomodar el alto
   window.scrollTo(0,0);
+  // Marcar leído y contadores en segundo plano: no bloquean ver el chat.
+  sb.from('conversation_members').update({ last_read_at:new Date().toISOString() })
+    .eq('conversation_id',convId).eq('user_id',ME.id)
+    .then(()=>refreshCounts()).then(()=>renderNav()).catch(()=>{});
 }
 
 /* ===== VISTO POR (miniaturas) + ESCRIBIENDO… ===== */
@@ -2572,7 +2667,8 @@ function timeAgo(d){
 async function loadStories(){
   STORIES = []; STORY_GROUPS = [];
   try{
-    const { data, error } = await sb.from('stories').select('*')
+    const { data, error } = await sb.from('stories')
+      .select('id,author_id,media_url,media_path,media_type,caption,mentions,visibility,expires_at,created_at')
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending:true }).limit(300);
     if(error) throw error;
@@ -2970,7 +3066,7 @@ function registerClanForm(){
     '<label>Descripción</label><textarea id="cl-desc" rows="3"></textarea>' +
     '<label>Color del clan</label><input type="color" id="cl-color" value="#e50914" oninput="previewTheme(this,\'#cl-themed\')">' +
     '<label>Imagen de fondo del clan (opcional)</label>' + uploadBtn('cl-bg','image/*','🖼️ Subir imagen de fondo') +
-    '<p class="mut small">Tu petición llegará al Super Admin @botitasof para aprobación.</p>' +
+    '<p class="mut small">Tu petición será revisada para aprobación.</p>' +
     '<div class="row"><button class="primary" onclick="submitClan()">Enviar petición</button>' +
     '<button onclick="closeModal()">'+t('cancel')+'</button></div></div>');
 }
@@ -3358,7 +3454,8 @@ function notifPanelHtml(){
     '<div id="notif-list">'+notifListHtml()+'</div>';
 }
 async function openNotifications(){
-  const { data } = await sb.from('notifications').select('*')
+  const { data } = await sb.from('notifications')
+    .select('id,user_id,actor_id,type,title,body,target_view,target_id,is_read,created_at')
     .eq('user_id',ME.id).order('created_at',{ascending:false}).limit(50);
   NOTIFS = data || [];
   // Abrir el panel NO marca nada como leído: solo clic, borrar o el botón.
@@ -3466,7 +3563,7 @@ async function openNotification(id){
 
 /* ===== PANEL SUPER ADMIN ===== */
 async function renderAdmin(){
-  if(!ME.is_super_admin){ $('#view').innerHTML='<div class="card">Solo el Super Admin.</div>'; return; }
+  if(!ME.is_super_admin){ $('#view').innerHTML='<div class="card">No tienes acceso a esta sección.</div>'; return; }
   const pendingClans = Object.values(CLANS).filter(c=>c.status==='pending');
   const { data:reports } = await sb.from('reports').select('*')
     .eq('status','open').order('created_at',{ascending:false});

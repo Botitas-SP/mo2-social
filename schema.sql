@@ -357,6 +357,74 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function public.online_stats() to anon, authenticated;
 
+-- ===== VELOCIDAD: índices de consultas frecuentes =====
+create index if not exists posts_scope_notice_idx
+  on public.posts (scope, is_notice, pinned desc, created_at desc);
+create index if not exists posts_clan_idx
+  on public.posts (scope, clan_id, created_at desc);
+create index if not exists posts_author_idx
+  on public.posts (author_id, created_at desc);
+create index if not exists comments_post_idx
+  on public.comments (post_id, created_at);
+create index if not exists friendships_requester_idx
+  on public.friendships (requester_id, status);
+create index if not exists friendships_addressee_idx
+  on public.friendships (addressee_id, status);
+create index if not exists clan_members_user_idx
+  on public.clan_members (user_id, status);
+create index if not exists clan_members_clan_idx
+  on public.clan_members (clan_id, status, role);
+create index if not exists stories_active_idx
+  on public.stories (expires_at, created_at);
+create index if not exists reactions_post_idx
+  on public.reactions (post_id);
+create index if not exists reactions_message_idx
+  on public.reactions (message_id);
+create index if not exists conv_members_user_idx
+  on public.conversation_members (user_id, status);
+create index if not exists conversations_type_clan_idx
+  on public.conversations (type, clan_id);
+create index if not exists messages_unread_idx
+  on public.messages (conversation_id, sender_id, created_at);
+
+-- No leídos en UNA consulta (antes el cliente contaba chat por chat).
+-- Incluye chats de clan de mis clanes aunque aún no tenga fila de miembro
+-- (y todos los de clan para el Super Admin), igual que la lista de chats.
+create or replace function public.unread_by_conversation()
+returns table (conversation_id uuid, no_leidos bigint)
+language sql stable security definer set search_path = public as $$
+  with mis_chats as (
+    select cm.conversation_id, cm.last_read_at
+      from public.conversation_members cm
+     where cm.user_id = auth.uid() and cm.status = 'accepted'
+    union
+    select c.id, coalesce(cm.last_read_at, 'epoch'::timestamptz)
+      from public.conversations c
+      left join public.conversation_members cm
+        on cm.conversation_id = c.id and cm.user_id = auth.uid()
+     where c.type = 'clan'
+       and (public.is_super_admin() or public.is_clan_member(c.clan_id))
+  )
+  select mc.conversation_id, count(m.id)
+    from mis_chats mc
+    left join public.messages m
+      on m.conversation_id = mc.conversation_id
+     and m.sender_id <> auth.uid()
+     and m.created_at > mc.last_read_at
+   group by mc.conversation_id;
+$$;
+grant execute on function public.unread_by_conversation() to authenticated;
+
+create or replace function public.unread_counts()
+returns table (notificaciones bigint, mensajes bigint)
+language sql stable security definer set search_path = public as $$
+  select
+    (select count(*) from public.notifications
+      where user_id = auth.uid() and is_read = false),
+    (select coalesce(sum(no_leidos), 0) from public.unread_by_conversation());
+$$;
+grant execute on function public.unread_counts() to authenticated;
+
 -- Dar like a un perfil: cooldown 10 min por persona-perfil, validado
 -- en BD. 👑 El Super Admin da like sin espera y también a sí mismo.
 create or replace function public.like_profile(target uuid)
@@ -399,7 +467,7 @@ language plpgsql security definer set search_path = public as $$
 declare v_total bigint;
 begin
   if auth.uid() is null or not public.is_super_admin() then
-    raise exception 'Solo el administrador puede poner o quitar likes.';
+    raise exception 'No puedes poner o quitar likes.';
   end if;
   if set_exact is not null and set_exact < 0 then
     raise exception 'La cantidad exacta no puede ser negativa.';
@@ -476,7 +544,7 @@ begin
       or exists (select 1 from jsonb_array_elements(v_media) e
                   where e->>'type' = 'video'))
      and not public.is_super_admin() then
-    raise exception 'Solo el administrador puede subir videos. Los usuarios únicamente pueden subir fotos.';
+    raise exception 'No puedes subir videos. Solo puedes subir fotos.';
   end if;
   return new;
 end $$;
@@ -492,12 +560,12 @@ create or replace function public.check_pin_notice_admin()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'INSERT' and (new.pinned or new.is_notice) and not public.is_super_admin() then
-    raise exception 'Solo el administrador puede fijar publicaciones y publicar avisos.';
+    raise exception 'No puedes fijar publicaciones ni publicar avisos.';
   end if;
   if tg_op = 'UPDATE' and ((new.pinned and not old.pinned) or (new.is_notice and not old.is_notice)
       or (old.pinned and not new.pinned) or (old.is_notice and not new.is_notice))
      and not public.is_super_admin() then
-    raise exception 'Solo el administrador puede fijar publicaciones y publicar avisos.';
+    raise exception 'No puedes fijar publicaciones ni publicar avisos.';
   end if;
   return new;
 end $$;
@@ -527,7 +595,7 @@ begin
       or new.ticket_status is distinct from old.ticket_status
       or new.ticket_reason is distinct from old.ticket_reason)
      and not public.is_super_admin() then
-    raise exception 'Solo el administrador puede revisar los tickets.';
+    raise exception 'No puedes revisar este ticket.';
   end if;
   if old.kind = 'ticket' and new.kind <> 'ticket' then
     raise exception 'Un chat de ticket no puede convertirse en otro chat.';
@@ -579,7 +647,7 @@ create trigger messages_ticket_guard before insert on public.messages
 create or replace function public.admin_set_password(p_user uuid, p_new_password text)
 returns void language plpgsql security definer set search_path = public, auth, extensions as $$
 begin
-  if not public.is_super_admin() then raise exception 'Solo el Super Admin puede hacer esto.'; end if;
+  if not public.is_super_admin() then raise exception 'No puedes hacer esto.'; end if;
   if char_length(p_new_password) < 6 then raise exception 'La contraseña debe tener al menos 6 caracteres.'; end if;
   update auth.users
      set encrypted_password = extensions.crypt(p_new_password, extensions.gen_salt('bf')),
@@ -592,7 +660,7 @@ grant execute on function public.admin_set_password(uuid, text) to authenticated
 create or replace function public.admin_change_player_id(p_user uuid, p_new_id text)
 returns void language plpgsql security definer set search_path = public, auth as $$
 begin
-  if not public.is_super_admin() then raise exception 'Solo el Super Admin puede hacer esto.'; end if;
+  if not public.is_super_admin() then raise exception 'No puedes hacer esto.'; end if;
   if exists (select 1 from public.profiles where lower(player_id) = lower(trim(p_new_id)) and id <> p_user) then
     raise exception 'Este ID ya está en uso.';
   end if;
