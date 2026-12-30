@@ -119,6 +119,7 @@ create table if not exists public.messages (
   media_url text,
   media_path text,
   media_type text check (media_type in ('image','video','audio')),
+  duration_seconds numeric,
   edited_at timestamptz,
   expires_at timestamptz not null default (now() + interval '30 days'),
   created_at timestamptz not null default now()
@@ -173,6 +174,29 @@ create table if not exists public.reports (
   created_at timestamptz not null default now()
 );
 
+-- Estados / historias de 24 horas (foto o video de máx. 10 s para todos)
+create table if not exists public.stories (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  media_url text not null,
+  media_path text,
+  media_type text not null check (media_type in ('image','video')),
+  caption text not null default '',
+  expires_at timestamptz not null default (now() + interval '24 hours'),
+  created_at timestamptz not null default now()
+);
+create index if not exists stories_expires_idx on public.stories (expires_at);
+create index if not exists stories_author_idx on public.stories (author_id, created_at);
+
+create table if not exists public.story_reactions (
+  id uuid primary key default gen_random_uuid(),
+  story_id uuid not null references public.stories(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  emoji text not null check (emoji in ('👍','❤️','😂','😮','😢','😡')),
+  created_at timestamptz not null default now(),
+  unique (story_id, user_id)
+);
+
 -- Imagen de fondo (temas completos) para BD ya existentes
 alter table public.profiles add column if not exists bg_image_url text;
 alter table public.profiles add column if not exists page_bg_image_url text;
@@ -180,6 +204,7 @@ alter table public.clans add column if not exists bg_image_url text;
 alter table public.conversations add column if not exists bg_image_url text;
 alter table public.posts add column if not exists pinned boolean not null default false;
 alter table public.posts add column if not exists is_notice boolean not null default false;
+alter table public.messages add column if not exists duration_seconds numeric;
 create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);
 create index if not exists posts_notice_idx on public.posts (is_notice, created_at desc);
 
@@ -366,6 +391,14 @@ begin
   end;
   delete from public.messages where expires_at < now();
   get diagnostics c = row_count; n := n + c;
+  begin
+    delete from storage.objects o using public.stories st
+     where st.expires_at < now() and st.media_path is not null
+       and o.bucket_id = 'media' and o.name = st.media_path;
+  exception when others then null;
+  end;
+  delete from public.stories where expires_at < now();
+  get diagnostics c = row_count; n := n + c;
   delete from public.notifications where created_at < now() - interval '30 days';
   return n;
 end $$;
@@ -385,6 +418,8 @@ alter table public.reactions enable row level security;
 alter table public.alliances enable row level security;
 alter table public.notifications enable row level security;
 alter table public.reports enable row level security;
+alter table public.stories enable row level security;
+alter table public.story_reactions enable row level security;
 
 -- profiles: lectura para autenticados; cada quien edita el suyo (sin tocar
 -- player_id, is_super_admin ni clan: eso lo hace el admin / flujos de clan);
@@ -563,6 +598,31 @@ drop policy if exists reports_admin on public.reports;
 create policy reports_admin on public.reports for all to authenticated
   using (public.is_super_admin()) with check (public.is_super_admin());
 
+-- stories: leer no expiradas (autor/admin también expiradas); crear/borrar
+-- propio; admin borra cualquiera. Video en historias: todos, máx. 10 s
+-- (la duración la valida la app; aquí no aplica check_video_admin).
+drop policy if exists stories_read on public.stories;
+create policy stories_read on public.stories for select to authenticated
+  using (expires_at > now() or author_id = auth.uid() or public.is_super_admin());
+drop policy if exists stories_insert on public.stories;
+create policy stories_insert on public.stories for insert to authenticated
+  with check (author_id = auth.uid());
+drop policy if exists stories_delete on public.stories;
+create policy stories_delete on public.stories for delete to authenticated
+  using (author_id = auth.uid() or public.is_super_admin());
+
+drop policy if exists story_reactions_read on public.story_reactions;
+create policy story_reactions_read on public.story_reactions for select to authenticated using (true);
+drop policy if exists story_reactions_insert on public.story_reactions;
+create policy story_reactions_insert on public.story_reactions for insert to authenticated
+  with check (user_id = auth.uid());
+drop policy if exists story_reactions_update on public.story_reactions;
+create policy story_reactions_update on public.story_reactions for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists story_reactions_delete on public.story_reactions;
+create policy story_reactions_delete on public.story_reactions for delete to authenticated
+  using (user_id = auth.uid() or public.is_super_admin());
+
 -- ============ STORAGE ============
 insert into storage.buckets (id, name, public) values ('media', 'media', true)
 on conflict (id) do update set public = true;
@@ -584,7 +644,7 @@ create policy media_delete on storage.objects for delete to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['messages','notifications','posts','comments','reactions','friendships','clan_members','alliances','conversation_members']
+  foreach t in array array['messages','notifications','posts','comments','reactions','friendships','clan_members','alliances','conversation_members','stories','story_reactions']
   loop
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);
