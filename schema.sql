@@ -13,6 +13,7 @@ create table if not exists public.clans (
   flag_url text,
   description text default '',
   theme_color text default '#e50914',
+  bg_image_url text,
   status text not null default 'pending' check (status in ('pending','approved','rejected')),
   leader_id uuid,
   chat_muted boolean not null default false,
@@ -30,6 +31,7 @@ create table if not exists public.profiles (
   status_text text not null default '' check (char_length(status_text) <= 100),
   activity_status text not null default 'Activo',
   theme_color text not null default '#e50914',
+  bg_image_url text,
   is_super_admin boolean not null default false,
   suspended boolean not null default false,
   clan_id uuid references public.clans(id) on delete set null,
@@ -93,6 +95,7 @@ create table if not exists public.conversations (
   name text default '',
   photo_url text,
   theme_color text not null default '#e50914',
+  bg_image_url text,
   clan_id uuid unique references public.clans(id) on delete cascade,
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
@@ -169,6 +172,10 @@ create table if not exists public.reports (
   created_at timestamptz not null default now()
 );
 
+-- Imagen de fondo (temas completos) para BD ya existentes
+alter table public.profiles add column if not exists bg_image_url text;
+alter table public.clans add column if not exists bg_image_url text;
+alter table public.conversations add column if not exists bg_image_url text;
 alter table public.posts add column if not exists pinned boolean not null default false;
 alter table public.posts add column if not exists is_notice boolean not null default false;
 create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);

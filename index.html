@@ -91,6 +91,30 @@ h2{margin:8px 0}.center{text-align:center}
 .dropdown{position:absolute;right:0;top:56px;z-index:50;min-width:220px;padding:10px;border-radius:22px;background:linear-gradient(160deg,rgba(44,44,58,.98),rgba(16,16,22,.98) 65%,rgba(44,7,12,.98));border:1px solid rgba(232,234,240,.3);box-shadow:0 22px 46px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.16)}
 .dropdown button{display:block;width:100%;text-align:left;margin:4px 0;background:rgba(255,255,255,.05)}
 hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+
+/* ===== TEMAS COMPLETOS: el color elegido tiñe botones, fondos y acentos ===== */
+.themed{--tc:#e50914}
+.card.themed,.themed .card{border-color:var(--tc);box-shadow:0 16px 36px rgba(0,0,0,.55),0 0 22px color-mix(in srgb,var(--tc) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.14)}
+.themed button.primary,.themed .primary{background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 65%,#fff) 0%,var(--tc) 48%,color-mix(in srgb,var(--tc) 45%,#000) 100%);border-color:rgba(255,255,255,.4);box-shadow:0 10px 24px color-mix(in srgb,var(--tc) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.45)}
+.themed button.small{border-color:var(--tc);color:color-mix(in srgb,var(--tc) 35%,#fff)}
+.themed button.small.primary{color:#fff}
+.themed button{border-color:color-mix(in srgb,var(--tc) 55%,rgba(255,255,255,.25))}
+.themed .themebar{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 55%,#000),var(--tc),color-mix(in srgb,var(--tc) 60%,#fff))!important;box-shadow:0 6px 18px color-mix(in srgb,var(--tc) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.5)}
+.themed .name{color:color-mix(in srgb,var(--tc) 40%,#fff)}
+.themed .clanline{color:color-mix(in srgb,var(--tc) 55%,#fff)}
+.themed input:focus,.themed select:focus,.themed textarea:focus{border-color:var(--tc);box-shadow:0 0 0 3px color-mix(in srgb,var(--tc) 35%,transparent),inset 0 2px 8px rgba(0,0,0,.55)}
+.themed .check input{accent-color:var(--tc)}
+.themed .msg.me{background:linear-gradient(145deg,color-mix(in srgb,var(--tc) 70%,#000),color-mix(in srgb,var(--tc) 38%,#000) 65%,#12060a);border-color:var(--tc)}
+.themed .clipbtn,.themed .uploadbtn{background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 65%,#fff) 0%,var(--tc) 45%,#2a2a35 120%);box-shadow:0 12px 26px color-mix(in srgb,var(--tc) 50%,transparent),inset 0 1px 0 rgba(255,255,255,.5)}
+.themed .badge{background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 70%,#fff),color-mix(in srgb,var(--tc) 55%,#000));box-shadow:0 0 12px color-mix(in srgb,var(--tc) 80%,transparent)}
+.themed .avatar{box-shadow:0 0 0 2px var(--tc),0 8px 18px rgba(0,0,0,.55)}
+.themed .notice{border-color:var(--tc)}
+.themed a{color:color-mix(in srgb,var(--tc) 45%,#fff)}
+.themed .dropdown{border-color:var(--tc)}
+.themed .composer{border-color:var(--tc);box-shadow:0 16px 34px rgba(0,0,0,.6),0 0 20px color-mix(in srgb,var(--tc) 40%,transparent)}
+.themed .picker{border-color:var(--tc)}
+.hasbg{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+.chatbox.hasbg{border-radius:26px;margin:0 12px;padding:12px!important;border:1px solid var(--tc);box-shadow:0 16px 36px rgba(0,0,0,.55),0 0 22px color-mix(in srgb,var(--tc) 45%,transparent)}
 </style>
 </head>
 <body>
@@ -149,10 +173,26 @@ let realtimeStarted = false;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function showFileName(input){ const el=document.getElementById(input.id+'-name'); if(el) el.textContent=input.files&&input.files[0]?'📄 '+input.files[0].name:''; }
-function uploadBtn(id, accept){
-  return '<label class="uploadbtn" for="'+id+'">📷 Subir foto</label>' +
+function uploadBtn(id, accept, label){
+  return '<label class="uploadbtn" for="'+id+'">'+(label||'📷 Subir foto')+'</label>' +
     '<input type="file" id="'+id+'" class="hiddenfile" accept="'+accept+'" onchange="showFileName(this)">' +
     '<span class="filename" id="'+id+'-name"></span>';
+}
+/* Temas: color + imagen de fondo por perfil/clan/chat */
+function safeColor(c){ return /^#[0-9a-fA-F]{6}$/.test(c||'') ? c : '#e50914'; }
+function bgStyle(url){
+  return url ? "background-image:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.78)),url('"+esc(url)+"');" : '';
+}
+function themeStyle(color, bgUrl){ return ' style="--tc:'+safeColor(color)+';'+bgStyle(bgUrl)+'"'; }
+function themedClass(bgUrl){ return 'themed'+(bgUrl?' hasbg':''); }
+function previewTheme(input, selector){
+  document.querySelectorAll(selector).forEach(el=>el.style.setProperty('--tc', input.value));
+}
+let removeProfileBg = false, removeClanBg = false;
+function markRemoveBg(kind, btn){
+  if(kind==='profile') removeProfileBg = true; else removeClanBg = true;
+  btn.textContent = '🗑️ El fondo se quitará al guardar';
+  btn.disabled = true;
 }
 function toggleProfileMenu(){ const el=document.getElementById('profile-menu'); if(el) el.classList.toggle('hidden'); }
 function toast(msg){ $('#toast').innerHTML = '<div class="toast">'+esc(msg)+'</div>'; setTimeout(()=>$('#toast').innerHTML='', 4200); }
@@ -317,8 +357,8 @@ function clanOf(userId){
   return m ? { clan: CLANS[m.clan_id], role: m.role } : null;
 }
 function rankIcon(role){ return role==='leader'?'👑 ':role==='subchief'?'⭐ ':role==='member'?'🛡️ ':''; }
-function adminBadge(p){ return p&&p.is_super_admin?'<div><span class="adminbadge">👑 Administrador</span></div>':''; }
-function adminInsignia(p){ return p&&p.is_super_admin?'<span class="admin-insignia" title="Administrador">👑</span>':''; }
+function adminBadge(p){ return p&&p.is_super_admin?'<div><span class="adminbadge">💎 Administrador</span></div>':''; }
+function adminInsignia(p){ return p&&p.is_super_admin?'<span class="admin-insignia" title="Administrador">💎</span>':''; }
 function nameHtml(userId){
   const p = PROFILES[userId]; if(!p) return '<span class="name">Jugador</span>';
   const co = clanOf(userId);
@@ -449,13 +489,13 @@ async function reportItem(type, id, content, reportedUser){
   });
   toast(error ? error.message : '🚩 Reporte enviado al administrador.');
 }
-function postHtml(post, reactions, comments){
+function postHtml(post, reactions, comments, themeColor){
   const canEdit = post.author_id===ME.id || ME.is_super_admin ||
     (post.scope==='clan' && MYCLAN && MYCLAN.clan && MYCLAN.clan.id===post.clan_id && ['leader','subchief'].includes(MYCLAN.role));
-  return '<div class="card'+(post.is_notice?' avisosbox':'')+'">' +
+  return '<div class="card themed'+(post.is_notice?' avisosbox':'')+'"'+themeStyle(themeColor||(PROFILES[post.author_id]||{}).theme_color)+'>' +
     (post.is_notice?'<span class="noticebadge">📢 Aviso</span>':'') +
     (post.pinned?'<span class="pinbadge">📌 Fijada</span>':'') +
-    '<div class="themebar" style="background:'+esc((PROFILES[post.author_id]||{}).theme_color||'#e50914')+'"></div>' +
+    '<div class="themebar"></div>' +
     '<div class="row" style="margin-top:10px">'+avatarHtml(post.author_id)+'<div>'+nameHtml(post.author_id)+
     '<div class="mut small">'+fmtDate(post.created_at)+(post.edited_at?' · '+t('edited'):'')+'</div></div></div>' +
     (post.body?'<p>'+linkify(post.body)+'</p>':'') + mediaHtml(post) +
@@ -507,7 +547,7 @@ async function togglePin(id, pin){
   toast(pin?'📌 Publicación fijada hasta arriba.':'📌 Publicación desfijada.');
   renderView();
 }
-async function loadPosts(filterFn){
+async function loadPosts(filterFn, themeColor){
   let q = sb.from('posts').select('*').order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60);
   q = filterFn(q);
   const { data:posts } = await q;
@@ -518,12 +558,12 @@ async function loadPosts(filterFn){
     comments = (await sb.from('comments').select('*').in('post_id',ids).order('created_at')).data || [];
   }
   return (posts||[]).map(p=>postHtml(p,
-    reactions.filter(r=>r.post_id===p.id), comments.filter(c=>c.post_id===p.id))).join('')
+    reactions.filter(r=>r.post_id===p.id), comments.filter(c=>c.post_id===p.id), themeColor)).join('')
     || '<div class="card mut">'+t('noPosts')+'</div>';
 }
-function composerHtml(scope, clanId){
+function composerHtml(scope, clanId, themeColor){
   const accept = ME.is_super_admin ? 'image/*,video/*' : 'image/*';
-  return '<div class="card"><textarea id="composer-body" rows="2" placeholder="'+t('whatsUp')+'"></textarea>' +
+  return '<div class="card themed"'+themeStyle(themeColor||ME.theme_color)+'><textarea id="composer-body" rows="2" placeholder="'+t('whatsUp')+'"></textarea>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
     uploadBtn('composer-file', accept) +
     (scope==='wall' && ME.is_super_admin
@@ -716,24 +756,28 @@ async function answerGroupInvite(convId, join){
 function newGroupForm(){
   const friends = FRIENDSHIPS.filter(f=>f.status==='accepted')
     .map(f=>PROFILES[f.requester_id===ME.id?f.addressee_id:f.requester_id]).filter(Boolean);
-  openModal('<h2>➕ '+t('newGroup')+'</h2>' +
+  openModal('<div class="themed" id="g-themed"'+themeStyle('#e50914')+'><h2>➕ '+t('newGroup')+'</h2>' +
     '<label>Nombre del grupo</label><input id="g-name">' +
     '<label>Foto (opcional)</label>' + uploadBtn('g-photo','image/*') +
-    '<label>Color del grupo</label><input type="color" id="g-color" value="#e50914">' +
+    '<label>Color del grupo</label><input type="color" id="g-color" value="#e50914" oninput="previewTheme(this,\'#g-themed\')">' +
+    '<label>Imagen de fondo del chat (opcional)</label>' + uploadBtn('g-bg','image/*','🖼️ Subir imagen de fondo') +
     '<p class="mut small">Solo puedes invitar a tus amigos.</p>' +
     friends.map(p=>'<div class="check"><input type="checkbox" class="g-member" value="'+p.id+'"><label>'+esc(p.username)+'</label></div>').join('') +
     '<div class="row" style="margin-top:12px"><button class="primary" onclick="createGroup()">'+t('newGroup')+'</button>' +
-    '<button onclick="closeModal()">'+t('cancel')+'</button></div>');
+    '<button onclick="closeModal()">'+t('cancel')+'</button></div></div>');
 }
 async function createGroup(){
   const name = $('#g-name').value.trim() || 'Grupo';
   const chosen = [...document.querySelectorAll('.g-member:checked')].map(x=>x.value);
   try{
-    let photo = null;
+    let photo = null, bg = null;
     const file = $('#g-photo').files[0];
     if(file) photo = (await uploadMedia(file,400)).url;
+    const bgFile = $('#g-bg').files[0];
+    if(bgFile) bg = (await uploadMedia(bgFile,1080)).url;
     const { data:conv, error } = await sb.from('conversations').insert({
-      type:'group', name, photo_url:photo, theme_color:$('#g-color').value, created_by:ME.id
+      type:'group', name, photo_url:photo, theme_color:$('#g-color').value,
+      bg_image_url:bg, created_by:ME.id
     }).select().single();
     if(error) throw error;
     await sb.from('conversation_members').insert(
@@ -768,14 +812,18 @@ async function renderChat(convId, keepScroll){
       mutedNote = '🔇 Estás silenciado temporalmente en este clan.';
   }
   $('#view').innerHTML =
+    '<div class="themed" id="chat-themed"'+themeStyle(conv.theme_color)+'>' +
     '<div class="card"><div class="row"><button class="small" onclick="go(\'messages\')">←</button>' +
-    '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar" style="background:'+esc(conv.theme_color||'#e50914')+'"></div></div>' +
-    '<input type="color" value="'+esc(conv.theme_color||'#e50914')+'" style="width:52px;padding:2px;margin:0" title="Color del chat" onchange="setChatColor(\''+conv.id+'\',this.value)">' +
+    '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
+    '<input type="color" value="'+esc(safeColor(conv.theme_color))+'" style="width:52px;padding:2px;margin:0" title="Color del chat" oninput="previewTheme(this,\'#chat-themed\')" onchange="setChatColor(\''+conv.id+'\',this.value)">' +
+    '<label class="clipbtn" for="chat-bg-file" title="Imagen de fondo del chat">🖼️</label>' +
+    '<input type="file" id="chat-bg-file" class="hiddenfile" accept="image/*" onchange="setChatBg(\''+conv.id+'\',this)">' +
+    (conv.bg_image_url?'<button class="small" title="Quitar fondo del chat" onclick="clearChatBg(\''+conv.id+'\')">✕🖼️</button>':'') +
     (conv.type==='group'?'<button class="small" onclick="leaveGroup(\''+conv.id+'\')">'+t('leave')+'</button>':'') +
     '</div><div class="notice warn">⏳ '+esc(TXT.chatExpire)+'</div>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
     (mutedNote?'<div class="notice">🔇 '+esc(mutedNote)+'</div>':'') + '</div>' +
-    '<div class="chatbox" style="padding:0 12px">' +
+    '<div class="chatbox'+(conv.bg_image_url?' hasbg':'')+'" style="padding:0 12px;'+bgStyle(conv.bg_image_url)+'">' +
     (messages||[]).map(m=>{
       const mine = m.sender_id===ME.id;
       return '<div class="msg'+(mine?' me':'')+'">' +
@@ -791,14 +839,29 @@ async function renderChat(convId, keepScroll){
     }).join('') + '</div>' +
     '<div class="composer"><label class="clipbtn" for="chat-file" title="Subir foto">📎</label><input type="file" id="chat-file" class="hiddenfile" accept="'+(ME.is_super_admin?'image/*,video/*':'image/*')+'" onchange="showFileName(this)"><span class="filename" id="chat-file-name" style="margin:0;max-width:90px"></span>' +
     '<textarea id="chat-body" rows="1" placeholder="'+t('messages')+'…"></textarea>' +
-    '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div>';
+    '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div></div>';
   await sb.from('conversation_members').update({ last_read_at:new Date().toISOString() })
     .eq('conversation_id',convId).eq('user_id',ME.id);
   await refreshCounts(); renderNav();
   if(!keepScroll) window.scrollTo(0, document.body.scrollHeight);
 }
 async function setChatColor(convId, color){
-  await sb.from('conversations').update({ theme_color:color }).eq('id',convId); renderView();
+  const { error } = await sb.from('conversations').update({ theme_color:color }).eq('id',convId);
+  if(error) toast(error.message); renderView();
+}
+async function setChatBg(convId, input){
+  const file = input.files && input.files[0]; if(!file) return;
+  try{
+    const bg = (await uploadMedia(file,1080)).url;
+    const { error } = await sb.from('conversations').update({ bg_image_url:bg }).eq('id',convId);
+    if(error) throw error;
+    toast('🖼️ Fondo del chat actualizado.'); renderView();
+  }catch(e){ toast(e.message); }
+}
+async function clearChatBg(convId){
+  const { error } = await sb.from('conversations').update({ bg_image_url:null }).eq('id',convId);
+  if(error) return toast(error.message);
+  toast('🖼️ Fondo del chat quitado.'); renderView();
 }
 async function leaveGroup(convId){
   await sb.from('conversation_members').delete().eq('conversation_id',convId).eq('user_id',ME.id);
@@ -847,7 +910,7 @@ async function renderClans(){
 }
 function clanCard(c){
   const member = (window.CLAN_MEMBERS||[]).some(m=>m.clan_id===c.id&&m.user_id===ME.id);
-  return '<div class="card" style="margin:10px 0"><div class="themebar" style="background:'+esc(c.theme_color||'#e50914')+'"></div>' +
+  return '<div class="card '+themedClass(c.bg_image_url)+'" style="margin:10px 0;--tc:'+safeColor(c.theme_color)+';'+bgStyle(c.bg_image_url)+'"><div class="themebar"></div>' +
     '<div class="row" style="margin-top:10px"><img class="avatar" src="'+esc(c.flag_url||LOGO)+'">' +
     '<div style="flex:1"><b>'+esc(c.name)+'</b> ['+esc(c.tag)+']<div class="mut small">'+esc(c.description||'')+'</div></div></div>' +
     '<div style="margin-top:10px">' + (member || ME.is_super_admin
@@ -862,25 +925,28 @@ function searchClans(q){
   $('#clan-results').innerHTML = found.map(clanCard).join('') || '<p class="mut">Sin resultados.</p>';
 }
 function registerClanForm(){
-  openModal('<h2>🛡️ '+t('registerClan')+'</h2>' +
+  openModal('<div class="themed" id="cl-themed"'+themeStyle('#e50914')+'><h2>🛡️ '+t('registerClan')+'</h2>' +
     '<label>Nombre del clan</label><input id="cl-name">' +
     '<label>Iniciales / Tag</label><input id="cl-tag" maxlength="8">' +
     '<label>Bandera / Foto</label>' + uploadBtn('cl-flag','image/*') +
     '<label>Descripción</label><textarea id="cl-desc" rows="3"></textarea>' +
-    '<label>Color del clan</label><input type="color" id="cl-color" value="#e50914">' +
+    '<label>Color del clan</label><input type="color" id="cl-color" value="#e50914" oninput="previewTheme(this,\'#cl-themed\')">' +
+    '<label>Imagen de fondo del clan (opcional)</label>' + uploadBtn('cl-bg','image/*','🖼️ Subir imagen de fondo') +
     '<p class="mut small">Tu petición llegará al Super Admin @botitasof para aprobación.</p>' +
     '<div class="row"><button class="primary" onclick="submitClan()">Enviar petición</button>' +
-    '<button onclick="closeModal()">'+t('cancel')+'</button></div>');
+    '<button onclick="closeModal()">'+t('cancel')+'</button></div></div>');
 }
 async function submitClan(){
   const name=$('#cl-name').value.trim(), tag=$('#cl-tag').value.trim();
   if(!name||!tag) return toast('Escribe nombre e iniciales del clan.');
   try{
-    let flag=null; const file=$('#cl-flag').files[0];
+    let flag=null, bg=null; const file=$('#cl-flag').files[0];
     if(file) flag=(await uploadMedia(file,400)).url;
+    const bgFile=$('#cl-bg').files[0];
+    if(bgFile) bg=(await uploadMedia(bgFile,1080)).url;
     const { error } = await sb.from('clans').insert({
       name, tag, flag_url:flag, description:$('#cl-desc').value.trim(),
-      theme_color:$('#cl-color').value, leader_id:ME.id, status:'pending'
+      theme_color:$('#cl-color').value, bg_image_url:bg, leader_id:ME.id, status:'pending'
     });
     if(error) throw error;
     const admin = Object.values(PROFILES).find(p=>p.is_super_admin);
@@ -900,8 +966,11 @@ async function ensureClanChat(clanId){
   let { data:conv } = await sb.from('conversations').select('*')
     .eq('type','clan').eq('clan_id',clanId).maybeSingle();
   if(!conv){
+    const clan = CLANS[clanId] || {};
     const r = await sb.from('conversations')
-      .insert({ type:'clan', clan_id:clanId, created_by:ME.id }).select().single();
+      .insert({ type:'clan', clan_id:clanId, created_by:ME.id,
+        theme_color:safeColor(clan.theme_color), bg_image_url:clan.bg_image_url||null })
+      .select().single();
     conv = r.data;
   }
   return conv;
@@ -917,7 +986,8 @@ async function renderClanSpace(clanId){
   const { data:pending } = isStaff
     ? await sb.from('clan_members').select('*').eq('clan_id',clanId).eq('status','pending')
     : { data:[] };
-  let html = '<div class="card"><div class="themebar" style="background:'+esc(clan.theme_color||'#e50914')+'"></div>' +
+  let html = '<div class="themed"'+themeStyle(clan.theme_color)+'>' +
+    '<div class="card'+(clan.bg_image_url?' hasbg':'')+'" style="'+bgStyle(clan.bg_image_url)+'"><div class="themebar"></div>' +
     '<div class="row" style="margin-top:12px"><img class="avatar big" src="'+esc(clan.flag_url||LOGO)+'">' +
     '<div><h2>'+esc(clan.name)+' ['+esc(clan.tag)+']</h2><p class="mut">'+esc(clan.description||'')+'</p></div></div>' +
     '<div class="row" style="flex-wrap:wrap;margin-top:10px">' +
@@ -931,7 +1001,7 @@ async function renderClanSpace(clanId){
         '<button class="small" onclick="answerClanJoin(\''+clanId+'\',\''+m.user_id+'\',false)">'+t('reject')+'</button>')).join('');
   }
   html += '<h3 style="margin:14px">📢 '+t('notices')+' / '+t('wall')+'</h3>' +
-    ((my||ME.is_super_admin) ? composerHtml('clan', clanId) : '') + '<div id="clan-posts">…</div>';
+    ((my||ME.is_super_admin) ? composerHtml('clan', clanId, clan.theme_color) : '') + '<div id="clan-posts">…</div>';
   html += '<h3 style="margin:14px">👥 '+t('members')+' ('+members.length+')</h3>' +
     members.map(m=>{
       const p = PROFILES[m.user_id]; if(!p) return '';
@@ -970,9 +1040,9 @@ async function renderClanSpace(clanId){
         '<input id="ally-ext-name" placeholder="Nombre"><input id="ally-ext-tag" placeholder="Iniciales">' +
         uploadBtn('ally-ext-flag','image/*') +
         '<button class="small" onclick="addExternalAlly(\''+clanId+'\')">Agregar aliado externo</button>'
-      : '') + '</div>';
+      : '') + '</div></div>';
   $('#view').innerHTML = html;
-  $('#clan-posts').innerHTML = await loadPosts(q=>q.eq('scope','clan').eq('clan_id',clanId));
+  $('#clan-posts').innerHTML = await loadPosts(q=>q.eq('scope','clan').eq('clan_id',clanId), clan.theme_color);
 }
 async function openClanChat(clanId){
   const conv = await ensureClanChat(clanId);
@@ -1005,16 +1075,19 @@ async function muteClanUser(clanId, userId){
 }
 function clanAdminForm(clanId){
   const c = CLANS[clanId];
-  openModal('<h2>⚙️ '+t('manageClan')+'</h2>' +
+  removeClanBg = false;
+  openModal('<div class="'+themedClass(c.bg_image_url)+'" id="ca-themed"'+themeStyle(c.theme_color, c.bg_image_url)+'><h2>⚙️ '+t('manageClan')+'</h2>' +
     '<label>Nombre</label><input id="ca-name" value="'+esc(c.name)+'">' +
     '<label>Iniciales / Tag</label><input id="ca-tag" value="'+esc(c.tag)+'">' +
     '<label>Bandera / Foto</label>' + uploadBtn('ca-flag','image/*') +
     '<label>Descripción</label><textarea id="ca-desc" rows="3">'+esc(c.description||'')+'</textarea>' +
-    '<label>Color del clan</label><input type="color" id="ca-color" value="'+esc(c.theme_color||'#e50914')+'">' +
+    '<label>Color del clan</label><input type="color" id="ca-color" value="'+esc(safeColor(c.theme_color))+'" oninput="previewTheme(this,\'#ca-themed\')">' +
+    '<label>Imagen de fondo del clan</label>' + uploadBtn('ca-bg','image/*','🖼️ Subir imagen de fondo del clan') +
+    (c.bg_image_url?'<button class="small" onclick="markRemoveBg(\'clan\',this)">🗑️ Quitar fondo del clan</button>':'') +
     '<div class="check"><input type="checkbox" id="ca-muted" '+(c.chat_muted?'checked':'')+'>' +
     '<label>🔇 Silenciar chat grupal (solo líder/subjefes escriben)</label></div>' +
     '<div class="row"><button class="primary" onclick="saveClanAdmin(\''+clanId+'\')">'+t('save')+'</button>' +
-    '<button onclick="closeModal()">'+t('cancel')+'</button></div>');
+    '<button onclick="closeModal()">'+t('cancel')+'</button></div></div>');
 }
 async function saveClanAdmin(clanId){
   try{
@@ -1023,8 +1096,15 @@ async function saveClanAdmin(clanId){
       chat_muted:$('#ca-muted').checked };
     const file = $('#ca-flag').files[0];
     if(file) row.flag_url = (await uploadMedia(file,400)).url;
+    const bgFile = $('#ca-bg').files[0];
+    if(bgFile) row.bg_image_url = (await uploadMedia(bgFile,1080)).url;
+    else if(removeClanBg) row.bg_image_url = null;
     const { error } = await sb.from('clans').update(row).eq('id',clanId);
     if(error) throw error;
+    // El chat del clan sigue el diseño del clan
+    const convRow = { theme_color:row.theme_color };
+    if('bg_image_url' in row) convRow.bg_image_url = row.bg_image_url;
+    await sb.from('conversations').update(convRow).eq('type','clan').eq('clan_id',clanId);
     closeModal(); toast('✅ Clan actualizado.'); renderView();
   }catch(e){ toast(e.message); }
 }
@@ -1067,7 +1147,8 @@ async function renderProfile(userId){
   const p = PROFILES[userId]; if(!p){ $('#view').innerHTML='<div class="card">Jugador no encontrado.</div>'; return; }
   const mine = userId===ME.id;
   const co = clanOf(userId);
-  let html = '<div class="card"><div class="themebar" style="background:'+esc(p.theme_color||'#e50914')+'"></div>' +
+  let html = '<div class="themed"'+themeStyle(p.theme_color)+'>' +
+    '<div class="card'+(p.bg_image_url?' hasbg':'')+'" style="'+bgStyle(p.bg_image_url)+'"><div class="themebar"></div>' +
     '<div class="row" style="margin-top:12px">'+avatarHtml(p.id,true)+'<div>' +
     adminBadge(p) + '<h2>'+adminInsignia(p)+(co?rankIcon(co.role):'')+esc(p.username)+'</h2>' +
     (co&&co.clan?'<div class="clanline">'+(co.clan.flag_url?'<img class="flagmini" src="'+esc(co.clan.flag_url)+'"> ':'')+
@@ -1089,27 +1170,30 @@ async function renderProfile(userId){
       (p.is_super_admin?' <button class="small primary" onclick="openDm(\''+p.id+'\')">💬 Escribir al administrador</button>':'')+'</div>') +
     '</div>';
   if(mine){
-    html += '<h3 style="margin:14px">📸 '+t('photos')+'</h3>' + composerHtml('profile');
+    html += '<h3 style="margin:14px">📸 '+t('photos')+'</h3>' + composerHtml('profile', null, p.theme_color);
   }
-  html += '<div id="profile-posts">…</div>';
+  html += '<div id="profile-posts">…</div></div>';
   $('#view').innerHTML = html;
-  $('#profile-posts').innerHTML = await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId));
+  $('#profile-posts').innerHTML = await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId), p.theme_color);
 }
 async function renderSettings(){
   const p = ME;
+  removeProfileBg = false;
   $('#view').innerHTML =
     '<div style="margin:14px 12px 0"><button class="small" onclick="go(\'profile\')">⬅️ '+t('profile')+'</button>' +
     '<h2 style="display:inline-block;margin-left:10px">⚙️ '+t('settings')+'</h2></div>' +
-    '<div class="card"><h3>✏️ '+t('myProfile')+'</h3>' +
+    '<div class="card '+themedClass(p.bg_image_url)+'" id="settings-card"'+themeStyle(p.theme_color, p.bg_image_url)+'><h3>✏️ '+t('myProfile')+'</h3>' +
     '<label>'+t('username')+'</label><input id="pf-username" value="'+esc(p.username)+'">' +
     '<label>'+t('country')+'</label><select id="pf-country">'+COUNTRIES.map(c=>'<option'+(c===p.country?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select>' +
     '<label>Foto / Avatar</label>' + uploadBtn('pf-avatar','image/*') +
     '<label>'+t('status')+'</label><input id="pf-status" maxlength="100" value="'+esc(p.status_text||'')+'" oninput="document.getElementById(\'pf-count\').textContent=this.value.length+\'/100\'">' +
     '<div class="mut small" id="pf-count">'+(p.status_text||'').length+'/100</div>' +
     '<label>'+t('activity')+'</label><select id="pf-activity">'+ACTIVITIES.map(a=>'<option'+(a===p.activity_status?' selected':'')+'>'+a+'</option>').join('')+'</select>' +
-    '<label>'+t('theme')+'</label><input type="color" id="pf-color" value="'+esc(p.theme_color||'#e50914')+'">' +
+    '<label>'+t('theme')+'</label><input type="color" id="pf-color" value="'+esc(safeColor(p.theme_color))+'" oninput="previewTheme(this,\'#view .themed\')">' +
+    '<label>Imagen de fondo de mi perfil</label>' + uploadBtn('pf-bg','image/*','🖼️ Subir imagen de fondo') +
+    (p.bg_image_url?'<button class="small" onclick="markRemoveBg(\'profile\',this)">🗑️ Quitar fondo</button>':'') +
     '<button class="primary" style="width:100%" onclick="saveProfile()">'+t('save')+'</button></div>' +
-    '<div class="card"><h3>⚙️ '+t('settings')+'</h3>' +
+    '<div class="card themed"'+themeStyle(p.theme_color)+'><h3>⚙️ '+t('settings')+'</h3>' +
     '<label>'+t('language')+'</label><select id="pf-lang">'+Object.keys(LANGS).map(l=>'<option value="'+l+'"'+(l===LANG?' selected':'')+'>'+LANGS[l]+'</option>').join('')+'</select>' +
     '<button class="small" onclick="saveLanguage()">'+t('save')+' '+t('language')+'</button>' +
     '<h4>🔐 '+t('changePassword')+'</h4>' +
@@ -1130,6 +1214,9 @@ async function saveProfile(){
       theme_color:$('#pf-color').value };
     const file = $('#pf-avatar').files[0];
     if(file) row.avatar_url = (await uploadMedia(file,400)).url;
+    const bgFile = $('#pf-bg').files[0];
+    if(bgFile) row.bg_image_url = (await uploadMedia(bgFile,1080)).url;
+    else if(removeProfileBg) row.bg_image_url = null;
     const { data, error } = await sb.from('profiles').update(row).eq('id',ME.id).select().single();
     if(error) throw error;
     ME = data; toast('✅ Perfil guardado.'); renderApp();
