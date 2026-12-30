@@ -1,0 +1,541 @@
+-- MO2 Social by botitasof — esquema Supabase (idempotente, seguro de re-ejecutar)
+-- Pegar completo en Supabase Dashboard > SQL Editor > Run.
+-- Sin puntos ni minijuegos. Autenticación solo por ID de MadOut 2
+-- (correo interno derivado del ID: id-<hex del ID>@mo2social.app).
+
+create extension if not exists pgcrypto;
+
+-- ============ TABLAS ============
+create table if not exists public.clans (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  tag text not null,
+  flag_url text,
+  description text default '',
+  theme_color text default '#e50914',
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  leader_id uuid,
+  chat_muted boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists clans_tag_unique on public.clans (lower(tag)) where status <> 'rejected';
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  player_id text not null unique,
+  username text not null,
+  country text not null default '',
+  language text not null default 'es' check (language in ('es','en','pt','ru')),
+  avatar_url text,
+  status_text text not null default '' check (char_length(status_text) <= 100),
+  activity_status text not null default 'Activo',
+  theme_color text not null default '#e50914',
+  is_super_admin boolean not null default false,
+  suspended boolean not null default false,
+  clan_id uuid references public.clans(id) on delete set null,
+  clan_role text check (clan_role in ('leader','subchief','member')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.clan_members (
+  clan_id uuid not null references public.clans(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  role text not null default 'member' check (role in ('leader','subchief','member')),
+  status text not null default 'pending' check (status in ('pending','accepted')),
+  muted_until timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (clan_id, user_id)
+);
+
+create table if not exists public.friendships (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references public.profiles(id) on delete cascade,
+  addressee_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending','accepted','blocked')),
+  created_at timestamptz not null default now(),
+  unique (requester_id, addressee_id),
+  check (requester_id <> addressee_id)
+);
+
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  clan_id uuid references public.clans(id) on delete cascade,
+  scope text not null default 'wall' check (scope in ('wall','clan','profile')),
+  body text not null default '',
+  media_url text,
+  media_path text,
+  media_type text check (media_type in ('image','video')),
+  vis_public boolean not null default true,
+  vis_friends boolean not null default false,
+  vis_clan boolean not null default false,
+  edited_at timestamptz,
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists posts_created_idx on public.posts (created_at desc);
+create index if not exists posts_expires_idx on public.posts (expires_at);
+
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null,
+  edited_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  type text not null check (type in ('dm','group','clan')),
+  name text default '',
+  photo_url text,
+  theme_color text not null default '#e50914',
+  clan_id uuid unique references public.clans(id) on delete cascade,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.conversation_members (
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'accepted' check (status in ('invited','accepted')),
+  last_read_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  primary key (conversation_id, user_id)
+);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  sender_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null default '',
+  media_url text,
+  media_path text,
+  media_type text check (media_type in ('image','video')),
+  edited_at timestamptz,
+  expires_at timestamptz not null default (now() + interval '30 days'),
+  created_at timestamptz not null default now()
+);
+create index if not exists messages_conv_idx on public.messages (conversation_id, created_at);
+create index if not exists messages_expires_idx on public.messages (expires_at);
+
+create table if not exists public.reactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  post_id uuid references public.posts(id) on delete cascade,
+  message_id uuid references public.messages(id) on delete cascade,
+  emoji text not null check (emoji in ('👍','❤️','😂','😮','😢','😡')),
+  created_at timestamptz not null default now(),
+  check ((post_id is null) <> (message_id is null))
+);
+create unique index if not exists reactions_post_unique on public.reactions (user_id, post_id) where post_id is not null;
+create unique index if not exists reactions_msg_unique on public.reactions (user_id, message_id) where message_id is not null;
+
+create table if not exists public.alliances (
+  id uuid primary key default gen_random_uuid(),
+  clan_id uuid not null references public.clans(id) on delete cascade,
+  allied_clan_id uuid references public.clans(id) on delete cascade,
+  external_name text,
+  external_tag text,
+  external_flag text,
+  status text not null default 'pending' check (status in ('pending','accepted')),
+  created_at timestamptz not null default now(),
+  check (allied_clan_id is not null or external_name is not null)
+);
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  actor_id uuid references public.profiles(id) on delete set null,
+  type text not null default 'info',
+  title text not null,
+  body text not null default '',
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_idx on public.notifications (user_id, is_read, created_at desc);
+
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references public.profiles(id) on delete cascade,
+  reported_user_id uuid references public.profiles(id) on delete set null,
+  target_type text not null check (target_type in ('post','message','comment')),
+  target_id uuid not null,
+  content text not null default '',
+  status text not null default 'open' check (status in ('open','resolved')),
+  created_at timestamptz not null default now()
+);
+
+-- ============ FUNCIONES AUXILIARES ============
+create or replace function public.is_super_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select is_super_admin from public.profiles where id = auth.uid()), false);
+$$;
+
+create or replace function public.is_clan_member(p_clan uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.clan_members
+                 where clan_id = p_clan and user_id = auth.uid() and status = 'accepted');
+$$;
+
+create or replace function public.is_clan_staff(p_clan uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.clan_members
+                 where clan_id = p_clan and user_id = auth.uid() and status = 'accepted'
+                   and role in ('leader','subchief'));
+$$;
+
+create or replace function public.is_conv_member(p_conv uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.conversation_members
+                 where conversation_id = p_conv and user_id = auth.uid() and status = 'accepted')
+      or exists (select 1 from public.conversations c
+                 where c.id = p_conv and c.type = 'clan' and public.is_clan_member(c.clan_id));
+$$;
+
+-- ¿Ya existe este ID? (para el registro, antes de iniciar sesión)
+create or replace function public.player_id_exists(p_player_id text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where lower(player_id) = lower(trim(p_player_id)));
+$$;
+grant execute on function public.player_id_exists(text) to anon, authenticated;
+
+-- Crear perfil automáticamente al registrarse en Auth
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, player_id, username, country, language)
+  values (new.id,
+          coalesce(new.raw_user_meta_data->>'player_id', new.id::text),
+          coalesce(new.raw_user_meta_data->>'username', 'Jugador'),
+          coalesce(new.raw_user_meta_data->>'country', ''),
+          coalesce(new.raw_user_meta_data->>'language', 'es'))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Expiración de publicaciones: muro/clan con imagen 7 días, perfil 14 días
+create or replace function public.set_post_expiry()
+returns trigger language plpgsql as $$
+begin
+  if new.expires_at is null then
+    if new.scope = 'profile' then new.expires_at := now() + interval '14 days';
+    elsif new.media_url is not null then new.expires_at := now() + interval '7 days';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists posts_expiry on public.posts;
+create trigger posts_expiry before insert on public.posts
+  for each row execute function public.set_post_expiry();
+
+-- Máximo 15 subjefes por clan
+create or replace function public.check_subchief_limit()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.role = 'subchief' and new.status = 'accepted' and
+     (select count(*) from public.clan_members
+      where clan_id = new.clan_id and role = 'subchief' and status = 'accepted'
+        and user_id <> new.user_id) >= 15 then
+    raise exception 'Este clan ya tiene 15 subjefes (máximo).';
+  end if;
+  return new;
+end $$;
+drop trigger if exists clan_subchief_limit on public.clan_members;
+create trigger clan_subchief_limit before insert or update on public.clan_members
+  for each row execute function public.check_subchief_limit();
+
+-- Solo el Super Admin sube videos (posts y mensajes)
+create or replace function public.check_video_admin()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.media_type = 'video' and not public.is_super_admin() then
+    raise exception 'Solo el administrador puede subir videos. Los usuarios únicamente pueden subir fotos.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists posts_video_admin on public.posts;
+create trigger posts_video_admin before insert or update on public.posts
+  for each row execute function public.check_video_admin();
+drop trigger if exists messages_video_admin on public.messages;
+create trigger messages_video_admin before insert or update on public.messages
+  for each row execute function public.check_video_admin();
+
+-- ============ RPC ADMIN ============
+-- Restablecer contraseña de un usuario (solo Super Admin)
+create or replace function public.admin_set_password(p_user uuid, p_new_password text)
+returns void language plpgsql security definer set search_path = public, auth, extensions as $$
+begin
+  if not public.is_super_admin() then raise exception 'Solo el Super Admin puede hacer esto.'; end if;
+  if char_length(p_new_password) < 6 then raise exception 'La contraseña debe tener al menos 6 caracteres.'; end if;
+  update auth.users
+     set encrypted_password = extensions.crypt(p_new_password, extensions.gen_salt('bf')),
+         updated_at = now()
+   where id = p_user;
+end $$;
+grant execute on function public.admin_set_password(uuid, text) to authenticated;
+
+-- Cambiar el ID de un usuario (solo Super Admin); actualiza también su correo interno
+create or replace function public.admin_change_player_id(p_user uuid, p_new_id text)
+returns void language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.is_super_admin() then raise exception 'Solo el Super Admin puede hacer esto.'; end if;
+  if exists (select 1 from public.profiles where lower(player_id) = lower(trim(p_new_id)) and id <> p_user) then
+    raise exception 'Este ID ya está en uso.';
+  end if;
+  update public.profiles set player_id = trim(p_new_id) where id = p_user;
+  update auth.users
+     set email = 'id-' || encode(convert_to(trim(p_new_id), 'UTF8'), 'hex') || '@mo2social.app',
+         updated_at = now()
+   where id = p_user;
+end $$;
+grant execute on function public.admin_change_player_id(uuid, text) to authenticated;
+
+-- Limpieza de expirados: filas + objetos de Storage asociados
+create or replace function public.cleanup_expired()
+returns integer language plpgsql security definer set search_path = public, storage as $$
+declare n integer := 0; c integer;
+begin
+  delete from storage.objects o using public.posts p
+   where p.expires_at < now() and p.media_path is not null
+     and o.bucket_id = 'media' and o.name = p.media_path;
+  delete from public.posts where expires_at < now();
+  get diagnostics c = row_count; n := n + c;
+  delete from storage.objects o using public.messages m
+   where m.expires_at < now() and m.media_path is not null
+     and o.bucket_id = 'media' and o.name = m.media_path;
+  delete from public.messages where expires_at < now();
+  get diagnostics c = row_count; n := n + c;
+  delete from public.notifications where created_at < now() - interval '30 days';
+  return n;
+end $$;
+grant execute on function public.cleanup_expired() to authenticated;
+
+-- ============ RLS ============
+alter table public.profiles enable row level security;
+alter table public.clans enable row level security;
+alter table public.clan_members enable row level security;
+alter table public.friendships enable row level security;
+alter table public.posts enable row level security;
+alter table public.comments enable row level security;
+alter table public.conversations enable row level security;
+alter table public.conversation_members enable row level security;
+alter table public.messages enable row level security;
+alter table public.reactions enable row level security;
+alter table public.alliances enable row level security;
+alter table public.notifications enable row level security;
+alter table public.reports enable row level security;
+
+-- profiles: lectura para autenticados; cada quien edita el suyo (sin tocar
+-- player_id, is_super_admin ni clan: eso lo hace el admin / flujos de clan);
+-- el Super Admin puede todo.
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select to authenticated using (true);
+drop policy if exists profiles_update_own on public.profiles;
+create policy profiles_update_own on public.profiles for update to authenticated
+  using (id = auth.uid() or public.is_super_admin())
+  with check (public.is_super_admin() or (
+    id = auth.uid()
+    and player_id = (select player_id from public.profiles where id = auth.uid())
+    and is_super_admin = (select is_super_admin from public.profiles where id = auth.uid())
+    and suspended = (select suspended from public.profiles where id = auth.uid())
+  ));
+drop policy if exists profiles_delete_admin on public.profiles;
+create policy profiles_delete_admin on public.profiles for delete to authenticated
+  using (public.is_super_admin());
+
+-- clans
+drop policy if exists clans_read on public.clans;
+create policy clans_read on public.clans for select to authenticated using (true);
+drop policy if exists clans_insert on public.clans;
+create policy clans_insert on public.clans for insert to authenticated
+  with check (leader_id = auth.uid());
+drop policy if exists clans_update on public.clans;
+create policy clans_update on public.clans for update to authenticated
+  using (public.is_super_admin() or leader_id = auth.uid() or public.is_clan_staff(id))
+  with check (public.is_super_admin() or leader_id = auth.uid() or public.is_clan_staff(id));
+drop policy if exists clans_delete on public.clans;
+create policy clans_delete on public.clans for delete to authenticated
+  using (public.is_super_admin());
+
+-- clan_members
+drop policy if exists clan_members_read on public.clan_members;
+create policy clan_members_read on public.clan_members for select to authenticated using (true);
+drop policy if exists clan_members_insert on public.clan_members;
+create policy clan_members_insert on public.clan_members for insert to authenticated
+  with check (user_id = auth.uid() or public.is_super_admin() or public.is_clan_staff(clan_id));
+drop policy if exists clan_members_update on public.clan_members;
+create policy clan_members_update on public.clan_members for update to authenticated
+  using (public.is_super_admin() or public.is_clan_staff(clan_id));
+drop policy if exists clan_members_delete on public.clan_members;
+create policy clan_members_delete on public.clan_members for delete to authenticated
+  using (user_id = auth.uid() or public.is_super_admin() or public.is_clan_staff(clan_id));
+
+-- friendships
+drop policy if exists friendships_read on public.friendships;
+create policy friendships_read on public.friendships for select to authenticated
+  using (requester_id = auth.uid() or addressee_id = auth.uid() or public.is_super_admin());
+drop policy if exists friendships_insert on public.friendships;
+create policy friendships_insert on public.friendships for insert to authenticated
+  with check (requester_id = auth.uid());
+drop policy if exists friendships_update on public.friendships;
+create policy friendships_update on public.friendships for update to authenticated
+  using (requester_id = auth.uid() or addressee_id = auth.uid());
+drop policy if exists friendships_delete on public.friendships;
+create policy friendships_delete on public.friendships for delete to authenticated
+  using (requester_id = auth.uid() or addressee_id = auth.uid() or public.is_super_admin());
+
+-- posts: lectura autenticada (la visibilidad se filtra en la app y aquí por clan)
+drop policy if exists posts_read on public.posts;
+create policy posts_read on public.posts for select to authenticated using (
+  public.is_super_admin() or author_id = auth.uid() or vis_public
+  or (scope = 'clan' and public.is_clan_member(clan_id))
+  or vis_clan and clan_id is not null and public.is_clan_member(clan_id)
+  or vis_friends and exists (select 1 from public.friendships f where f.status = 'accepted'
+       and ((f.requester_id = auth.uid() and f.addressee_id = author_id)
+         or (f.addressee_id = auth.uid() and f.requester_id = author_id)))
+);
+drop policy if exists posts_insert on public.posts;
+create policy posts_insert on public.posts for insert to authenticated
+  with check (author_id = auth.uid());
+drop policy if exists posts_update on public.posts;
+create policy posts_update on public.posts for update to authenticated
+  using (author_id = auth.uid() or public.is_super_admin()
+         or (scope = 'clan' and public.is_clan_staff(clan_id)));
+drop policy if exists posts_delete on public.posts;
+create policy posts_delete on public.posts for delete to authenticated
+  using (author_id = auth.uid() or public.is_super_admin()
+         or (scope = 'clan' and public.is_clan_staff(clan_id)));
+
+-- comments
+drop policy if exists comments_read on public.comments;
+create policy comments_read on public.comments for select to authenticated using (true);
+drop policy if exists comments_insert on public.comments;
+create policy comments_insert on public.comments for insert to authenticated
+  with check (author_id = auth.uid());
+drop policy if exists comments_update on public.comments;
+create policy comments_update on public.comments for update to authenticated
+  using (author_id = auth.uid() or public.is_super_admin());
+drop policy if exists comments_delete on public.comments;
+create policy comments_delete on public.comments for delete to authenticated
+  using (author_id = auth.uid() or public.is_super_admin());
+
+-- conversations / members / messages: solo participantes (o Super Admin)
+drop policy if exists conversations_read on public.conversations;
+create policy conversations_read on public.conversations for select to authenticated
+  using (public.is_super_admin() or public.is_conv_member(id)
+         or exists (select 1 from public.conversation_members m
+                    where m.conversation_id = id and m.user_id = auth.uid()));
+drop policy if exists conversations_insert on public.conversations;
+create policy conversations_insert on public.conversations for insert to authenticated
+  with check (created_by = auth.uid());
+drop policy if exists conversations_update on public.conversations;
+create policy conversations_update on public.conversations for update to authenticated
+  using (public.is_super_admin() or public.is_conv_member(id));
+
+drop policy if exists conv_members_read on public.conversation_members;
+create policy conv_members_read on public.conversation_members for select to authenticated
+  using (public.is_super_admin() or user_id = auth.uid() or public.is_conv_member(conversation_id));
+drop policy if exists conv_members_insert on public.conversation_members;
+create policy conv_members_insert on public.conversation_members for insert to authenticated
+  with check (user_id = auth.uid() or public.is_super_admin()
+              or exists (select 1 from public.conversations c
+                         where c.id = conversation_id and c.created_by = auth.uid())
+              or public.is_conv_member(conversation_id));
+drop policy if exists conv_members_update on public.conversation_members;
+create policy conv_members_update on public.conversation_members for update to authenticated
+  using (user_id = auth.uid() or public.is_super_admin());
+drop policy if exists conv_members_delete on public.conversation_members;
+create policy conv_members_delete on public.conversation_members for delete to authenticated
+  using (user_id = auth.uid() or public.is_super_admin());
+
+drop policy if exists messages_read on public.messages;
+create policy messages_read on public.messages for select to authenticated
+  using (public.is_super_admin() or public.is_conv_member(conversation_id));
+drop policy if exists messages_insert on public.messages;
+create policy messages_insert on public.messages for insert to authenticated
+  with check (sender_id = auth.uid()
+              and (public.is_super_admin() or public.is_conv_member(conversation_id)));
+drop policy if exists messages_update on public.messages;
+create policy messages_update on public.messages for update to authenticated
+  using (sender_id = auth.uid() or public.is_super_admin());
+drop policy if exists messages_delete on public.messages;
+create policy messages_delete on public.messages for delete to authenticated
+  using (sender_id = auth.uid() or public.is_super_admin());
+
+-- reactions
+drop policy if exists reactions_read on public.reactions;
+create policy reactions_read on public.reactions for select to authenticated using (true);
+drop policy if exists reactions_write on public.reactions;
+create policy reactions_write on public.reactions for all to authenticated
+  using (user_id = auth.uid() or public.is_super_admin())
+  with check (user_id = auth.uid());
+
+-- alliances
+drop policy if exists alliances_read on public.alliances;
+create policy alliances_read on public.alliances for select to authenticated using (true);
+drop policy if exists alliances_write on public.alliances;
+create policy alliances_write on public.alliances for all to authenticated
+  using (public.is_super_admin() or public.is_clan_staff(clan_id)
+         or (allied_clan_id is not null and public.is_clan_staff(allied_clan_id)))
+  with check (public.is_super_admin() or public.is_clan_staff(clan_id)
+         or (allied_clan_id is not null and public.is_clan_staff(allied_clan_id)));
+
+-- notifications: cada quien lee/edita las suyas; cualquiera puede crear para otro
+drop policy if exists notifications_read on public.notifications;
+create policy notifications_read on public.notifications for select to authenticated
+  using (user_id = auth.uid() or public.is_super_admin());
+drop policy if exists notifications_insert on public.notifications;
+create policy notifications_insert on public.notifications for insert to authenticated
+  with check (true);
+drop policy if exists notifications_update on public.notifications;
+create policy notifications_update on public.notifications for update to authenticated
+  using (user_id = auth.uid() or public.is_super_admin());
+drop policy if exists notifications_delete on public.notifications;
+create policy notifications_delete on public.notifications for delete to authenticated
+  using (user_id = auth.uid() or public.is_super_admin());
+
+-- reports: reporta cualquiera; solo el Super Admin los ve/gestiona
+drop policy if exists reports_insert on public.reports;
+create policy reports_insert on public.reports for insert to authenticated
+  with check (reporter_id = auth.uid());
+drop policy if exists reports_admin on public.reports;
+create policy reports_admin on public.reports for all to authenticated
+  using (public.is_super_admin()) with check (public.is_super_admin());
+
+-- ============ STORAGE ============
+insert into storage.buckets (id, name, public) values ('media', 'media', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists media_read on storage.objects;
+create policy media_read on storage.objects for select to public
+  using (bucket_id = 'media');
+drop policy if exists media_insert on storage.objects;
+create policy media_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists media_update on storage.objects;
+create policy media_update on storage.objects for update to authenticated
+  using (bucket_id = 'media' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_super_admin()));
+drop policy if exists media_delete on storage.objects;
+create policy media_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'media' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_super_admin()));
+
+-- ============ REALTIME ============
+do $$
+declare t text;
+begin
+  foreach t in array array['messages','notifications','posts','comments','reactions','friendships','clan_members','alliances','conversation_members']
+  loop
+    begin
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    exception when duplicate_object then null;
+    end;
+  end loop;
+end $$;
+
+-- ============ SUPER ADMIN (ejecutar DESPUÉS de que Miguel se registre) ============
+-- update public.profiles set is_super_admin = true where player_id = 'ID_DE_MIGUEL';
