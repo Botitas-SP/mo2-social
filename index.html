@@ -200,6 +200,12 @@ nav.bottom .nb{position:absolute;top:0;right:calc(50% - 27px);z-index:2;backgrou
 .avatarwrap.msgavawrap .presencedot{width:10px;height:10px;right:0;bottom:1px;border-width:1.5px}
 .msg .msghead{display:flex;align-items:center;gap:8px;margin-bottom:2px}
 .msg .msghead-names{min-width:0}
+/* v49: los mensajes PROPIOS también llevan cabecera (foto + banderita +
+   nombre), en espejo de los ajenos: la fila se invierte (nombre y bandera
+   a la izquierda, foto circular a la derecha) y queda pegada al lado
+   derecho de la burbuja «me», con los nombres alineados a la derecha. */
+.msg.me .msghead{flex-direction:row-reverse}
+.msg.me .msghead-names{text-align:right}
 /* Mensajes y comentarios más finos (v45): los datos secundarios (fecha/hora,
    nombre de quien manda y su clan, botón de reaccionar y conteos) se ven
    MÁS CHICOS para que resalte el contenido del mensaje. No se quita nada. */
@@ -3428,7 +3434,10 @@ function messageHtml(m, members, reactions){
             '<button onclick="closeAllDots();hideMessageForMe(\''+m.id+'\')">👁️ Eliminar para mí</button>');
       return '<div class="msg'+(mine?' me':'')+'" data-msg-id="'+m.id+'">' +
         dotsHtml('dots-msg-'+m.id, msgMenu) +
-        (mine?'':'<div class="msghead">'+avatarMsgHtml(m.sender_id)+'<div class="msghead-names">'+nameHtml(m.sender_id)+'</div></div>') +
+        // v49: la cabecera (foto circular + banderita + nombre) va en TODOS
+        // los mensajes, también en los míos; en los propios se pinta en
+        // espejo con la clase «me» (ver CSS .msg.me .msghead).
+        '<div class="msghead'+(mine?' me':'')+'">'+avatarMsgHtml(m.sender_id)+'<div class="msghead-names">'+nameHtml(m.sender_id)+'</div></div>' +
         (m.reply_to_id ? replyQuoteHtml(CURRENT_MESSAGES[m.reply_to_id],
           (CURRENT_MESSAGES[m.reply_to_id]||{}).sender_id,
           (CURRENT_MESSAGES[m.reply_to_id]||{}).body,
@@ -3960,10 +3969,43 @@ function inboxSend(userId, event, payload){
     });
   }catch(e){}
 }
+/* ===== TIMBRE DE LLAMADA ENTRANTE (v49) =====
+   Mientras la pantalla de llamada entrante está en pantalla suena un
+   timbre clásico en bucle: 1 s de tono doble (440+480 Hz, NOTIF_SOUNDS
+   .ringtone con el mismo motor WebAudio de Ajustes) y ~2 s de pausa
+   (ciclo de 3 s). Se enciende y se apaga SOLO desde renderIncoming():
+   todos los caminos que cierran la pantalla pasan por ahí con
+   INCOMING=null (aceptar → acceptCall, rechazar → rejectCall, atrás del
+   celular → rejectCall, fin del ring de quien llama → onCallRingEnd),
+   así el timbre nunca se queda sonando. Red de seguridad extra: el
+   bucle se auto-detiene si INCOMING ya no existe o si pasaron
+   CALL_RING_MS (~35 s, lo mismo que espera quien llama).
+   Si el usuario eligió «Sin sonido» en Ajustes, no suena nada. */
+let RINGTONE_TIMER = null, RINGTONE_KEY = null, RINGTONE_STARTED_AT = 0;
+function startRingtone(key){
+  if(RINGTONE_TIMER && RINGTONE_KEY===key) return; // ya suena esta llamada
+  stopRingtone();
+  try{
+    const p = PUSH_PREFS || loadLocalPushPrefs();
+    if(!p || p.sound==='none') return; // «Sin sonido»: se respeta
+  }catch(e){}
+  RINGTONE_KEY = key;
+  RINGTONE_STARTED_AT = Date.now();
+  playSoundByName('ringtone');
+  RINGTONE_TIMER = setInterval(()=>{
+    if(!INCOMING || Date.now()-RINGTONE_STARTED_AT >= CALL_RING_MS){ stopRingtone(); return; }
+    playSoundByName('ringtone');
+  }, 3000);
+}
+function stopRingtone(){
+  if(RINGTONE_TIMER){ clearInterval(RINGTONE_TIMER); RINGTONE_TIMER = null; }
+  RINGTONE_KEY = null;
+}
 /* ===== Pantalla de llamada entrante ===== */
 function renderIncoming(){
   const box = document.getElementById('incomingbox'); if(!box) return;
-  if(!INCOMING){ box.innerHTML=''; box.style.removeProperty('--tc'); return; }
+  if(!INCOMING){ stopRingtone(); box.innerHTML=''; box.style.removeProperty('--tc'); return; }
+  startRingtone(INCOMING.convId+':'+(INCOMING.callId||''));
   // Tema del chat de la llamada entrante: si se conoce, el botón Aceptar
   // se pinta con ese color; si no, queda el verde por defecto del CSS.
   if(CALL_THEME[INCOMING.convId]) box.style.setProperty('--tc', callThemeOf(INCOMING.convId));
@@ -5867,7 +5909,11 @@ const NOTIF_SOUNDS = {
   digital:{ notes:[[1200,1200,0,.07,'square',.12],[1200,1200,.12,.07,'square',.12],[1560,1560,.24,.12,'square',.12]] },
   soft:{ notes:[[659,659,0,.35,'sine',.10],[880,880,.18,.45,'sine',.08]] },
   alert:{ notes:[[740,740,0,.11,'sawtooth',.12],[740,740,.16,.11,'sawtooth',.12],[988,988,.32,.22,'sawtooth',.12]] },
-  madout:{ notes:[[110,220,0,.28,'sawtooth',.16],[880,880,.30,.12,'sine',.18],[1318,1318,.42,.20,'sine',.15]] }
+  madout:{ notes:[[110,220,0,.28,'sawtooth',.16],[880,880,.30,.12,'sine',.18],[1318,1318,.42,.20,'sine',.15]] },
+  /* Timbre de llamada entrante (v49): tono doble clásico 440+480 Hz, 1 s.
+     NO va en NOTIF_SOUND_IDS: no es elegible en Ajustes, solo lo toca el
+     bucle de startRingtone() mientras suena una llamada entrante. */
+  ringtone:{ notes:[[440,440,0,1,'sine',.09],[480,480,0,1,'sine',.09]] }
 };
 const NOTIF_SOUND_IDS = ['classic','bell','arcade','bubble','crystal',
   'wood','digital','soft','alert','madout'];
