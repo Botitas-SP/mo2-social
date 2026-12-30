@@ -35,12 +35,19 @@ input[type=color]{height:52px;padding:6px;border-radius:18px}
 label{font-size:.9rem;color:var(--mut)}
 .card{background:linear-gradient(160deg,rgba(42,42,54,.92),rgba(18,18,24,.94) 55%,rgba(32,8,12,.92));border:1px solid rgba(232,234,240,.20);border-radius:26px;padding:16px;margin:14px 12px;box-shadow:0 16px 36px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(8px)}
 .wrap{max-width:680px;margin:0 auto}
-header.top{position:sticky;top:0;z-index:30;background:linear-gradient(120deg,rgba(20,20,26,.97),rgba(58,5,10,.96) 70%,rgba(229,9,20,.55));border-bottom:1px solid rgba(255,255,255,.22);border-radius:0 0 26px 26px;box-shadow:0 14px 30px rgba(0,0,0,.6);display:flex;align-items:center;gap:10px;padding:10px 16px 14px}
+header.top{position:sticky;top:0;z-index:55;background:linear-gradient(120deg,rgba(20,20,26,.97),rgba(58,5,10,.96) 70%,rgba(229,9,20,.55));border-bottom:1px solid rgba(255,255,255,.22);border-radius:0 0 26px 26px;box-shadow:0 14px 30px rgba(0,0,0,.6);display:flex;align-items:center;gap:10px;padding:10px 16px 14px}
 header.top img{width:46px;height:46px;object-fit:cover;border-radius:50%;border:2px solid var(--silver);box-shadow:0 0 0 3px rgba(229,9,20,.55),0 8px 18px rgba(0,0,0,.6)}
 header.top h1{font-size:1.18rem;margin:0;letter-spacing:.6px;text-shadow:0 2px 10px rgba(0,0,0,.7)}
 header.top h1 span{color:var(--red2)}
 .spacer{flex:1}
 .bell{position:relative;font-size:1.25rem;padding:9px 13px}
+.notifhead{position:sticky;top:-20px;z-index:6;display:flex;align-items:center;gap:8px;margin:-20px -20px 12px;padding:16px 20px 12px;background:linear-gradient(165deg,#262633,#17171f 70%);border-radius:30px 30px 0 0;border-bottom:1px solid var(--line)}
+.notifhead h2{flex:1;margin:0}
+.notifclose{flex:none;width:42px;height:42px;padding:0;border-radius:50%;font-size:1.05rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+.notifcard{cursor:pointer}
+.notifdel{flex:none;width:40px;height:40px;padding:0;border-radius:50%;font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
+header.top .menuwrap{margin-left:0;z-index:70}
+header.top .menubtn{width:46px;height:46px;font-size:1.15rem}
 .badge{position:absolute;top:-4px;right:-2px;background:linear-gradient(135deg,#ff2b36,#a3040e);color:#fff;font-size:.68rem;font-weight:800;border-radius:999px;padding:2px 7px;box-shadow:0 0 12px rgba(255,43,54,.85)}
 nav.bottom{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;background:linear-gradient(145deg,rgba(38,38,50,.96),rgba(14,14,19,.97) 60%,rgba(52,6,11,.96));border:1px solid rgba(232,234,240,.28);border-radius:999px;box-shadow:0 18px 40px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.18);display:flex;padding:6px;backdrop-filter:blur(12px)}
 nav.bottom button{flex:1;background:none;border:0;border-radius:999px;padding:9px 2px;font-size:.76rem;color:var(--mut);position:relative;box-shadow:none;transition:background .2s ease,color .2s ease,transform .15s ease}
@@ -528,9 +535,15 @@ function friendshipWith(otherId){
   return FRIENDSHIPS.find(f=>(f.requester_id===ME.id&&f.addressee_id===otherId)||(f.addressee_id===ME.id&&f.requester_id===otherId));
 }
 function isFriend(otherId){ const f=friendshipWith(otherId); return !!f && f.status==='accepted'; }
-async function notify(userId, type, title, body){
+async function notify(userId, type, title, body, targetView, targetId){
   if(userId===ME.id) return;
-  await sb.from('notifications').insert({ user_id:userId, actor_id:ME.id, type, title, body:body||'' });
+  const row = { user_id:userId, actor_id:ME.id, type, title, body:body||'',
+    target_view:targetView||null, target_id:targetId||null };
+  const { error } = await sb.from('notifications').insert(row);
+  if(error){ // BD aún sin columnas de destino: reintenta sin ellas
+    delete row.target_view; delete row.target_id;
+    await sb.from('notifications').insert(row);
+  }
 }
 /* Conversaciones de clan que me corresponden (mi clan; el admin ve todas).
    Si falta mi fila en conversation_members se crea (accepted) para llevar
@@ -603,7 +616,8 @@ function renderApp(){
     '<div class="spacer"></div>' +
     (ME.is_super_admin?'<button class="small primary" onclick="go(\'admin\')">👑 Admin</button>':'') +
     '<button class="bell" onclick="openNotifications()" aria-label="'+t('notifications')+'">🔔' +
-      (UNREAD_NOTIFS?'<span class="badge">'+UNREAD_NOTIFS+'</span>':'')+'</button></header>' +
+      (UNREAD_NOTIFS?'<span class="badge">'+UNREAD_NOTIFS+'</span>':'')+'</button>' +
+    accountMenuHtml('header-menu') + '</header>' +
     '<div class="wrap" id="view"></div>';
   renderNav();
   renderView();
@@ -784,7 +798,8 @@ async function react(kind, id, emoji){
     const table = kind==='post' ? 'posts' : 'messages';
     const { data:target } = await sb.from(table).select('*').eq('id',id).single();
     if(target) await notify(target.author_id||target.sender_id,'reaction',
-      ME.username+' reaccionó '+emoji+' a tu '+(kind==='post'?'publicación':'mensaje'),'');
+      ME.username+' reaccionó '+emoji+' a tu '+(kind==='post'?'publicación':'mensaje'),'',
+      kind==='post' ? 'wall' : 'chat', kind==='post' ? target.id : target.conversation_id);
   }
   refreshView();
 }
@@ -793,6 +808,11 @@ async function reportItem(type, id, content, reportedUser){
     reporter_id:ME.id, reported_user_id:reportedUser||null,
     target_type:type, target_id:id, content:(content||'').slice(0,1000)
   });
+  if(!error){
+    const admin = Object.values(PROFILES).find(p=>p.is_super_admin);
+    if(admin) await notify(admin.id,'report','🚩 Nuevo reporte de '+ME.username,
+      (content||'').slice(0,120),'admin',id);
+  }
   toast(error ? error.message : '🚩 Reporte enviado al administrador.');
 }
 function postHtml(post, reactions, comments, themeColor){
@@ -803,7 +823,7 @@ function postHtml(post, reactions, comments, themeColor){
     (ME.is_super_admin?'<button onclick="closeAllDots();togglePin(\''+post.id+'\','+(post.pinned?'false':'true')+')">📌 '+(post.pinned?'Desfijar':'Fijar')+'</button>':'') +
     '<button onclick="closeAllDots();reportItem(\'post\',\''+post.id+'\',this.dataset.c,\''+post.author_id+'\')" data-c="'+esc(post.body)+'">🚩 '+t('report')+'</button>' +
     (canEdit?'<button onclick="closeAllDots();deletePost(\''+post.id+'\')">🗑️ Borrar</button>':'');
-  return '<div class="card themed postcard'+(post.is_notice?' avisosbox':'')+'"'+themeStyle(themeColor||(PROFILES[post.author_id]||{}).theme_color)+'>' +
+  return '<div class="card themed postcard'+(post.is_notice?' avisosbox':'')+'" id="post-'+post.id+'"'+themeStyle(themeColor||(PROFILES[post.author_id]||{}).theme_color)+'>' +
     dotsHtml('dots-post-'+post.id, postMenu) +
     (post.is_notice?'<span class="noticebadge">📢 Aviso</span>':'') +
     (post.pinned?'<span class="pinbadge">📌 Fijada</span>':'') +
@@ -830,7 +850,7 @@ async function addComment(postId, authorId){
   const body = document.getElementById('comment-'+postId).value.trim(); if(!body) return;
   const { error } = await sb.from('comments').insert({ post_id:postId, author_id:ME.id, body });
   if(error) return toast(error.message);
-  await notify(authorId,'comment',ME.username+' comentó tu publicación',body.slice(0,120));
+  await notify(authorId,'comment',ME.username+' comentó tu publicación',body.slice(0,120),'wall',postId);
   refreshView();
 }
 async function editComment(id){
@@ -916,8 +936,7 @@ async function publishPost(scope, clanId){
 }
 async function renderWall(){
   await loadStories();
-  $('#view').innerHTML = '<div class="row" style="margin:14px;position:relative;z-index:40"><h2 style="flex:1;margin:0">🏠 '+t('community')+'</h2>' +
-    accountMenuHtml('wall-menu') + '</div>' +
+  $('#view').innerHTML = '<h2 style="margin:14px">🏠 '+t('community')+'</h2>' +
     storiesRowHtml() + composerHtml('wall') +
     '<div id="avisos"></div><div id="posts">…</div>';
   const { data:notices } = await sb.from('posts').select('id')
@@ -955,14 +974,14 @@ function userCard(p, extra){
 async function sendFriendRequest(otherId){
   const { error } = await sb.from('friendships').insert({ requester_id:ME.id, addressee_id:otherId, status:'pending' });
   if(error) return toast(error.message);
-  await notify(otherId,'friend_request',ME.username+' te envió una solicitud de amistad','');
+  await notify(otherId,'friend_request',ME.username+' te envió una solicitud de amistad','','friends',ME.id);
   toast('✅ Solicitud enviada.'); refreshView();
 }
 async function answerFriend(id, accept){
   const f = FRIENDSHIPS.find(x=>x.id===id);
   if(accept){
     await sb.from('friendships').update({status:'accepted'}).eq('id',id);
-    if(f) await notify(f.requester_id,'friend_accepted',ME.username+' aceptó tu solicitud de amistad','');
+    if(f) await notify(f.requester_id,'friend_accepted',ME.username+' aceptó tu solicitud de amistad','','friends',ME.id);
   } else {
     confirmAction('Se rechazará esta solicitud de amistad.', async ()=>{
       await sb.from('friendships').delete().eq('id',id); refreshView();
@@ -1093,7 +1112,7 @@ async function sendTicket(adminId){
     media_url:null, media_path:null, media_type:null
   });
   if(error) return toast(error.message);
-  await notify(adminId,'ticket','🎫 Nuevo ticket de '+ME.username, reason.slice(0,120));
+  await notify(adminId,'ticket','🎫 Nuevo ticket de '+ME.username, reason.slice(0,120),'chat',convId);
   closeModal(); toast('🎫 Ticket enviado al Administrador.');
   go('chat', convId);
 }
@@ -1247,7 +1266,7 @@ async function createGroup(){
     await sb.from('conversation_members').insert(
       [{ conversation_id:conv.id, user_id:ME.id, status:'accepted' }]
       .concat(chosen.map(id=>({ conversation_id:conv.id, user_id:id, status:'invited' }))));
-    for(const id of chosen) await notify(id,'group_invite',ME.username+' te invitó al grupo '+name,'');
+    for(const id of chosen) await notify(id,'group_invite',ME.username+' te invitó al grupo '+name,'','messages',conv.id);
     closeModal(); go('chat', conv.id);
   }catch(e){ toast(e.message); }
 }
@@ -1472,7 +1491,7 @@ async function notifyChatRecipients(convId, preview){
     (window.CLAN_MEMBERS||[]).filter(m=>m.clan_id===conv.clan_id)
       .forEach(m=>recipients.add(m.user_id));
   for(const uid of recipients)
-    await notify(uid,'message',ME.username+' te envió un mensaje',preview||'');
+    await notify(uid,'message',ME.username+' te envió un mensaje',preview||'','chat',convId);
 }
 function toggleAttachMenu(ev){
   if(ev) ev.stopPropagation();
@@ -1706,31 +1725,6 @@ function storyPrivacyOptions(selected){
   return Object.keys(STORY_PRIVACY).map(v=>
     '<option value="'+v+'"'+(v===selected?' selected':'')+'>'+STORY_PRIVACY[v]+'</option>').join('');
 }
-function openStoryPrivacy(){
-  const current = ME.story_privacy || 'public';
-  openModal('<h2>⚙️ Ajustes de historias</h2>' +
-    '<p class="mut">Elige quién puede ver tus historias. El cambio se aplica también a tus historias activas (las de las últimas 24 horas), no solo a las nuevas.</p>' +
-    '<label>¿Quién puede ver mis historias?</label>' +
-    '<select id="story-privacy-pref">'+storyPrivacyOptions(current)+'</select>' +
-    '<div class="row" style="margin-top:12px"><button class="primary" onclick="saveStoryPrivacy(document.getElementById(\'story-privacy-pref\').value)">Guardar</button>' +
-    '<button onclick="closeModal()">Cancelar</button></div>');
-}
-async function saveStoryPrivacy(value){
-  if(!STORY_PRIVACY[value]) value = 'public';
-  try{
-    const { data, error } = await sb.from('profiles')
-      .update({ story_privacy:value }).eq('id',ME.id).select().single();
-    if(error) throw error;
-    ME = data;
-    const { error:stErr } = await sb.from('stories')
-      .update({ visibility:value }).eq('author_id',ME.id)
-      .gt('expires_at', new Date().toISOString());
-    if(stErr) throw stErr;
-    closeModal();
-    toast('⚙️ Privacidad de historias: '+storyPrivacyLabel(value)+'. Se aplicó también a tus historias activas.');
-    refreshView();
-  }catch(e){ toast(e.message); }
-}
 function timeAgo(d){
   const mins = Math.max(0, Math.floor((Date.now()-new Date(d).getTime())/60000));
   if(mins < 1) return 'ahora';
@@ -1762,9 +1756,7 @@ function storiesRowHtml(){
   const seen = seenStoryIds();
   let html = '<div class="storiesrow">' +
     '<div class="storyitem" onclick="openStoryUpload()">' +
-      '<div class="storyplus">➕</div><div class="storyname">Tu estado</div></div>' +
-    '<div class="storyitem" onclick="openStoryPrivacy()" title="Ajustes de historias">' +
-      '<div class="storyplus">⚙️</div><div class="storyname">Ajustes</div></div>';
+      '<div class="storyplus">➕</div><div class="storyname">Tu estado</div></div>';
   html += STORY_GROUPS.map((g,gi)=>{
     const pr = PROFILES[g.authorId]; if(!pr) return '';
     const allSeen = g.list.every(st=>seen.includes(st.id));
@@ -1776,14 +1768,21 @@ function storiesRowHtml(){
   }).join('');
   return html + '</div>';
 }
+function lastStoryVisibility(){
+  try{
+    const v = localStorage.getItem('mo2_story_visibility_'+ME.id);
+    if(STORY_PRIVACY[v]) return v;
+  }catch(e){}
+  return 'public';
+}
 function openStoryUpload(){
   openModal('<h2>📸 Subir estado</h2>' +
     '<p class="mut">Foto o video de <b>máximo 10 segundos</b> (se comprime a HD 720p). ' +
     '⏳ Tu estado se elimina automáticamente en 24 horas.</p>' +
     uploadBtn('story-file','image/*,video/*','📷 Elegir foto o video') +
     '<label>¿Quién puede ver esta historia?</label>' +
-    '<select id="story-visibility">'+storyPrivacyOptions(ME.story_privacy || 'public')+'</select>' +
-    '<div class="mut small">Tu preferencia guardada es '+storyPrivacyLabel(ME.story_privacy || 'public')+'; puedes cambiarla solo para esta historia o en ⚙️ Ajustes de historias.</div>' +
+    '<select id="story-visibility">'+storyPrivacyOptions(lastStoryVisibility())+'</select>' +
+    '<div class="mut small">Esta elección aplica solo a esta historia nueva que vas a subir; no cambia tus historias activas.</div>' +
     '<label>Texto (opcional)</label><input id="story-caption" maxlength="140" placeholder="Escribe algo…">' +
     '<div class="row" style="margin-top:12px"><button class="primary" onclick="publishStory()">Publicar estado</button>' +
     '<button onclick="closeModal()">Cancelar</button></div>');
@@ -1860,7 +1859,8 @@ async function publishStory(){
       media.type = 'image';
     }
     const visibility = ($('#story-visibility') && STORY_PRIVACY[$('#story-visibility').value])
-      ? $('#story-visibility').value : (ME.story_privacy || 'public');
+      ? $('#story-visibility').value : 'public';
+    try{ localStorage.setItem('mo2_story_visibility_'+ME.id, visibility); }catch(e){}
     const { error } = await sb.from('stories').insert({
       author_id:ME.id, media_url:media.url, media_path:media.path,
       media_type:media.type, caption, visibility
@@ -1870,11 +1870,12 @@ async function publishStory(){
     refreshView();
   }catch(e){ toast(e.message); }
 }
-function openStories(groupIdx){
+function openStories(groupIdx, startIdx){
   const g = STORY_GROUPS[groupIdx]; if(!g) return;
   const seen = seenStoryIds();
-  let idx = g.list.findIndex(st=>!seen.includes(st.id));
-  if(idx < 0) idx = 0;
+  let idx = (typeof startIdx==='number') ? startIdx
+    : g.list.findIndex(st=>!seen.includes(st.id));
+  if(idx < 0 || idx >= g.list.length) idx = 0;
   storyViewer = { groupIdx, idx };
   renderStoryViewer();
 }
@@ -1975,7 +1976,7 @@ async function reactStory(emoji){
   const row = document.getElementById('sv-react-row');
   if(row) [...row.children].forEach(b=>b.classList.toggle('mine', b.textContent===emoji));
   await notify(st.author_id,'story_reaction',
-    ME.username+' reaccionó '+emoji+' a tu estado','');
+    ME.username+' reaccionó '+emoji+' a tu estado','','story',st.id);
   toast(emoji+' Reacción enviada.');
 }
 async function toggleStoryReactions(){
@@ -2029,7 +2030,7 @@ async function commentStory(){
   });
   if(error) return toast(error.message);
   await notify(st.author_id,'story_comment',
-    ME.username+' comentó tu estado', text.slice(0,120));
+    ME.username+' comentó tu estado', text.slice(0,120),'chat',convId);
   input.value = '';
   toast('💬 Comentario enviado por privado.');
 }
@@ -2095,13 +2096,13 @@ async function submitClan(){
     if(file) flag=(await uploadMedia(file,400)).url;
     const bgFile=$('#cl-bg').files[0];
     if(bgFile) bg=(await uploadMedia(bgFile,1080)).url;
-    const { error } = await sb.from('clans').insert({
+    const { data:newClan, error } = await sb.from('clans').insert({
       name, tag, flag_url:flag, description:$('#cl-desc').value.trim(),
       theme_color:$('#cl-color').value, bg_image_url:bg, leader_id:ME.id, status:'pending'
-    });
+    }).select().single();
     if(error) throw error;
     const admin = Object.values(PROFILES).find(p=>p.is_super_admin);
-    if(admin) await notify(admin.id,'clan_request','Nueva petición de clan: '+name+' ['+tag+']','De '+ME.username);
+    if(admin) await notify(admin.id,'clan_request','Nueva petición de clan: '+name+' ['+tag+']','De '+ME.username,'admin',newClan.id);
     closeModal(); toast('✅ Petición enviada al administrador.');
   }catch(e){ toast(e.message); }
 }
@@ -2110,7 +2111,7 @@ async function requestJoinClan(clanId){
     .insert({ clan_id:clanId, user_id:ME.id, role:'member', status:'pending' });
   if(error) return toast('Ya tienes una solicitud o ya eres miembro de este clan.');
   const staff = (window.CLAN_MEMBERS||[]).filter(m=>m.clan_id===clanId&&['leader','subchief'].includes(m.role));
-  for(const s of staff) await notify(s.user_id,'clan_join',ME.username+' quiere unirse a tu clan','');
+  for(const s of staff) await notify(s.user_id,'clan_join',ME.username+' quiere unirse a tu clan','','clan',clanId);
   toast('✅ Solicitud enviada al clan.');
 }
 async function ensureClanChat(clanId){
@@ -2162,7 +2163,7 @@ async function openClanChat(clanId){
 async function answerClanJoin(clanId, userId, accept){
   if(accept){
     await sb.from('clan_members').update({status:'accepted'}).eq('clan_id',clanId).eq('user_id',userId);
-    await notify(userId,'clan_accepted','¡Fuiste aceptado en el clan '+(CLANS[clanId]||{}).name+'!','');
+    await notify(userId,'clan_accepted','¡Fuiste aceptado en el clan '+(CLANS[clanId]||{}).name+'!','','clan',clanId);
   } else {
     confirmAction('Se rechazará esta solicitud de ingreso al clan.', async ()=>{
       await sb.from('clan_members').delete().eq('clan_id',clanId).eq('user_id',userId);
@@ -2184,7 +2185,7 @@ async function setSubchief(clanId, userId, role){
 function expelMember(clanId, userId){
   confirmAction('Se expulsará a este miembro del clan.', async ()=>{
     await sb.from('clan_members').delete().eq('clan_id',clanId).eq('user_id',userId);
-    await notify(userId,'clan_expelled','Fuiste expulsado del clan '+(CLANS[clanId]||{}).name,'');
+    await notify(userId,'clan_expelled','Fuiste expulsado del clan '+(CLANS[clanId]||{}).name,'','clans',clanId);
     refreshView(); reopenClanAdmin(clanId);
   });
 }
@@ -2311,7 +2312,7 @@ async function requestAlliance(clanId){
   if(error) return toast(error.message);
   const leader = (window.CLAN_MEMBERS||[]).find(m=>m.clan_id===target&&m.role==='leader');
   if(leader) await notify(leader.user_id,'alliance_request',
-    'Solicitud de alianza de '+(CLANS[clanId]||{}).name,'');
+    'Solicitud de alianza de '+(CLANS[clanId]||{}).name,'','clan',target);
   toast('✅ Solicitud de alianza enviada.'); openAlliances(clanId); refreshView();
 }
 async function answerAlliance(id, accept, clanId){
@@ -2363,8 +2364,7 @@ async function renderProfile(userId){
     '</div>';
   if(mine){
     html += '<div class="row" style="margin:14px 12px 0;gap:8px;flex-wrap:wrap">' +
-      '<button class="primary" onclick="openStoryUpload()">➕ Subir historia</button>' +
-      '<button class="small" onclick="openStoryPrivacy()">⚙️ Privacidad de historias: '+storyPrivacyLabel(ME.story_privacy || 'public')+'</button></div>';
+      '<button class="primary" onclick="openStoryUpload()">➕ Subir historia</button></div>';
     html += '<h3 style="margin:14px">📸 '+t('photos')+'</h3>' + composerHtml('profile', null, p.theme_color);
   }
   html += '<div id="profile-posts">…</div></div>';
@@ -2400,11 +2400,6 @@ async function renderSettings(){
     pwField('pw-new2', t('newPassword')+' (repetir)', 'new-password') +
     '<div class="notice">🔐 '+esc(TXT.pwWarn)+'</div>' +
     '<button class="small primary" onclick="changePassword()">'+t('changePassword')+'</button>' +
-    '<h4>📸 Historias</h4>' +
-    '<label>¿Quién puede ver mis historias?</label>' +
-    '<select id="pf-story-privacy">'+storyPrivacyOptions(p.story_privacy || 'public')+'</select>' +
-    '<div class="mut small">El cambio se aplica también a tus historias activas (últimas 24 horas), no solo a las nuevas.</div>' +
-    '<button class="small primary" onclick="saveStoryPrivacy(document.getElementById(\'pf-story-privacy\').value)">Guardar privacidad de historias</button>' +
     '<h4>📱 Instalar app</h4>' +
     '<button class="small primary" onclick="installApp()">📱 Instalar app</button>' +
     '<div class="mut small">Android: toca «Instalar app» o menú ⋮ del navegador → «Instalar aplicación». ' +
@@ -2449,18 +2444,105 @@ async function changePassword(){
 }
 
 /* ===== NOTIFICACIONES ===== */
+let NOTIFS = [];
+function notifListHtml(){
+  if(!NOTIFS.length) return '<p class="mut">Sin notificaciones.</p>';
+  return NOTIFS.map(n=>
+    '<div class="card notifcard" style="margin:10px 0;'+(n.is_read?'opacity:.65':'border-color:var(--red)')+'" ' +
+      'onclick="openNotification(\''+n.id+'\')">' +
+      '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0">' +
+      '<b>'+esc(n.title)+'</b>'+(n.body?'<div>'+linkify(n.body)+'</div>':'') +
+      '<div class="mut small">'+fmtDate(n.created_at)+' · Toca para ir ›</div></div>' +
+      '<button class="notifdel" title="Borrar notificación" ' +
+        'onclick="event.stopPropagation();deleteNotification(\''+n.id+'\')">🗑️</button>' +
+      '</div></div>').join('');
+}
 async function openNotifications(){
   const { data } = await sb.from('notifications').select('*')
     .eq('user_id',ME.id).order('created_at',{ascending:false}).limit(50);
-  openModal('<h2>🔔 '+t('notifications')+'</h2>' +
-    ((data||[]).map(n=>'<div class="card" style="margin:10px 0;'+(n.is_read?'opacity:.65':'border-color:var(--red)')+'">' +
-      '<b>'+esc(n.title)+'</b>'+(n.body?'<div>'+linkify(n.body)+'</div>':'') +
-      '<div class="mut small">'+fmtDate(n.created_at)+'</div></div>').join('')
-      || '<p class="mut">Sin notificaciones.</p>') +
-    '<button onclick="closeModal()">Cerrar</button>');
+  NOTIFS = data || [];
+  openModal('<div class="notifhead"><h2>🔔 '+t('notifications')+'</h2>' +
+    (NOTIFS.length?'<button class="small" onclick="deleteAllNotifications()">🗑️ Borrar todas</button>':'') +
+    '<button class="notifclose" onclick="closeModal()" aria-label="Cerrar">✕</button></div>' +
+    '<div id="notif-list">'+notifListHtml()+'</div>');
   await sb.from('notifications').update({ is_read:true }).eq('user_id',ME.id).eq('is_read',false);
+  NOTIFS.forEach(n=>n.is_read = true);
   UNREAD_NOTIFS = 0; renderNav();
   const bell = document.querySelector('.bell .badge'); if(bell) bell.remove();
+}
+async function deleteNotification(id){
+  const { error } = await sb.from('notifications').delete().eq('id',id).eq('user_id',ME.id);
+  if(error) return toast(error.message);
+  NOTIFS = NOTIFS.filter(n=>n.id!==id);
+  const list = document.getElementById('notif-list');
+  if(list) list.innerHTML = notifListHtml();
+  toast('🗑️ Notificación borrada.');
+}
+function deleteAllNotifications(){
+  if(!NOTIFS.length) return;
+  confirmAction('Se borrarán todas tus notificaciones. No se puede deshacer.', async ()=>{
+    const { error } = await sb.from('notifications').delete().eq('user_id',ME.id);
+    if(error) return toast(error.message);
+    NOTIFS = [];
+    const list = document.getElementById('notif-list');
+    if(list) list.innerHTML = notifListHtml();
+    toast('🗑️ Notificaciones borradas.');
+  });
+}
+function focusPost(postId){
+  if(!postId) return;
+  let tries = 0;
+  const iv = setInterval(()=>{
+    const el = document.getElementById('post-'+postId);
+    if(el){
+      clearInterval(iv);
+      el.scrollIntoView({ behavior:'smooth', block:'center' });
+      el.style.outline = '2px solid var(--red)';
+      setTimeout(()=>{ el.style.outline=''; }, 2600);
+    } else if(++tries > 25) clearInterval(iv);
+  }, 200);
+}
+async function openNotification(id){
+  const n = NOTIFS.find(x=>x.id===id); if(!n) return;
+  closeModal();
+  const view = n.target_view, tid = n.target_id;
+  if(view==='chat' && tid) return go('chat', tid);
+  if(view==='wall'){ go('wall'); focusPost(tid); return; }
+  if(view==='clan' && tid){
+    go('clan', tid);
+    if(n.type==='alliance_request') setTimeout(()=>openAlliances(tid), 700);
+    return;
+  }
+  if(view==='story' && tid){
+    go('wall');
+    await loadStories();
+    for(let gi=0; gi<STORY_GROUPS.length; gi++){
+      const idx = STORY_GROUPS[gi].list.findIndex(st=>st.id===tid);
+      if(idx >= 0){ openStories(gi, idx); return; }
+    }
+    toast('Esa historia ya no está activa.');
+    return;
+  }
+  if(view && ['friends','messages','clans','admin','settings','profile'].includes(view))
+    return go(view);
+  if(view==='user' && tid) return go('user', tid);
+  // Notificaciones viejas sin destino: deducir por tipo y actor
+  switch(n.type){
+    case 'message': case 'ticket': case 'story_comment': {
+      if(n.actor_id){
+        const convId = await ensureDmForStory(n.actor_id);
+        if(convId) return go('chat', convId);
+      }
+      return go('messages');
+    }
+    case 'friend_request': case 'friend_accepted': return go('friends');
+    case 'group_invite': return go('messages');
+    case 'clan_request': case 'report': return go(ME.is_super_admin ? 'admin' : 'clans');
+    case 'clan_join': case 'clan_accepted': case 'clan_expelled':
+    case 'clan_approved': case 'clan_rejected': case 'alliance_request':
+      return go('clans');
+    default: return go('wall');
+  }
 }
 
 /* ===== PANEL SUPER ADMIN ===== */
@@ -2504,11 +2586,11 @@ async function approveClan(clanId, approve){
       { onConflict:'clan_id,user_id' });
     await sb.from('profiles').update({ clan_id:clanId, clan_role:'leader' }).eq('id',clan.leader_id);
     await ensureClanChat(clanId);
-    await notify(clan.leader_id,'clan_approved','🎉 ¡Tu clan '+clan.name+' fue aprobado!','Ya eres líder 👑');
+    await notify(clan.leader_id,'clan_approved','🎉 ¡Tu clan '+clan.name+' fue aprobado!','Ya eres líder 👑','clan',clanId);
   } else {
     confirmAction('Se rechazará el registro del clan '+clan.name+'.', async ()=>{
       await sb.from('clans').update({ status:'rejected' }).eq('id',clanId);
-      await notify(clan.leader_id,'clan_rejected','Tu clan '+clan.name+' no fue aprobado','');
+      await notify(clan.leader_id,'clan_rejected','Tu clan '+clan.name+' no fue aprobado','','clans',clanId);
       refreshView();
     });
     return;

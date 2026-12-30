@@ -159,6 +159,8 @@ create table if not exists public.notifications (
   type text not null default 'info',
   title text not null,
   body text not null default '',
+  target_view text,
+  target_id text,
   is_read boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -211,6 +213,9 @@ alter table public.profiles add column if not exists story_privacy text not null
   check (story_privacy in ('public','friends','clan'));
 alter table public.stories add column if not exists visibility text not null default 'public'
   check (visibility in ('public','friends','clan'));
+-- Destino de la notificación (a dónde lleva al tocarla) para BD ya existentes
+alter table public.notifications add column if not exists target_view text;
+alter table public.notifications add column if not exists target_id text;
 create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);
 create index if not exists posts_notice_idx on public.posts (is_notice, created_at desc);
 
