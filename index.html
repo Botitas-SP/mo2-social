@@ -177,6 +177,7 @@ nav.bottom .nb{position:absolute;top:0;right:calc(50% - 27px);z-index:2;backgrou
 .admin-insignia{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9ccd4 45%,#6d7078);border:2px solid #e50914;box-shadow:0 0 10px rgba(229,9,20,.8);font-size:.8rem;vertical-align:-6px;margin-right:5px}
 .noticebadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#e50914,#ff5961);color:#fff;border:1.5px solid #fff;border-radius:999px;padding:3px 14px;font-size:.72rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;box-shadow:0 0 16px rgba(229,9,20,.85);margin-bottom:8px}
 .pinbadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#2b2d33,#55585f);color:#fff;border:1.5px solid #e8e8ec;border-radius:999px;padding:3px 14px;font-size:.72rem;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 0 12px rgba(255,255,255,.35);margin-bottom:8px;margin-left:6px}
+.timerbadge{display:inline-flex;align-items:center;gap:4px;background:rgba(255,170,0,.14);color:#ffb340;border:1px solid rgba(255,170,0,.45);border-radius:999px;padding:1px 9px;font-size:.7rem;font-weight:700;margin-left:6px;white-space:nowrap}
 .avisosbox{border:2px solid rgba(229,9,20,.65)!important;box-shadow:0 0 26px rgba(229,9,20,.35),0 18px 40px rgba(0,0,0,.55)!important}
 .ticketcard{background:linear-gradient(160deg,rgba(84,62,8,.95),rgba(38,28,6,.96) 55%,rgba(64,44,4,.95))!important;border:2px solid #d4a017!important;box-shadow:0 16px 36px rgba(0,0,0,.55),0 0 24px rgba(212,160,23,.45),inset 0 1px 0 rgba(255,225,150,.35)!important}
 .ticketbadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#8a6508,#d4a017 55%,#8a6508);color:#1a1200;border:1.5px solid #ffe9a8;border-radius:999px;padding:3px 14px;font-size:.72rem;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 0 16px rgba(212,160,23,.7);margin-bottom:8px}
@@ -2406,6 +2407,33 @@ async function reportItem(type, id, content, reportedUser){
   }
   toast(error ? error.message : '🚩 Reporte enviado al administrador.');
 }
+/* v50: etiqueta ⏳ visible para TODOS en posts con temporizador.
+   Se calcula al pintar (al recargar/refrescar la vista se actualiza). */
+function timerLabelHtml(post){
+  if(!post || !post.timer_hours || !post.expires_at) return '';
+  const ms = new Date(post.expires_at).getTime() - Date.now();
+  let txt;
+  if(isNaN(ms)) return '';
+  if(ms <= 0) txt = '⏳ Por desaparecer';
+  else if(ms < 3600*1000) txt = '⏳ Desaparece en ' + Math.max(1, Math.round(ms/60000)) + ' min';
+  else {
+    const exp = new Date(post.expires_at);
+    const hhmm = exp.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    const now = new Date();
+    const isToday = exp.toDateString() === now.toDateString();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
+    if(isToday){
+      const totalMin = Math.round(ms/60000);
+      const h = Math.floor(totalMin/60), m = totalMin%60;
+      txt = '⏳ Desaparece en ' + h + ' h' + (m ? ' ' + m + ' min' : '');
+    } else if(exp.toDateString() === tomorrow.toDateString()){
+      txt = '⏳ Desaparece mañana a las ' + hhmm;
+    } else {
+      txt = '⏳ Desaparece hoy a las ' + hhmm;
+    }
+  }
+  return '<span class="timerbadge">'+txt+'</span>';
+}
 function postHtml(post, reactions, comments, themeColor, commentReactions){
   const canEdit = post.author_id===ME.id || ME.is_super_admin ||
     (post.scope==='clan' && MYCLAN && MYCLAN.clan && MYCLAN.clan.id===post.clan_id && ['leader','subchief'].includes(MYCLAN.role));
@@ -2420,7 +2448,7 @@ function postHtml(post, reactions, comments, themeColor, commentReactions){
     (post.pinned?'<span class="pinbadge">📌 Fijada</span>':'') +
     '<div class="themebar"></div>' +
     '<div class="row" style="margin-top:10px">'+avatarHtml(post.author_id)+'<div>'+nameHtml(post.author_id)+
-    '<div class="mut small">'+fmtDate(post.created_at)+(post.edited_at?' · '+t('edited'):'')+'</div></div></div>' +
+    '<div class="mut small">'+fmtDate(post.created_at)+(post.edited_at?' · '+t('edited'):'')+timerLabelHtml(post)+'</div></div></div>' +
     (post.body?'<p>'+linkify(post.body, post.mentions)+'</p>':'') + postMediaHtml(post) +
     reactionSummary(reactions,'post',post.id) +
     '<div class="reactbar">' +
@@ -2608,11 +2636,15 @@ async function togglePin(id, pin){
   refreshView();
 }
 async function loadPosts(filterFn, themeColor, emptyHtml){
-  let q = sb.from('posts')
-    .select('id,author_id,clan_id,scope,body,media_url,media_path,media_type,media_urls,mentions,vis_public,vis_friends,vis_clan,pinned,is_notice,edited_at,created_at')
-    .order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60);
-  q = filterFn(q);
-  const { data:allPosts } = await q;
+  // v50: se pide timer_hours/expires_at para la etiqueta ⏳; si la columna
+  // aún no existe (SQL v50 sin ejecutar), se reintenta sin ella.
+  const buildQ = cols => filterFn(sb.from('posts')
+    .select(cols)
+    .order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60));
+  let res = await buildQ('id,author_id,clan_id,scope,body,media_url,media_path,media_type,media_urls,mentions,vis_public,vis_friends,vis_clan,pinned,is_notice,edited_at,created_at,timer_hours,expires_at');
+  if(res.error && /timer_hours/.test(res.error.message||''))
+    res = await buildQ('id,author_id,clan_id,scope,body,media_url,media_path,media_type,media_urls,mentions,vis_public,vis_friends,vis_clan,pinned,is_notice,edited_at,created_at');
+  const allPosts = res.data;
   (allPosts||[]).forEach(p=>{ if(!LIVE_POSTS_AT || p.created_at>LIVE_POSTS_AT) LIVE_POSTS_AT = p.created_at; });
   /* Privacidad de publicaciones del autor (posts_privacy='friends'):
      fuera del clan, quien no sea amigo del autor no ve sus publicaciones
@@ -2666,6 +2698,11 @@ function composerHtml(scope, clanId, themeColor, clanNotice){
         '<div class="check"><input type="checkbox" id="vis-friends"><label>Solo amigos</label></div>' +
         '<div class="check"><input type="checkbox" id="vis-clan"><label>Miembros de mi clan</label></div>'
       : '<div class="notice warn">⏳ '+esc(TXT.wallExpire)+'</div>') +
+    '<label class="mut small" for="composer-timer">⏳ ¿Cuándo desaparece esta publicación?</label>' +
+    '<select id="composer-timer" style="width:100%">' +
+      '<option value="0">♾️ No desaparece (limpieza normal)</option>' +
+      [1,2,3,4,6,8,12,18,24].map(h=>'<option value="'+h+'">⏳ En '+h+' hora'+(h===1?'':'s')+'</option>').join('') +
+    '</select>' +
     '<button class="primary" id="composer-publish" style="width:100%" onclick="publishPost(\''+scope+'\',\''+(clanId||'')+'\','+(clanNotice?'true':'false')+')">'+t('publish')+'</button></div>';
 }
 async function publishPost(scope, clanId, clanNotice){
@@ -2716,7 +2753,25 @@ async function publishPost(scope, clanId, clanNotice){
       row.is_notice = !!($('#post-notice') && $('#post-notice').checked);
       row.pinned = !!($('#post-pinned') && $('#post-pinned').checked);
     }
-    const { data:newPost, error } = await sb.from('posts').insert(row).select().single();
+    // v50: desaparición programada (1–24 h). Se fija expires_at para que
+    // cleanup_expired borre el post a esa hora, reemplazando la limpieza
+    // normal SOLO en este post. timer_hours distingue el post con
+    // temporizador (y hace que un aviso/fijada con timer NO quede exento).
+    const timerH = parseInt(($('#composer-timer')||{}).value || '0', 10) || 0;
+    if(timerH >= 1 && timerH <= 24){
+      row.timer_hours = timerH;
+      row.expires_at = new Date(Date.now() + timerH*3600*1000).toISOString();
+    }
+    let ins = await sb.from('posts').insert(row).select().single();
+    if(ins.error && timerH && /timer_hours/.test(ins.error.message||'')){
+      // SQL v50 aún sin ejecutar: la columna no existe. Se reintenta sin
+      // timer_hours; el expires_at SÍ viaja, así que el borrado a tiempo
+      // funciona igual en posts normales (avisos/fijadas con timer
+      // necesitan el SQL v50 para no quedar exentos).
+      delete row.timer_hours;
+      ins = await sb.from('posts').insert(row).select().single();
+    }
+    const newPost = ins.data, error = ins.error;
     if(error) throw error;
     const clanOnlyPost = scope==='clan' || (scope==='profile' && row.vis_clan && !row.vis_public && !row.vis_friends);
     const mentionView = scope==='clan' ? 'clan' : (scope==='profile' ? 'user' : 'wall');
@@ -2734,7 +2789,7 @@ async function publishPost(scope, clanId, clanNotice){
     const cf2 = $('#composer-file'); if(cf2) cf2.value = '';
     const fn2 = document.getElementById('composer-file-name'); if(fn2) fn2.textContent = '';
     if(prog) prog.textContent = '';
-    toast('✅ Publicado.'); refreshView();
+    toast(timerH ? '✅ Publicado. ⏳ Desaparece en '+timerH+' hora'+(timerH===1?'':'s')+'.' : '✅ Publicado.'); refreshView();
   }catch(e){
     if(prog) prog.textContent = '';
     if(btn) btn.disabled = false;
