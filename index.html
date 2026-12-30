@@ -1738,6 +1738,8 @@ function appendChatMessages(rows){
     if(!m || m.conversation_id!==VIEW_ARG) return;
     if(CHAT_LAST_AT && m.created_at>CHAT_LAST_AT) CHAT_LAST_AT = m.created_at;
     if(HIDDEN_MSGS[m.id]) return; // v48: yo lo oculté («Eliminar para mí»)
+    const clearedAt = CLEARED_CHATS[m.conversation_id];
+    if(clearedAt && m.created_at <= clearedAt) return; // v52: anterior a mi «Borrar chat completo»
     if(CURRENT_MESSAGES[m.id] || box.querySelector('[data-msg-id="'+m.id+'"]')) return;
     CURRENT_MESSAGES[m.id] = m;
     box.insertAdjacentHTML('beforeend', messageHtml(m, CURRENT_CHAT_MEMBERS, []));
@@ -2467,6 +2469,8 @@ let CURRENT_MESSAGES = {};   // id -> mensaje del chat abierto
 let CURRENT_COMMENTS = {};   // id -> comentario visible
 let HIDDEN_MSGS = {};        // v48: id -> true, mensajes que YO oculté («Eliminar para mí»)
 let HIDDEN_MSGS_OK = true;   // v48: false si la tabla message_hidden aún no existe (SQL v48 sin ejecutar)
+let CLEARED_CHATS = {};      // v52: convId -> cleared_at (ISO) o null, chats que YO borré «solo para mí»
+let CLEARED_CHATS_OK = true; // v52: false si la tabla conversation_cleared aún no existe (SQL v52 sin ejecutar)
 let REPLY_TO = null;         // {convId,msgId,authorId,preview}
 let REPLY_COMMENT = {};      // postId -> {commentId,authorId,preview}
 function mediaPreviewLabel(item){
@@ -3304,6 +3308,7 @@ async function onChatSearch(value){
         .order('created_at',{ascending:false}).limit(100);
       for(const m of (msgs||[])){
         if(!snippets[m.conversation_id] && m.body &&
+           !(CLEARED_CHATS[m.conversation_id] && m.created_at <= CLEARED_CHATS[m.conversation_id]) &&
            m.body.indexOf(CALL_LOG_PREFIX)!==0){ // los registros de llamada no son texto buscable
           const body = m.body.replace(/\s+/g,' ').trim();
           const at = body.toLowerCase().indexOf(ql);
@@ -3334,6 +3339,17 @@ async function renderMessages(){
   // El chat del clan también aparece en Mensajes (con su contador)
   ({ convs, members } = await mergeClanConversations(convs, members));
   const convIds = convs.map(c=>c.id);
+  // v52: chats que borré «solo para mí». Cargo mis marcas de borrado y,
+  // solo si hay alguna, el último mensaje de cada chat: un chat borrado
+  // desaparece de mi lista mientras no tenga mensajes posteriores a mi
+  // borrado; si llega uno nuevo, reaparece (y al abrirlo solo veo lo nuevo).
+  await loadClearedForConversations(convIds);
+  let lastMsgAt = {};
+  if(convIds.some(id=>CLEARED_CHATS[id])){
+    const { data:lms } = await sb.from('messages').select('conversation_id,created_at')
+      .in('conversation_id', convIds).order('created_at',{ascending:false}).limit(2000);
+    (lms||[]).forEach(r=>{ if(!lastMsgAt[r.conversation_id]) lastMsgAt[r.conversation_id] = r.created_at; });
+  }
   // En lote (sin consultas por chat): miembros de todos + no leídos por chat.
   const [allMembersRes, unreadRes] = await Promise.all([
     convIds.length
@@ -3368,6 +3384,10 @@ async function renderMessages(){
   for(const c of convs){
     const my = (members||[]).find(m=>m.conversation_id===c.id);
     if(!my || my.status!=='accepted') continue;
+    // v52: chat borrado por mí y sin mensajes nuevos desde el borrado →
+    // no aparece en mi lista.
+    const clearedAt = CLEARED_CHATS[c.id];
+    if(clearedAt && !(lastMsgAt[c.id] && lastMsgAt[c.id] > clearedAt)) continue;
     let title = c.name || 'Grupo', photo = c.photo_url || LOGO, otherId = null;
     const ticket = isTicketConv(c);
     let sub = c.type==='dm' ? 'Chat personal' : c.type==='clan' ? t('clanChat') : t('groups');
@@ -3520,7 +3540,12 @@ async function renderChat(convId, keepScroll){
   // y no los pinto ni los dejo en CURRENT_MESSAGES. Si la tabla aún no
   // existe (SQL v48 sin ejecutar), no se filtra nada.
   await loadHiddenForMessages(ids);
-  const visibleMessages = (messages||[]).filter(m=>!HIDDEN_MSGS[m.id]);
+  // v52: si borré este chat «solo para mí», tampoco pinto los mensajes
+  // anteriores (o iguales) a mi momento de borrado; los nuevos sí salen.
+  await loadClearedForConversations([convId]);
+  const myClearedAt = CLEARED_CHATS[convId] || null;
+  const visibleMessages = (messages||[]).filter(m=>!HIDDEN_MSGS[m.id] &&
+    (!myClearedAt || m.created_at > myClearedAt));
   CURRENT_MESSAGES = {};
   visibleMessages.forEach(m=>{ CURRENT_MESSAGES[m.id]=m; });
   const reactions = ids.length ? (await sb.from('reactions').select('id,user_id,message_id,emoji').in('message_id',ids).limit(2000)).data||[] : [];
@@ -3715,6 +3740,13 @@ async function chatSettingsForm(convId){
       : '') +
     (conv.type==='group'
       ? '<hr><button style="width:100%" onclick="leaveGroup(\''+conv.id+'\')">🚪 Abandonar grupo</button>'
+      : '') +
+    // v52: borrar TODO el historial de este chat solo para mí. No sale en
+    // tickets (a este formulario ni se llega desde un ticket) ni en
+    // Mensajes guardados (ahí todo es propio y ya se borra para todos).
+    (!isTicketConv(conv) && !isSelfChat(conv)
+      ? '<hr><button class="danger" style="width:100%" onclick="clearChatForMeForm(\''+conv.id+'\')">🗑️ Borrar chat completo</button>' +
+        '<p class="mut small" style="margin:6px 0 0">Borra todo el historial de este chat solo para ti; los demás lo seguirán viendo completo.</p>'
       : '') +
     '<div class="row" style="margin-top:14px"><button class="primary" onclick="saveChatSettings(\''+conv.id+'\')">Guardar</button>' +
     '<button onclick="closeModal()">Cancelar</button></div></div>');
@@ -4533,20 +4565,34 @@ function deleteMessageAsk(id){
   openModal('<h2>🗑️ Eliminar mensaje</h2>' +
     '<p>¿Cómo quieres eliminar este mensaje?</p>' +
     '<div style="display:grid;gap:8px;margin-top:10px">' +
-    '<button class="danger" onclick="closeModal();deleteMessageForAll(\''+id+'\')">🗑️ Eliminar para todos</button>' +
+    '<button class="danger" onclick="closeModal();deleteMessageForAllAsk(\''+id+'\')">🗑️ Eliminar para todos</button>' +
     '<button onclick="closeModal();hideMessageForMe(\''+id+'\')">👁️ Eliminar solo para mí</button>' +
     '<button onclick="closeModal()">Cancelar</button></div>');
 }
+function deleteMessageForAllAsk(id){
+  // v52: confirmación final «¿Estás seguro?» antes de borrar para todos;
+  // la ventana de elección ya NO borra directo. Cancelar no cambia nada.
+  confirmAction('Este mensaje se eliminará para TODOS los del chat y no se puede deshacer.', async ()=>{
+    await deleteMessageForAll(id);
+  });
+}
 async function deleteMessageForAll(id){
-  // «Eliminar para todos» desde la ventana de opciones: esa ventana ya
-  // fue la confirmación, aquí se borra directo (delete de siempre).
+  // «Eliminar para todos» ya confirmado: delete de siempre.
   const { error } = await sb.from('messages').delete().eq('id',id);
   if(error){ toast(error.message); return; }
   delete CURRENT_MESSAGES[id];
   const el = document.querySelector('[data-msg-id="'+id+'"]');
   if(el) el.remove(); else refreshView();
 }
-async function hideMessageForMe(id){
+function hideMessageForMe(id){
+  if(!HIDDEN_MSGS_OK){ toast('👁️ Esta opción todavía no está disponible.'); return; }
+  // v52: confirmación «¿Estás seguro?» antes de ocultar; cancelar no
+  // cambia nada. Deja claro que es SOLO para mí, no para todos.
+  confirmAction('Este mensaje se eliminará SOLO para ti. Los demás lo seguirán viendo.', async ()=>{
+    await hideMessageForMeNow(id);
+  });
+}
+async function hideMessageForMeNow(id){
   if(!HIDDEN_MSGS_OK){ toast('👁️ Esta opción todavía no está disponible.'); return; }
   try{
     const { error } = await sb.from('message_hidden')
@@ -4564,6 +4610,90 @@ async function hideMessageForMe(id){
   const el = document.querySelector('[data-msg-id="'+id+'"]');
   if(el) el.remove();
   toast('👁️ Mensaje eliminado solo para ti.');
+}
+
+/* ===== v52: «BORRAR CHAT COMPLETO» SOLO PARA MÍ =====
+   No se borra NINGÚN mensaje de la base: se guarda en
+   conversation_cleared el momento en que YO borré el chat y la app
+   deja de mostrarme los mensajes con created_at <= ese momento.
+   Los demás siguen viendo el chat completo; si llega un mensaje
+   nuevo, el chat reaparece en mi lista solo con lo nuevo. */
+function clearedTableMissing(error){
+  if(!error) return false;
+  const code = error.code || '';
+  const msg = (error.message || '') + ' ' + (error.details || '');
+  return code==='42P01' || code==='PGRST205' ||
+    (msg.indexOf('conversation_cleared')>=0 &&
+     (msg.indexOf('does not exist')>=0 || msg.indexOf('Could not find')>=0));
+}
+async function loadClearedForConversations(ids){
+  // Marca en CLEARED_CHATS mi cleared_at de estas conversaciones (null si
+  // no las borré). Si la tabla aún no existe (SQL v52 sin ejecutar), no
+  // se filtra nada y la app sigue normal.
+  if(!ids || !ids.length || !CLEARED_CHATS_OK || !ME) return;
+  const pending = [...new Set(ids)].filter(id=>!(id in CLEARED_CHATS));
+  if(!pending.length) return;
+  try{
+    const { data, error } = await sb.from('conversation_cleared')
+      .select('conversation_id,cleared_at').eq('user_id', ME.id)
+      .in('conversation_id', pending);
+    if(error) throw error;
+    const found = {};
+    (data||[]).forEach(r=>{ found[r.conversation_id] = r.cleared_at; });
+    pending.forEach(id=>{ CLEARED_CHATS[id] = found[id] || null; });
+  }catch(e){
+    if(clearedTableMissing(e)) CLEARED_CHATS_OK = false;
+    // Otro error pasajero: no se filtra nada esta vez.
+  }
+}
+function clearChatForMeForm(convId){
+  if(!CLEARED_CHATS_OK){ toast('🗑️ Esta opción todavía no está disponible.'); return; }
+  // Confirmación de la app con el aviso de Miguel: pregunta clara +
+  // aceptar/cancelar (mismo estilo confirmAction de siempre).
+  confirmAction('Solo se borrará el chat para ti, los demás lo seguirán viendo.', async ()=>{
+    await clearChatForMe(convId);
+  });
+}
+async function clearChatForMe(convId){
+  const nowIso = new Date().toISOString();
+  try{
+    const { error } = await sb.from('conversation_cleared')
+      .upsert({ user_id:ME.id, conversation_id:convId, cleared_at:nowIso },
+        { onConflict:'user_id,conversation_id' });
+    if(error) throw error;
+  }catch(e){
+    if(clearedTableMissing(e)){
+      CLEARED_CHATS_OK = false;
+      toast('🗑️ Esta opción todavía no está disponible.');
+    } else toast(e.message || 'No se pudo borrar el chat.');
+    return;
+  }
+  CLEARED_CHATS[convId] = nowIso;
+  // No leídos en cero para mí: mi last_read_at queda en el momento del
+  // borrado, así el RPC unread_by_conversation (y el respaldo que cuenta
+  // por last_read_at) ya no cuentan los mensajes viejos; solo contarán
+  // los que lleguen DESPUÉS del borrado.
+  try{
+    const upd = await sb.from('conversation_members')
+      .update({ last_read_at:nowIso })
+      .eq('conversation_id',convId).eq('user_id',ME.id)
+      .select('user_id');
+    if(!upd.error && (!upd.data || !upd.data.length)){
+      // Chat de clan abierto sin mi fila de miembro todavía: la creo
+      // como aceptada (soy miembro del clan) con el last_read_at puesto.
+      const { data:conv } = await sb.from('conversations')
+        .select('type').eq('id',convId).single();
+      if(conv && conv.type==='clan')
+        await sb.from('conversation_members')
+          .insert({ conversation_id:convId, user_id:ME.id,
+            status:'accepted', last_read_at:nowIso });
+    }
+  }catch(e){ /* el borrado ya quedó; el contador se corrige al abrir el chat */ }
+  closeModal();
+  if(CURRENT_CHAT_ID===convId){ CURRENT_MESSAGES = {}; CHAT_SEEN = {}; }
+  toast('🗑️ Chat borrado solo para ti.');
+  refreshCounts().then(()=>renderNav()).catch(()=>{});
+  go('messages');
 }
 
 /* ===== NOTAS DE VOZ (sin aviso de duración: se envía al detener, máx. 120 s
