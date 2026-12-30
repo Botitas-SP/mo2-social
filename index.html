@@ -181,6 +181,24 @@ img.postimg{cursor:zoom-in}
 .avatar.big.zoomable{cursor:zoom-in}
 .notice{background:linear-gradient(145deg,rgba(74,10,16,.9),rgba(38,8,12,.9));border:1px solid rgba(255,43,54,.65);border-radius:18px;padding:11px 14px;margin:10px 0;font-size:.9rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 .warn{background:linear-gradient(145deg,rgba(64,50,10,.9),rgba(36,28,8,.9));border-color:#c9a13b}
+
+/* ===== VIDEOLLAMADAS ===== */
+.callui{position:fixed;inset:0;z-index:1500;background:#050508;display:flex;flex-direction:column}
+.callhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;color:#fff}
+.callgrid{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:8px;align-content:center;overflow:auto}
+.calltile{position:relative;background:#14141c;border-radius:18px;overflow:hidden;aspect-ratio:3/4}
+@media(min-width:700px){.calltile{aspect-ratio:4/3}}
+.calltile video{width:100%;height:100%;object-fit:cover;display:block}
+.calltile.me video{transform:scaleX(-1)}
+.calltile>span{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;padding:3px 10px;border-radius:999px;font-size:.8rem}
+.calltile .callwait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem}
+.callcontrols{display:flex;justify-content:center;gap:16px;padding:16px}
+.callbtn{width:58px;height:58px;border-radius:50%;font-size:1.5rem;padding:0;flex:0 0 auto}
+.callbtn.hangup{background:linear-gradient(135deg,#ff2b36,#e50914 50%,#7d030b);border:1px solid rgba(255,255,255,.35);color:#fff;transform:rotate(135deg)}
+.callincoming{position:fixed;inset:0;z-index:1600;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:18px}
+.callinc-card{background:linear-gradient(165deg,#262633,#121218 60%,#2a070c);border:1px solid rgba(232,234,240,.25);border-top:3px solid var(--red);border-radius:30px;padding:28px 22px;text-align:center;max-width:340px;width:100%;color:#fff;box-shadow:0 22px 50px rgba(0,0,0,.8)}
+.callinc-ava{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid var(--red)}
+.callinc-name{font-size:1.3rem;font-weight:800;margin:10px 0 4px}
 .modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.8);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)}
 .modal .sheet{background:linear-gradient(165deg,#262633,#121218 60%,#2a070c);border:1px solid rgba(232,234,240,.25);border-top:3px solid var(--red);border-radius:30px 30px 0 0;width:100%;max-width:680px;max-height:92vh;max-height:92dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:20px;box-shadow:0 -18px 44px rgba(0,0,0,.7)}
 @media(min-width:700px){.modal{align-items:center}.modal .sheet{border-radius:30px}}
@@ -443,6 +461,8 @@ header.top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellip
 <nav class="bottom hidden" id="bottomnav"></nav>
 <div id="modal"></div>
 <div id="confirmbox"></div>
+<div id="callbox"></div>
+<div id="incomingbox"></div>
 <div id="toast"></div>
 <script>
 'use strict';
@@ -955,6 +975,7 @@ async function logout(){
       .update({ last_seen_at:new Date(Date.now()-2*60000).toISOString() }).eq('id', ME.id);
   }catch(e){}
   await unregisterPushRowOnly();
+  try{ if(CALL) await endCall(true); }catch(e){}
   await sb.auth.signOut(); ME=null; PRESENCE_ONLINE_IDS=null; PRESENCE_TOTAL=null; UNREAD_NOTIFS=0; UNREAD_MSGS=0; updateAppBadge(0); renderAuth();
 }
 
@@ -1136,6 +1157,7 @@ async function boot(){
   await refreshCaches(true);
   refreshPresence();
   startRealtime();
+  startCallInbox();
   VIEW='wall'; renderApp();
   syncPushSubscription();
   loadPushPrefs();
@@ -3068,6 +3090,13 @@ async function renderChat(convId, keepScroll){
     ticketBanner += '</div>';
   }
   const ticketBlocked = ticket && ticketStatus!=='approved';
+  // Videollamada: solo DMs entre amigos, grupos de amigos y chat de clan.
+  // Nunca en tickets ni en Mensajes guardados.
+  const dmOtherId = conv.type==='dm' ? (((members||[]).find(m=>m.user_id!==ME.id)||{}).user_id || null) : null;
+  const callEligible = !ticket && !isSelfChat(conv) &&
+    (conv.type==='group' || conv.type==='clan' ||
+     (conv.type==='dm' && dmOtherId &&
+       (isFriend(dmOtherId) || ME.is_super_admin || !!((PROFILES[dmOtherId]||{}).is_super_admin))));
   if(conv.type==='clan' && CLANS[conv.clan_id]) title = '🛡️ '+CLANS[conv.clan_id].name;
   // Silencios de clan
   let mutedNote = '';
@@ -3082,10 +3111,12 @@ async function renderChat(convId, keepScroll){
   setViewHtml('<div class="themed chat-layout" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
     '<div class="card"><div class="row"><button class="small" onclick="go(\'messages\')">←</button>' +
     '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
+    (callEligible?'<button class="small" title="Videollamada" onclick="startCall(\''+conv.id+'\')">📹</button>':'') +
     (ticket?'':'<button class="small" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>') +
     '</div><div class="notice warn">⏳ '+esc(TXT.chatExpire)+'</div>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
     (mutedNote?'<div class="notice">🔇 '+esc(mutedNote)+'</div>':'') + ticketBanner + '</div>' +
+    '<div id="call-banner"></div>' +
     '<div class="chatbox'+(conv.bg_image_url?' hasbg':'')+'" id="chatbox" style="'+bgStyle(conv.bg_image_url)+'">' +
     (messages||[]).map(m=>messageHtml(m, members, reactions)).join('') + '</div>' +
     '<div id="typing-ind" class="typingind hidden"></div>' +
@@ -3114,6 +3145,7 @@ async function renderChat(convId, keepScroll){
     '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div>') + '</div>');
   if(prevDraft){ const cb=document.getElementById('chat-body'); if(cb) cb.value = prevDraft; }
   setupTyping(convId, conv.type);
+  initChatCall(conv, callEligible, title);
   const box = document.getElementById('chatbox');
   const stickBottom = !keepScroll || wasNearBottom;
   const scrollChat = ()=>{
@@ -3213,7 +3245,7 @@ async function chatSettingsForm(convId){
       ? '<hr><button style="width:100%" onclick="clanAdminForm(\''+conv.clan_id+'\')">⚙️ Ajustes del clan'+(clan?' '+esc(clan.name):'')+'</button>'
       : '') +
     (conv.type==='group'
-      ? '<hr><button style="width:100%" onclick="leaveGroup(\''+conv.id+'\')">🚪 Salir del grupo</button>'
+      ? '<hr><button style="width:100%" onclick="leaveGroup(\''+conv.id+'\')">🚪 Abandonar grupo</button>'
       : '') +
     '<div class="row" style="margin-top:14px"><button class="primary" onclick="saveChatSettings(\''+conv.id+'\')">Guardar</button>' +
     '<button onclick="closeModal()">Cancelar</button></div></div>');
@@ -3240,9 +3272,15 @@ function clearChatBg(convId){
   });
 }
 function leaveGroup(convId){
-  confirmAction('Saldrás de este grupo y ya no verás sus mensajes.', async ()=>{
-    await sb.from('conversation_members').delete().eq('conversation_id',convId).eq('user_id',ME.id);
-    closeModal(); go('messages');
+  // Abandonar grupo (solo grupos de amigos; el de clan es «Dejar clan»).
+  // Borra SOLO mi membresía: el grupo sigue para los demás, también si
+  // yo lo creé. Sin mensaje de sistema: la tabla messages exige
+  // sender_id (NOT NULL) y no admite tipo 'system', así que se omite.
+  confirmAction('Abandonarás este grupo y ya no verás sus mensajes. El grupo seguirá para los demás.', async ()=>{
+    const { error } = await sb.from('conversation_members').delete()
+      .eq('conversation_id',convId).eq('user_id',ME.id);
+    if(error) return toast(error.message);
+    closeModal(); toast('🚪 Saliste del grupo.'); go('messages');
   });
 }
 async function notifyChatRecipients(convId, preview, excludeIds){
@@ -3260,6 +3298,405 @@ async function notifyChatRecipients(convId, preview, excludeIds){
     await notify(uid,'message',ME.username+' te envió un mensaje',preview||'','chat',convId);
   }
 }
+/* ===== VIDEOLLAMADAS (WebRTC en malla + señalización Realtime) =====
+   - Solo en DMs entre amigos, grupos de amigos y chat de clan.
+   - Canal por conversación: call-<conversation_id> (broadcast + presence).
+     Eventos: ring / ring-end / reject / join / offer / answer / ice / leave.
+     Presence: cada quien hace track({inCall:true}) SOLO cuando está dentro
+     de la llamada con medios; abrir el chat solo escucha (no cuenta).
+   - Además cada usuario escucha call-inbox-<su_id>: por ahí llega el ring
+     aunque no tenga ese chat abierto. Si la app está cerrada, el llamante
+     inserta una notificación tipo 'call' y el push existente lo despierta;
+     al tocarla abre el chat y ahí aparece el aviso para unirse.
+   - Malla: quien entra ofrece (offer) a los que ya estaban; máximo
+     CALL_MAX personas con inCall en presence. Sin TURN: redes muy
+     restrictivas pueden no conectar (solo STUN público de Google). */
+const CALL_MAX = 6; // ← máximo de personas por videollamada
+const CALL_FULL_MSG = '🚫 La llamada está llena (máximo 6 personas). Espera a que alguien salga para unirte.';
+const CALL_RING_MS = 35000; // si nadie acepta en ~35 s, se cancela sola
+const CALL_STUN = { iceServers:[
+  { urls:'stun:stun.l.google.com:19302' },
+  { urls:'stun:stun1.l.google.com:19302' },
+  { urls:'stun:stun2.l.google.com:19302' } ] };
+let CALL = null;        // mi llamada activa (con medios)
+let CALL_CH = {};       // convId -> canal call-<convId>
+let CALL_ACTIVE = {};   // convId -> true si hay llamada en curso conocida
+let CALL_TITLES = {};   // convId -> título del chat (para la cabecera)
+let CALL_CONV = null;   // conversación abierta (para destinatarios clan)
+let INCOMING = null;    // llamada entrante por responder {convId,fromId,fromName,avatar}
+let CALL_INBOX = null;  // canal call-inbox-<mi_id>
+
+function callRecipients(convId){
+  const ids = new Set((CURRENT_CHAT_MEMBERS||[])
+    .filter(m=>m.status==='accepted').map(m=>m.user_id));
+  if(CALL_CONV && CALL_CONV.id===convId && CALL_CONV.type==='clan')
+    (window.CLAN_MEMBERS||[])
+      .filter(m=>m.clan_id===CALL_CONV.clan_id && m.status==='accepted')
+      .forEach(m=>ids.add(m.user_id));
+  ids.delete(ME.id);
+  return [...ids];
+}
+function ensureCallChannel(convId){
+  if(CALL_CH[convId]) return CALL_CH[convId];
+  const ch = sb.channel('call-'+convId,
+    { config:{ broadcast:{ self:false }, presence:{ key:ME.id } } });
+  CALL_CH[convId] = ch;
+  ch.on('broadcast', { event:'ring' },     ({ payload })=>onCallRing(convId, payload))
+    .on('broadcast', { event:'ring-end' }, ({ payload })=>onCallRingEnd(convId, payload))
+    .on('broadcast', { event:'reject' },   ({ payload })=>{
+        if(payload && CALL && CALL.convId===convId && CALL.inCall)
+          toast('❌ '+(payload.name||'Alguien')+' rechazó la llamada');
+      })
+    .on('broadcast', { event:'offer' },  ({ payload })=>onCallOffer(convId, payload))
+    .on('broadcast', { event:'answer' }, ({ payload })=>onCallAnswer(convId, payload))
+    .on('broadcast', { event:'ice' },    ({ payload })=>onCallIce(convId, payload))
+    .on('broadcast', { event:'leave' },  ({ payload })=>{
+        if(payload && CALL && CALL.convId===convId) dropPeer(payload.from);
+      })
+    .on('presence', { event:'sync' }, ()=>onCallPresence(convId))
+    .subscribe();
+  return ch;
+}
+function dropCallChannel(convId){
+  const ch = CALL_CH[convId]; if(!ch) return;
+  delete CALL_CH[convId];
+  try{ sb.removeChannel(ch); }catch(e){}
+}
+function callSend(convId, event, payload){
+  const ch = CALL_CH[convId]; if(!ch) return;
+  try{ ch.send({ type:'broadcast', event, payload }); }catch(e){}
+}
+function waitCallSubscribed(ch){
+  return new Promise(res=>{
+    const t0 = Date.now();
+    const iv = setInterval(()=>{
+      if(ch.state==='joined'){ clearInterval(iv); setTimeout(res, 600); }
+      else if(Date.now()-t0 > 2500){ clearInterval(iv); res(); }
+    }, 120);
+  });
+}
+function inCallUsers(convId){
+  const ch = CALL_CH[convId]; if(!ch) return [];
+  let st = {};
+  try{ st = ch.presenceState(); }catch(e){ return []; }
+  const seen = {}, out = [];
+  Object.keys(st).forEach(k=>{
+    (st[k]||[]).forEach(p=>{
+      const uid = p.user_id || k;
+      if(p.inCall && !seen[uid]){ seen[uid]=1; out.push({ user_id:uid, username:p.username||'' }); }
+    });
+  });
+  return out;
+}
+function onCallPresence(convId){
+  const others = inCallUsers(convId).filter(u=>u.user_id!==ME.id);
+  if(others.length) CALL_ACTIVE[convId] = true; else delete CALL_ACTIVE[convId];
+  if(CALL && CALL.convId===convId && CALL.inCall){
+    if(others.length) CALL.hadPeers = true;
+    if(CALL.hadPeers && others.length===0){
+      toast('📞 La llamada terminó');
+      endCall(true);
+      return;
+    }
+    renderCallUi();
+  }
+  updateCallBanner();
+}
+function onCallRing(convId, payload){
+  if(!payload || payload.from===ME.id) return;
+  CALL_ACTIVE[convId] = true;
+  updateCallBanner();
+  if(CALL) return; // ya estoy en una llamada
+  if(INCOMING && INCOMING.convId===convId) return;
+  INCOMING = { convId, fromId:payload.from,
+    fromName:payload.name||'Alguien', avatar:payload.avatar||null };
+  renderIncoming();
+}
+function onCallRingEnd(convId, payload){
+  delete CALL_ACTIVE[convId];
+  updateCallBanner();
+  if(INCOMING && INCOMING.convId===convId){ INCOMING = null; renderIncoming(); }
+}
+/* Inbox personal: recibe el ring aunque no tenga ese chat abierto */
+function startCallInbox(){
+  if(CALL_INBOX || !ME) return;
+  try{
+    CALL_INBOX = sb.channel('call-inbox-'+ME.id, { config:{ broadcast:{ self:false } } })
+      .on('broadcast', { event:'ring' },
+        ({ payload })=>{ if(payload && payload.convId) onCallRing(payload.convId, payload); })
+      .on('broadcast', { event:'ring-end' },
+        ({ payload })=>{ if(payload && payload.convId) onCallRingEnd(payload.convId, payload); })
+      .subscribe();
+  }catch(e){ CALL_INBOX = null; }
+}
+function inboxSend(userId, event, payload){
+  try{
+    const ch = sb.channel('call-inbox-'+userId);
+    ch.subscribe(status=>{
+      if(status==='SUBSCRIBED'){
+        try{ ch.send({ type:'broadcast', event, payload }); }catch(e){}
+        setTimeout(()=>{ try{ sb.removeChannel(ch); }catch(e){} }, 500);
+      }
+    });
+  }catch(e){}
+}
+/* ===== Pantalla de llamada entrante ===== */
+function renderIncoming(){
+  const box = document.getElementById('incomingbox'); if(!box) return;
+  if(!INCOMING){ box.innerHTML=''; return; }
+  const p = PROFILES[INCOMING.fromId];
+  const name = (p && p.username) || INCOMING.fromName;
+  const avatar = (p && p.avatar_url) || INCOMING.avatar || LOGO;
+  box.innerHTML = '<div class="callincoming"><div class="callinc-card">' +
+    '<img class="callinc-ava" src="'+esc(avatar)+'" alt="">' +
+    '<div class="callinc-name">'+esc(name)+'</div>' +
+    '<div class="mut">📹 Videollamada entrante</div>' +
+    '<div class="row" style="justify-content:center;gap:14px;margin-top:18px">' +
+    '<button class="primary" onclick="acceptCall()">✅ Aceptar</button>' +
+    '<button class="danger" onclick="rejectCall()">❌ Rechazar</button></div></div></div>';
+}
+function rejectCall(){
+  if(!INCOMING) return;
+  const inc = INCOMING; INCOMING = null; renderIncoming();
+  ensureCallChannel(inc.convId);
+  // Espera a que el canal conecte para que el aviso llegue a quien llama.
+  setTimeout(()=>callSend(inc.convId, 'reject', { from:ME.id, name:ME.username }), 700);
+}
+async function acceptCall(){
+  if(!INCOMING) return;
+  const convId = INCOMING.convId;
+  INCOMING = null; renderIncoming();
+  if(!(VIEW==='chat' && VIEW_ARG===convId)) go('chat', convId);
+  await joinCallMedia(convId);
+}
+function joinCallBtn(convId){ joinCallMedia(convId); }
+/* ===== Entrar a la llamada (medios) ===== */
+async function joinCallMedia(convId){
+  if(CALL){ toast('Ya estás en una llamada'); return false; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    toast('Este navegador no permite llamadas.'); return false;
+  }
+  const ch = ensureCallChannel(convId);
+  await waitCallSubscribed(ch);
+  const others = inCallUsers(convId).filter(u=>u.user_id!==ME.id);
+  if(others.length >= CALL_MAX){ toast(CALL_FULL_MSG); return false; }
+  let stream = null, videoOk = true;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:true });
+  }catch(e1){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+      videoOk = false;
+      toast('📷 Sin cámara: entras solo con voz');
+    }catch(e2){
+      toast('🚫 No diste permiso de cámara/micrófono. Revisa los permisos del navegador.');
+      return false;
+    }
+  }
+  CALL = { convId, localStream:stream, peers:{}, streams:{}, pendingIce:{},
+    inCall:true, isCaller:false, micOn:true, camOn:videoOk,
+    hadPeers:others.length>0, ringTimer:null };
+  try{
+    await ch.track({ user_id:ME.id, username:ME.username,
+      avatar:ME.avatar_url||null, inCall:true });
+  }catch(e){}
+  CALL_ACTIVE[convId] = true;
+  callSend(convId, 'join', { from:ME.id });
+  others.forEach(u=>callOfferTo(u.user_id)); // quien entra ofrece a los que ya estaban
+  renderCallUi();
+  updateCallBanner();
+  return true;
+}
+/* ===== Botón 📹 de la cabecera: llama o se une si ya hay llamada ===== */
+async function startCall(convId){
+  if(CALL){
+    if(CALL.convId!==convId) toast('Ya estás en una llamada');
+    return;
+  }
+  if(CALL_ACTIVE[convId]){ joinCallMedia(convId); return; }
+  const ok = await joinCallMedia(convId);
+  if(!ok || !CALL) return;
+  CALL.isCaller = true;
+  const payload = { convId, from:ME.id, name:ME.username, avatar:ME.avatar_url||null };
+  callSend(convId, 'ring', payload);
+  for(const uid of callRecipients(convId)){
+    inboxSend(uid, 'ring', payload);
+    notify(uid, 'call', '📹 Videollamada entrante',
+      ME.username+' te está llamando', 'chat', convId);
+  }
+  CALL.ringTimer = setTimeout(()=>{
+    if(CALL && CALL.convId===convId && !CALL.hadPeers){
+      toast('📞 No contestaron');
+      callSend(convId, 'ring-end', { from:ME.id });
+      callRecipients(convId).forEach(uid=>inboxSend(uid, 'ring-end', { convId }));
+      endCall(true);
+    }
+  }, CALL_RING_MS);
+}
+/* ===== Malla WebRTC: pares, ofertas, respuestas y candidatos ===== */
+function callPeer(uid){
+  if(CALL.peers[uid]) return CALL.peers[uid];
+  const pc = new RTCPeerConnection(CALL_STUN);
+  CALL.peers[uid] = pc;
+  if(CALL.localStream)
+    CALL.localStream.getTracks().forEach(tr=>{
+      try{ pc.addTrack(tr, CALL.localStream); }catch(e){}
+    });
+  pc.onicecandidate = ev=>{
+    if(ev.candidate && CALL)
+      callSend(CALL.convId, 'ice',
+        { from:ME.id, to:uid, candidate:ev.candidate.toJSON() });
+  };
+  pc.ontrack = ev=>{
+    if(!CALL) return;
+    CALL.streams[uid] = ev.streams[0];
+    renderCallUi();
+  };
+  pc.onconnectionstatechange = ()=>{
+    if(pc.connectionState==='failed' || pc.connectionState==='closed') dropPeer(uid);
+  };
+  return pc;
+}
+async function callOfferTo(uid){
+  if(!CALL) return;
+  const pc = callPeer(uid);
+  try{
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    callSend(CALL.convId, 'offer', { from:ME.id, to:uid, sdp:pc.localDescription });
+  }catch(e){}
+}
+async function onCallOffer(convId, payload){
+  if(!payload || payload.to!==ME.id || !CALL ||
+     CALL.convId!==convId || !CALL.inCall) return;
+  const pc = callPeer(payload.from);
+  try{
+    await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+    await flushIce(payload.from, pc);
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    callSend(convId, 'answer', { from:ME.id, to:payload.from, sdp:pc.localDescription });
+  }catch(e){}
+}
+async function onCallAnswer(convId, payload){
+  if(!payload || payload.to!==ME.id || !CALL || CALL.convId!==convId) return;
+  const pc = CALL.peers[payload.from]; if(!pc) return;
+  try{
+    await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+    await flushIce(payload.from, pc);
+  }catch(e){}
+}
+async function onCallIce(convId, payload){
+  if(!payload || payload.to!==ME.id || !CALL || CALL.convId!==convId) return;
+  const pc = CALL.peers[payload.from];
+  if(pc && pc.remoteDescription){
+    try{ await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)); }catch(e){}
+  } else {
+    (CALL.pendingIce[payload.from] = CALL.pendingIce[payload.from]||[])
+      .push(payload.candidate);
+  }
+}
+async function flushIce(uid, pc){
+  const q = (CALL.pendingIce && CALL.pendingIce[uid]) || [];
+  for(const c of q){
+    try{ await pc.addIceCandidate(new RTCIceCandidate(c)); }catch(e){}
+  }
+  if(CALL.pendingIce) CALL.pendingIce[uid] = [];
+}
+function dropPeer(uid){
+  if(!CALL) return;
+  const pc = CALL.peers[uid];
+  if(pc){ try{ pc.close(); }catch(e){} delete CALL.peers[uid]; }
+  if(CALL.streams) delete CALL.streams[uid];
+  renderCallUi();
+}
+/* ===== Salir / colgar ===== */
+async function endCall(silent){
+  if(!CALL) return;
+  const call = CALL; CALL = null;
+  if(call.ringTimer) clearTimeout(call.ringTimer);
+  callSend(call.convId, 'leave', { from:ME.id });
+  Object.keys(call.peers).forEach(uid=>{
+    try{ call.peers[uid].close(); }catch(e){}
+  });
+  if(call.localStream)
+    call.localStream.getTracks().forEach(t=>{ try{ t.stop(); }catch(e){} });
+  const box = document.getElementById('callbox');
+  if(box) box.innerHTML = '';
+  const ch = CALL_CH[call.convId];
+  if(ch){ try{ await ch.untrack(); }catch(e){} }
+  if(!(VIEW==='chat' && VIEW_ARG===call.convId)) dropCallChannel(call.convId);
+  if(!silent) toast('📞 Llamada terminada');
+  updateCallBanner();
+}
+/* ===== Interfaz de la llamada ===== */
+function renderCallUi(){
+  const box = document.getElementById('callbox'); if(!box) return;
+  if(!CALL){ box.innerHTML=''; return; }
+  const users = inCallUsers(CALL.convId);
+  const count = Math.max(users.length, 1);
+  let tiles = '<div class="calltile me"><video id="call-local" autoplay playsinline muted></video><span>Yo</span></div>';
+  Object.keys(CALL.streams||{}).forEach(uid=>{
+    const p = PROFILES[uid];
+    tiles += '<div class="calltile"><video id="call-v-'+uid+'" autoplay playsinline></video><span>'+
+      esc((p && p.username) || 'Usuario')+'</span></div>';
+  });
+  users.filter(u=>u.user_id!==ME.id && !(CALL.streams && CALL.streams[u.user_id]))
+    .forEach(u=>{
+      tiles += '<div class="calltile"><div class="callwait">⏳</div><span>'+
+        esc(u.username || 'Usuario')+'</span></div>';
+    });
+  box.innerHTML = '<div class="callui"><div class="callhead"><b>📹 '+
+    esc(CALL_TITLES[CALL.convId] || 'Videollamada')+'</b>'+
+    '<span class="mut">'+count+'/'+CALL_MAX+' personas</span></div>'+
+    '<div class="callgrid">'+tiles+'</div>'+
+    '<div class="callcontrols">'+
+    '<button class="callbtn" title="Micrófono" onclick="toggleCallMic()">'+(CALL.micOn?'🎤':'🔇')+'</button>'+
+    '<button class="callbtn" title="Cámara" onclick="toggleCallCam()">'+(CALL.camOn?'📷':'🚫')+'</button>'+
+    '<button class="callbtn hangup" title="Colgar" onclick="endCall()">📞</button>'+
+    '</div></div>';
+  const lv = document.getElementById('call-local');
+  if(lv && CALL.localStream) lv.srcObject = CALL.localStream;
+  Object.keys(CALL.streams||{}).forEach(uid=>{
+    const v = document.getElementById('call-v-'+uid);
+    if(v) v.srcObject = CALL.streams[uid];
+  });
+}
+function toggleCallMic(){
+  if(!CALL || !CALL.localStream) return;
+  CALL.micOn = !CALL.micOn;
+  CALL.localStream.getAudioTracks().forEach(t=>{ t.enabled = CALL.micOn; });
+  renderCallUi();
+}
+function toggleCallCam(){
+  if(!CALL || !CALL.localStream) return;
+  CALL.camOn = !CALL.camOn;
+  CALL.localStream.getVideoTracks().forEach(t=>{ t.enabled = CALL.camOn; });
+  renderCallUi();
+}
+/* ===== Aviso «hay llamada» dentro del chat + escucha al abrirlo ===== */
+function updateCallBanner(){
+  const b = document.getElementById('call-banner'); if(!b) return;
+  const convId = VIEW_ARG;
+  if(VIEW==='chat' && convId && CALL_ACTIVE[convId] &&
+     !(CALL && CALL.convId===convId)){
+    b.innerHTML = '<div class="notice" style="display:flex;align-items:center;gap:10px;justify-content:space-between">'+
+      '<span>📹 Hay una videollamada en curso en este chat</span>'+
+      '<button class="small primary" onclick="joinCallBtn(\''+convId+'\')">📹 Unirse a la llamada</button></div>';
+  } else b.innerHTML = '';
+}
+function initChatCall(conv, eligible, title){
+  CALL_CONV = conv;
+  if(conv) CALL_TITLES[conv.id] = title;
+  // Deja de escuchar canales de otros chats (salvo el de mi llamada).
+  Object.keys(CALL_CH).forEach(id=>{
+    if(conv && id!==conv.id && !(CALL && CALL.convId===id)) dropCallChannel(id);
+  });
+  if(!eligible || !conv) return;
+  ensureCallChannel(conv.id);
+  updateCallBanner();
+}
+
 function toggleAttachMenu(ev){
   if(ev) ev.stopPropagation();
   const m = document.getElementById('attach-menu');
