@@ -917,7 +917,8 @@ async function renderWall(){
 
 /* ===== AMIGOS ===== */
 function friendButtons(other){
-  if(other.id===ME.id) return '';
+  if(other.id===ME.id)
+    return '<button class="small primary" onclick="openSelfChat()">🔖 Mensajes guardados — mándate mensajes a ti mismo</button>';
   if(other.is_super_admin)
     return '<button class="small primary" onclick="openTicket(\''+other.id+'\')">🎫 Solicitar ticket</button>';
   const f = friendshipWith(other.id);
@@ -974,6 +975,10 @@ async function renderFriends(){
   const friends = FRIENDSHIPS.filter(f=>f.status==='accepted')
     .map(f=>PROFILES[f.requester_id===ME.id?f.addressee_id:f.requester_id]).filter(Boolean);
   $('#view').innerHTML = '<h2 style="margin:14px">👥 '+t('friends')+'</h2>' +
+    '<div class="card themed"'+themeStyle(ME.theme_color, ME.bg_image_url)+'><div class="row">' +
+      avatarHtml(ME.id) + '<div style="flex:1">' + nameHtml(ME.id) +
+      '<div class="mut small">🔖 Mensajes guardados — mándate mensajes a ti mismo</div></div>' +
+      '<button class="primary" onclick="openSelfChat()">💬 Abrir</button></div></div>' +
     (incoming.length?'<h3 style="margin:14px">'+t('requests')+' ('+incoming.length+')</h3>'+
       incoming.map(f=>userCard(PROFILES[f.requester_id])).join(''):'') +
     '<h3 style="margin:14px">'+t('friendsList')+' ('+friends.length+')</h3>' +
@@ -984,13 +989,48 @@ async function renderFriends(){
 function searchPlayers(q){
   q = q.trim().toLowerCase();
   const box = $('#search-results'); if(!q){ box.innerHTML=''; return; }
-  const found = Object.values(PROFILES).filter(p=>p.id!==ME.id &&
-    (p.username.toLowerCase().includes(q) || p.player_id.toLowerCase().includes(q))).slice(0,20);
+  const found = Object.values(PROFILES).filter(p=>
+    (p.username.toLowerCase().includes(q) || p.player_id.toLowerCase().includes(q)))
+    .sort((a,b)=>(b.id===ME.id)-(a.id===ME.id)).slice(0,20);
   box.innerHTML = found.map(p=>userCard(p)).join('') || '<p class="mut">Sin resultados.</p>';
 }
 
 /* ===== MENSAJES / CHATS ===== */
+/* Chat con uno mismo (Mensajes guardados): DM de un solo miembro (yo),
+   identificado por name='Mensajes guardados' + created_by=yo. */
+function isSelfChat(conv){
+  return !!conv && conv.type==='dm' && conv.name==='Mensajes guardados' &&
+    conv.created_by===ME.id;
+}
+async function ensureSelfChat(){
+  const { data:convs } = await sb.from('conversations').select('*')
+    .eq('type','dm').eq('name','Mensajes guardados').eq('created_by',ME.id)
+    .order('created_at');
+  for(const c of (convs||[])){
+    const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
+    if((ms||[]).length===1 && ms[0].user_id===ME.id) return c.id;
+    if(!(ms||[]).length){
+      await sb.from('conversation_members')
+        .insert({ conversation_id:c.id, user_id:ME.id, status:'accepted' });
+      return c.id;
+    }
+  }
+  const { data:conv, error } = await sb.from('conversations')
+    .insert({ type:'dm', name:'Mensajes guardados', created_by:ME.id,
+      photo_url:ME.avatar_url||null, theme_color:ME.theme_color||'#e50914' })
+    .select().single();
+  if(error){ toast(error.message); return null; }
+  const { error:e2 } = await sb.from('conversation_members')
+    .insert({ conversation_id:conv.id, user_id:ME.id, status:'accepted' });
+  if(e2){ toast(e2.message); return null; }
+  return conv.id;
+}
+async function openSelfChat(){
+  const convId = await ensureSelfChat();
+  if(convId) go('chat', convId);
+}
 async function ensureDm(otherId){
+  if(otherId===ME.id) return ensureSelfChat();
   const other = PROFILES[otherId];
   if(!other) return null;
   if(!isFriend(otherId) && !other.is_super_admin && !ME.is_super_admin){
@@ -1001,8 +1041,9 @@ async function ensureDm(otherId){
   if(myConvs.length){
     const { data:convs } = await sb.from('conversations').select('*').eq('type','dm').in('id',myConvs);
     for(const c of (convs||[])){
+      if(isSelfChat(c)) continue;
       const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
-      if((ms||[]).some(m=>m.user_id===otherId)) return c.id;
+      if(otherId!==ME.id && (ms||[]).some(m=>m.user_id===otherId)) return c.id;
     }
   }
   const { data:conv, error } = await sb.from('conversations')
@@ -1042,6 +1083,63 @@ async function sendTicket(adminId){
   closeModal(); toast('🎫 Ticket enviado al Administrador.');
   go('chat', convId);
 }
+/* Lista de chats cargada (para el buscador en vivo sin re-renderizar la vista) */
+let CHAT_LIST = [];
+let chatSearchTimer = null, chatSearchToken = 0;
+function chatListHtml(entries, snippets){
+  if(!entries.length) return '';
+  return entries.map(e=>{
+    const snip = snippets && snippets[e.id];
+    return '<div class="card" onclick="go(\'chat\',\''+e.id+'\')" style="cursor:pointer"><div class="row">' +
+      '<img class="avatar" src="'+esc(e.photo)+'"><div style="flex:1"><b>'+esc(e.title)+'</b>' +
+      '<div class="mut small">'+esc(e.sub)+'</div>' +
+      (snip?'<div class="mut small" style="margin-top:4px">💬 «'+esc(snip)+'»</div>':'') +
+      '</div>' +
+      (e.unread?'<span class="badge" style="position:static">'+e.unread+'</span>':'')+'</div></div>';
+  }).join('');
+}
+async function onChatSearch(value){
+  const q = (value||'').trim();
+  clearTimeout(chatSearchTimer);
+  const token = ++chatSearchToken;
+  const box = document.getElementById('chat-results');
+  if(!box) return;
+  if(!q){
+    box.innerHTML = chatListHtml(CHAT_LIST, null) ||
+      '<div class="card mut">'+t('noChats')+'</div>';
+    return;
+  }
+  chatSearchTimer = setTimeout(async ()=>{
+    const ql = q.toLowerCase();
+    const byName = CHAT_LIST.filter(e=>e.searchText.includes(ql));
+    const snippets = {};
+    const ids = CHAT_LIST.map(e=>e.id);
+    if(ids.length){
+      const pattern = '%' + q.replace(/\\/g,'\\\\').replace(/%/g,'\\%').replace(/_/g,'\\_') + '%';
+      const { data:msgs } = await sb.from('messages')
+        .select('conversation_id,body,created_at')
+        .in('conversation_id',ids).ilike('body',pattern)
+        .order('created_at',{ascending:false}).limit(100);
+      for(const m of (msgs||[])){
+        if(!snippets[m.conversation_id] && m.body){
+          const body = m.body.replace(/\s+/g,' ').trim();
+          const at = body.toLowerCase().indexOf(ql);
+          const from = Math.max(0, at-30);
+          snippets[m.conversation_id] =
+            (from>0?'…':'') + body.slice(from, from+90) +
+            (from+90<body.length?'…':'');
+        }
+      }
+    }
+    if(token!==chatSearchToken) return; // llegó una búsqueda más nueva
+    const matchedIds = new Set([...byName.map(e=>e.id), ...Object.keys(snippets)]);
+    const entries = CHAT_LIST.filter(e=>matchedIds.has(e.id));
+    const box2 = document.getElementById('chat-results');
+    if(!box2) return;
+    box2.innerHTML = entries.length ? chatListHtml(entries, snippets)
+      : '<div class="card mut">Sin resultados para “'+esc(q)+'”.</div>';
+  }, 300);
+}
 async function renderMessages(){
   let { data:members } = await sb.from('conversation_members').select('*').eq('user_id',ME.id);
   members = members || [];
@@ -1053,6 +1151,8 @@ async function renderMessages(){
   ({ convs, members } = await mergeClanConversations(convs, members));
   const invites = (members||[]).filter(m=>m.status==='invited');
   let html = '<h2 style="margin:14px">💬 '+t('messages')+'</h2>' +
+    '<div class="card"><input id="chat-search" placeholder="🔍 Buscar chat por nombre o mensaje…" ' +
+      'oninput="onChatSearch(this.value)" style="margin:0"></div>' +
     '<div class="card"><button class="primary" onclick="newGroupForm()">➕ '+t('newGroup')+'</button></div>';
   for(const inv of invites){
     const c = convs.find(x=>x.id===inv.conversation_id); if(!c) continue;
@@ -1063,13 +1163,17 @@ async function renderMessages(){
       '<div class="row"><button class="primary" onclick="answerGroupInvite(\''+c.id+'\',true)">Unirse al grupo</button>' +
       '<button onclick="answerGroupInvite(\''+c.id+'\',false)">No unirse</button></div></div>';
   }
-  let listed = 0;
+  CHAT_LIST = [];
   for(const c of convs){
     const my = (members||[]).find(m=>m.conversation_id===c.id);
     if(!my || my.status!=='accepted') continue;
-    listed++;
     let title = c.name || 'Grupo', photo = c.photo_url || LOGO;
-    if(c.type==='dm'){
+    let sub = c.type==='dm' ? 'Chat personal' : c.type==='clan' ? t('clanChat') : t('groups');
+    if(isSelfChat(c)){
+      title = '🔖 Mensajes guardados';
+      photo = ME.avatar_url || LOGO;
+      sub = 'Chat contigo mismo';
+    } else if(c.type==='dm'){
       const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
       const other = PROFILES[((ms||[]).find(m=>m.user_id!==ME.id)||{}).user_id];
       if(other){ title = other.username; photo = other.avatar_url || LOGO; }
@@ -1077,12 +1181,13 @@ async function renderMessages(){
     if(c.type==='clan' && CLANS[c.clan_id]){ title = '🛡️ '+CLANS[c.clan_id].name; photo = CLANS[c.clan_id].flag_url || LOGO; }
     const { count:unread } = await sb.from('messages').select('*',{count:'exact',head:true})
       .eq('conversation_id',c.id).neq('sender_id',ME.id).gt('created_at',my.last_read_at);
-    html += '<div class="card" onclick="go(\'chat\',\''+c.id+'\')" style="cursor:pointer"><div class="row">' +
-      '<img class="avatar" src="'+esc(photo)+'"><div style="flex:1"><b>'+esc(title)+'</b>' +
-      '<div class="mut small">'+(c.type==='dm'?'Chat personal':c.type==='clan'?t('clanChat'):t('groups'))+'</div></div>' +
-      (unread?'<span class="badge" style="position:static">'+unread+'</span>':'')+'</div></div>';
+    CHAT_LIST.push({ id:c.id, title, photo, sub, unread:unread||0,
+      searchText:(title+' '+(c.name||'')+' '+sub).toLowerCase() });
   }
-  if(!listed && !invites.length) html += '<div class="card mut">'+t('noChats')+'</div>';
+  html += '<div id="chat-results">' +
+    (chatListHtml(CHAT_LIST, null) ||
+      (invites.length ? '' : '<div class="card mut">'+t('noChats')+'</div>')) +
+    '</div>';
   $('#view').innerHTML = html;
 }
 async function answerGroupInvite(convId, join){
@@ -1144,7 +1249,8 @@ async function renderChat(convId, keepScroll){
   const ids = (messages||[]).map(m=>m.id);
   const reactions = ids.length ? (await sb.from('reactions').select('*').in('message_id',ids)).data||[] : [];
   let title = conv.name || 'Grupo';
-  if(conv.type==='dm'){
+  if(isSelfChat(conv)) title = '🔖 Mensajes guardados';
+  else if(conv.type==='dm'){
     const other = PROFILES[((members||[]).find(m=>m.user_id!==ME.id)||{}).user_id];
     if(other) title = other.username;
   }
@@ -1824,6 +1930,7 @@ async function toggleStoryReactions(){
 /* DM para comentar un estado: privado solo entre quien comenta y el autor,
    aunque no sean amigos (es la puerta que pidió Miguel para historias). */
 async function ensureDmForStory(otherId){
+  if(otherId===ME.id) return ensureSelfChat();
   const { data:members } = await sb.from('conversation_members')
     .select('conversation_id').eq('user_id',ME.id);
   const myConvs = (members||[]).map(m=>m.conversation_id);
@@ -1831,8 +1938,9 @@ async function ensureDmForStory(otherId){
     const { data:convs } = await sb.from('conversations').select('*')
       .eq('type','dm').in('id',myConvs);
     for(const c of (convs||[])){
+      if(isSelfChat(c)) continue;
       const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
-      if((ms||[]).some(m=>m.user_id===otherId)) return c.id;
+      if(otherId!==ME.id && (ms||[]).some(m=>m.user_id===otherId)) return c.id;
     }
   }
   const { data:conv, error } = await sb.from('conversations')
