@@ -77,6 +77,28 @@ button.danger{background:linear-gradient(135deg,#ff2b36,#e50914 50%,#7d030b);bor
 .micbtn.recording{background:linear-gradient(135deg,#ff2b36,#a3040e)!important;animation:micpulse 1s infinite}
 @keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(229,9,20,.7)}50%{box-shadow:0 0 0 10px rgba(229,9,20,0)}}
 audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
+/* ===== AUDIO: reproductor propio + animación de volumen al grabar ===== */
+.aplayer{display:flex;gap:10px;align-items:center;margin-top:8px;padding:10px 12px;border-radius:20px;background:linear-gradient(150deg,rgba(10,10,14,.72),rgba(28,28,38,.85) 55%,color-mix(in srgb,var(--tc,#e50914) 26%,#0c0c10));border:1px solid color-mix(in srgb,var(--tc,#e50914) 60%,rgba(255,255,255,.25));box-shadow:0 10px 24px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16);min-width:238px;max-width:320px}
+.aplaybtn{flex:0 0 auto;width:52px;height:52px;padding:0;border-radius:50%;font-size:1.15rem;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--tc,#e50914) 62%,#fff),var(--tc,#e50914) 48%,color-mix(in srgb,var(--tc,#e50914) 42%,#000));border:1px solid rgba(255,255,255,.5);box-shadow:0 8px 20px color-mix(in srgb,var(--tc,#e50914) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.5)}
+.aplaybtn.playing{animation:micpulse 1.4s infinite}
+.amain{flex:1;min-width:0}
+.atitle{font-size:.82rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.awave{display:flex;align-items:center;gap:2.5px;height:38px;cursor:pointer;padding:2px 0}
+.abar{flex:1;min-width:2.5px;border-radius:99px;background:rgba(232,234,240,.32);transition:background .15s ease}
+.abar.on{background:linear-gradient(180deg,color-mix(in srgb,var(--tc,#e50914) 55%,#fff),var(--tc,#e50914));box-shadow:0 0 8px color-mix(in srgb,var(--tc,#e50914) 70%,transparent)}
+.atime{display:flex;justify-content:space-between;font-size:.74rem;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}
+.ahidden{display:none}
+.recpanel{position:sticky;bottom:168px;z-index:35;margin:8px 12px;padding:12px 16px;border-radius:999px;display:flex;gap:12px;align-items:center;background:linear-gradient(150deg,rgba(16,16,22,.96),rgba(44,7,12,.94));border:1px solid color-mix(in srgb,var(--tc,#e50914) 65%,rgba(255,255,255,.3));box-shadow:0 16px 36px rgba(0,0,0,.65),0 0 22px color-mix(in srgb,var(--tc,#e50914) 40%,transparent);backdrop-filter:blur(10px)}
+.recdot{flex:0 0 auto;width:13px;height:13px;border-radius:50%;background:#ff2b36;box-shadow:0 0 12px rgba(255,43,54,.9);animation:micpulse 1s infinite}
+.recbars{flex:1;display:flex;align-items:center;gap:3px;height:38px}
+.recbars span{flex:1;min-width:3px;height:6px;border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--tc,#e50914) 55%,#fff),var(--tc,#e50914) 60%,color-mix(in srgb,var(--tc,#e50914) 45%,#000));box-shadow:0 0 8px color-mix(in srgb,var(--tc,#e50914) 55%,transparent);transition:height .07s linear}
+.recbars.csswave span,.recpanel.sending .recbars span{animation:recwave .7s ease-in-out infinite alternate}
+@keyframes recwave{from{height:6px}to{height:34px}}
+.reclabel{flex:0 0 auto;font-size:.85rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.attachwrap{position:relative;flex:0 0 auto}
+.attachmenu{position:absolute;left:0;bottom:58px;z-index:60;min-width:215px;padding:8px;border-radius:20px;background:linear-gradient(160deg,rgba(44,44,58,.98),rgba(16,16,22,.98) 65%,rgba(44,7,12,.98));border:1px solid color-mix(in srgb,var(--tc,#e50914) 55%,rgba(255,255,255,.3));box-shadow:0 22px 46px rgba(0,0,0,.78)}
+.attachmenu label{display:block;padding:12px 14px;border-radius:14px;cursor:pointer;font-weight:700;color:#fff}
+.attachmenu label:active,.attachmenu label:hover{background:rgba(255,255,255,.08)}
 .picker{display:flex;gap:4px;background:linear-gradient(145deg,#2e2e3c,#17171f);border:1px solid var(--line);border-radius:999px;padding:6px;margin-top:8px;width:fit-content;box-shadow:0 12px 26px rgba(0,0,0,.55)}
 .picker button{font-size:1.35rem;background:none;border:0;padding:4px 8px;border-radius:999px;box-shadow:none}
 .msg{position:relative;max-width:84%;padding:11px 44px 11px 14px;border-radius:22px 22px 22px 8px;margin:6px 0;background:linear-gradient(155deg,#2c2c3a,#191922);border:1px solid var(--line);box-shadow:0 10px 22px rgba(0,0,0,.45)}
@@ -239,6 +261,7 @@ function linkify(text){
 }
 document.addEventListener('click', e=>{
   if(!e.target.closest('.dotswrap')) closeAllDots();
+  if(!e.target.closest('.attachwrap')){ const am=document.getElementById('attach-menu'); if(am) am.classList.add('hidden'); }
   const a = e.target.closest('[data-extlink]');
   if(a){ e.preventDefault(); confirmLink(a.dataset.extlink); }
 });
@@ -559,13 +582,87 @@ async function renderView(opts){
 }
 
 /* ===== PUBLICACIONES / MURO ===== */
+function audioBarsHtml(seed){
+  let s = 7;
+  const str = String(seed||'audio');
+  for(let i=0;i<str.length;i++) s = (s*31 + str.charCodeAt(i)) % 9973;
+  let bars = '';
+  for(let i=0;i<28;i++){
+    s = (s*1103515245 + 12345) % 2147483648;
+    const hgt = 22 + (s % 72); // 22%..93%
+    bars += '<span class="abar" style="height:'+hgt+'%"></span>';
+  }
+  return bars;
+}
 function mediaHtml(item){
   if(!item.media_url) return '';
-  if(item.media_type==='audio')
-    return '<audio class="voice" src="'+esc(item.media_url)+'" controls preload="metadata"></audio>';
+  if(item.media_type==='audio'){
+    const aid = String(item.id || item.media_url).replace(/[^a-zA-Z0-9_-]/g,'');
+    const title = (item.body && item.body.startsWith('🎵')) ? item.body : '';
+    return '<div class="aplayer" id="ap-'+aid+'">' +
+      '<button type="button" class="aplaybtn" aria-label="Reproducir audio" onclick="toggleAudio(\''+aid+'\')">▶️</button>' +
+      '<div class="amain">' +
+        (title?'<div class="atitle">'+esc(title)+'</div>':'') +
+        '<div class="awave" title="Toca para adelantar" onclick="seekAudio(event,\''+aid+'\')">'+audioBarsHtml(aid)+'</div>' +
+        '<div class="atime"><span class="acur">0:00</span><span class="adur">0:00</span></div>' +
+      '</div>' +
+      '<audio class="ahidden" preload="metadata" src="'+esc(item.media_url)+'"' +
+        ' onloadedmetadata="audioMeta(\''+aid+'\')" ontimeupdate="audioProgress(\''+aid+'\')"' +
+        ' onended="audioEnded(\''+aid+'\')"></audio></div>';
+  }
   return item.media_type==='video'
     ? '<video class="postimg" src="'+esc(item.media_url)+'" controls playsinline></video>'
     : '<img class="postimg" src="'+esc(item.media_url)+'" loading="lazy">';
+}
+/* ===== REPRODUCTOR DE AUDIO propio (notas de voz y canciones) ===== */
+function audioEls(aid){
+  const box = document.getElementById('ap-'+aid);
+  if(!box) return null;
+  return { box, audio:box.querySelector('audio'), btn:box.querySelector('.aplaybtn'),
+    cur:box.querySelector('.acur'), dur:box.querySelector('.adur'),
+    bars:box.querySelectorAll('.abar') };
+}
+function paintAudioBars(els){
+  const d = els.audio.duration, t = els.audio.currentTime;
+  const ratio = (d && isFinite(d) && d>0) ? Math.min(1, t/d) : 0;
+  const on = Math.round(ratio * els.bars.length);
+  els.bars.forEach((b,i)=>b.classList.toggle('on', i<on));
+  if(els.cur) els.cur.textContent = fmtSecs(Math.floor(t||0));
+  if(els.dur && d && isFinite(d)) els.dur.textContent = fmtSecs(Math.floor(d));
+}
+function audioMeta(aid){ const els=audioEls(aid); if(els) paintAudioBars(els); }
+function audioProgress(aid){ const els=audioEls(aid); if(els) paintAudioBars(els); }
+function audioEnded(aid){
+  const els=audioEls(aid); if(!els) return;
+  els.btn.textContent='▶️'; els.btn.classList.remove('playing');
+  els.audio.currentTime = 0; paintAudioBars(els);
+}
+function toggleAudio(aid){
+  const els=audioEls(aid); if(!els) return;
+  if(els.audio.paused){
+    // Solo un audio sonando a la vez
+    document.querySelectorAll('.aplayer audio').forEach(a=>{
+      if(a!==els.audio && !a.paused){
+        a.pause();
+        const other = a.closest('.aplayer');
+        const b = other && other.querySelector('.aplaybtn');
+        if(b){ b.textContent='▶️'; b.classList.remove('playing'); }
+      }
+    });
+    els.audio.play().then(()=>{
+      els.btn.textContent='⏸️'; els.btn.classList.add('playing');
+    }).catch(()=>toast('🎵 No se pudo reproducir este audio.'));
+  } else {
+    els.audio.pause();
+    els.btn.textContent='▶️'; els.btn.classList.remove('playing');
+  }
+}
+function seekAudio(ev, aid){
+  const els=audioEls(aid); if(!els || !els.audio.duration || !isFinite(els.audio.duration)) return;
+  const rect = ev.currentTarget.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (ev.clientX-rect.left)/rect.width));
+  els.audio.currentTime = ratio * els.audio.duration;
+  paintAudioBars(els);
 }
 function reactionSummary(reactions, kind, id){
   const mine = reactions.find(r=>r.user_id===ME.id);
@@ -996,12 +1093,24 @@ async function renderChat(convId, keepScroll){
       return '<div class="msg'+(mine?' me':'')+'">' +
         dotsHtml('dots-msg-'+m.id, msgMenu) +
         (mine?'':'<div>'+nameHtml(m.sender_id)+'</div>') +
-        (m.body?'<div>'+linkify(m.body)+'</div>':'') + mediaHtml(m) +
+        ((m.body && m.media_type!=='audio')?'<div>'+linkify(m.body)+'</div>':'') + mediaHtml(m) +
         '<div class="mut small">'+fmtDate(m.created_at)+(m.edited_at?' '+t('edited'):'')+'</div>' +
         reactionSummary(reactions.filter(r=>r.message_id===m.id),'message',m.id) +
         '</div>';
     }).join('') + '</div>' +
-    '<div class="composer"><label class="clipbtn" for="chat-file" title="Subir foto">📎</label><input type="file" id="chat-file" class="hiddenfile" accept="'+(ME.is_super_admin?'image/*,video/*':'image/*')+'" onchange="showFileName(this)"><span class="filename" id="chat-file-name" style="margin:0;max-width:90px"></span>' +
+    '<div id="rec-panel" class="recpanel hidden"><span class="recdot"></span>' +
+      '<div class="recbars" id="rec-bars">' +
+        Array.from({length:24},(_,i)=>'<span style="animation-delay:'+(i*0.045).toFixed(3)+'s"></span>').join('') +
+      '</div><span class="reclabel" id="rec-label">Grabando 0:00</span></div>' +
+    '<div class="composer"><div class="attachwrap">' +
+      '<button type="button" class="clipbtn" title="Adjuntar" onclick="toggleAttachMenu(event)">📎</button>' +
+      '<div id="attach-menu" class="attachmenu hidden">' +
+        '<label for="chat-file">📷 Foto'+(ME.is_super_admin?' / Video':'')+'</label>' +
+        '<label for="chat-audio-file">🎵 Audio o canción</label>' +
+      '</div></div>' +
+    '<input type="file" id="chat-file" class="hiddenfile" accept="'+(ME.is_super_admin?'image/*,video/*':'image/*')+'" onchange="showFileName(this);closeAttachMenu()">' +
+    '<input type="file" id="chat-audio-file" class="hiddenfile" accept="audio/*" onchange="sendAudioFile(\''+conv.id+'\',this)">' +
+    '<span class="filename" id="chat-file-name" style="margin:0;max-width:90px"></span>' +
     '<textarea id="chat-body" rows="1" placeholder="'+t('messages')+'…"></textarea>' +
     '<button class="clipbtn micbtn" id="mic-btn" title="🎤 Nota de voz (1 seg a 2 min)" onclick="toggleRecording(\''+conv.id+'\')">🎤</button>' +
     '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div></div>';
@@ -1076,6 +1185,41 @@ async function notifyChatRecipients(convId, preview){
   for(const uid of recipients)
     await notify(uid,'message',ME.username+' te envió un mensaje',preview||'');
 }
+function toggleAttachMenu(ev){
+  if(ev) ev.stopPropagation();
+  const m = document.getElementById('attach-menu');
+  if(m) m.classList.toggle('hidden');
+}
+function closeAttachMenu(){
+  const m = document.getElementById('attach-menu');
+  if(m) m.classList.add('hidden');
+}
+async function sendAudioFile(convId, input){
+  closeAttachMenu();
+  const file = input.files && input.files[0];
+  input.value = '';
+  if(!file) return;
+  if(file.size > 10*1024*1024)
+    return toast('🎵 El audio es muy grande: máximo 10 MB.');
+  try{
+    toast('🎵 Enviando audio…');
+    const ext = ((file.name.split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'')) || 'mp3';
+    const path = ME.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
+    const { error:upErr } = await sb.storage.from('media')
+      .upload(path, file, { contentType: file.type || 'audio/mpeg' });
+    if(upErr) throw upErr;
+    const { data } = sb.storage.from('media').getPublicUrl(path);
+    const title = '🎵 ' + file.name.replace(/\.[^.]+$/,'').slice(0,120);
+    const { error } = await sb.from('messages').insert({
+      conversation_id:convId, sender_id:ME.id, body:title,
+      media_url:data.publicUrl, media_path:path, media_type:'audio'
+    });
+    if(error) throw error;
+    await notifyChatRecipients(convId, title);
+    if(VIEW==='chat' && VIEW_ARG===convId) renderChat(convId);
+    else toast('🎵 Audio enviado.');
+  }catch(e){ toast(e.message); }
+}
 async function sendMessage(convId){
   const body = $('#chat-body').value.trim();
   const file = $('#chat-file').files[0];
@@ -1105,7 +1249,65 @@ function deleteMessage(id){
 }
 
 /* ===== NOTAS DE VOZ (mín. 1 s, máx. 120 s y se envía sola, ~24 kbps ≈ 180 KB/min) ===== */
-let voiceRec = null; // {recorder, stream, chunks, convId, startedAt, timer, stopTimer}
+let voiceRec = null; // {recorder, stream, chunks, convId, startedAt, timer, stopTimer, audioCtx, raf, waveTimer}
+function startRecWave(stream){
+  const panel = document.getElementById('rec-panel');
+  const barsBox = document.getElementById('rec-bars');
+  if(!panel || !barsBox) return;
+  panel.classList.remove('hidden','sending');
+  const bars = barsBox.querySelectorAll('span');
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) throw new Error('sin Web Audio');
+    const ctx = new AC();
+    if(ctx.state==='suspended') ctx.resume();
+    const source = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    source.connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    voiceRec.audioCtx = ctx;
+    const draw = ()=>{
+      if(!voiceRec) return;
+      analyser.getByteFrequencyData(data);
+      const step = Math.max(1, Math.floor(data.length*0.72/bars.length));
+      bars.forEach((bar,i)=>{
+        let sum=0;
+        for(let j=0;j<step;j++) sum += data[i*step+j]||0;
+        const v = sum/step/255; // 0..1
+        bar.style.height = Math.max(6, Math.round(6 + v*34)) + 'px';
+      });
+      voiceRec.raf = requestAnimationFrame(draw);
+    };
+    draw();
+  }catch(e){
+    // Respaldo: animación CSS de barritas
+    barsBox.classList.add('csswave');
+  }
+}
+function stopRecWave(sending){
+  const panel = document.getElementById('rec-panel');
+  const barsBox = document.getElementById('rec-bars');
+  const label = document.getElementById('rec-label');
+  if(voiceRec){
+    if(voiceRec.raf) cancelAnimationFrame(voiceRec.raf);
+    if(voiceRec.audioCtx){ try{ voiceRec.audioCtx.close(); }catch(e){} }
+  }
+  if(!panel) return;
+  if(sending){
+    if(barsBox){
+      barsBox.classList.remove('csswave');
+      barsBox.querySelectorAll('span').forEach(b=>b.style.height='');
+    }
+    panel.classList.remove('hidden');
+    panel.classList.add('sending');
+    if(label) label.textContent = 'Enviando…';
+  } else {
+    panel.classList.add('hidden');
+    panel.classList.remove('sending');
+  }
+}
 function fmtSecs(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 async function toggleRecording(convId){
   if(voiceRec){ voiceRec.recorder.stop(); return; }
@@ -1137,24 +1339,30 @@ async function toggleRecording(convId){
   recorder.start();
   const btn = $('#mic-btn');
   if(btn){ btn.classList.add('recording'); btn.textContent = '⏹️ 0:00'; }
+  startRecWave(stream);
   voiceRec.timer = setInterval(()=>{
+    const secs = fmtSecs(Math.floor((Date.now()-voiceRec.startedAt)/1000));
     const b = $('#mic-btn');
-    if(b) b.textContent = '⏹️ ' + fmtSecs(Math.floor((Date.now()-voiceRec.startedAt)/1000));
+    if(b) b.textContent = '⏹️ ' + secs;
+    const label = document.getElementById('rec-label');
+    if(label) label.textContent = 'Grabando ' + secs;
   }, 500);
   voiceRec.stopTimer = setTimeout(()=>{ if(voiceRec) voiceRec.recorder.stop(); }, 120000);
   toast('🎤 Grabando… toca ⏹️ para enviar (mínimo 1 segundo, máximo 2 minutos).');
 }
 async function finishRecording(){
-  const rec = voiceRec; voiceRec = null;
+  const rec = voiceRec;
   if(!rec) return;
+  stopRecWave(true); // barritas animadas de «enviando…» mientras sube
+  voiceRec = null;
   clearInterval(rec.timer); clearTimeout(rec.stopTimer);
   rec.stream.getTracks().forEach(tr=>tr.stop());
   const btn = $('#mic-btn');
   if(btn){ btn.classList.remove('recording'); btn.textContent = '🎤'; }
   const seconds = (Date.now()-rec.startedAt)/1000;
   const blob = new Blob(rec.chunks, { type: rec.mime || 'audio/webm' });
-  if(seconds < 1) return toast('La nota de voz debe durar mínimo 1 segundo.');
-  if(!blob.size) return toast('🎤 No se grabó audio, inténtalo de nuevo.');
+  if(seconds < 1){ stopRecWave(false); return toast('La nota de voz debe durar mínimo 1 segundo.'); }
+  if(!blob.size){ stopRecWave(false); return toast('🎤 No se grabó audio, inténtalo de nuevo.'); }
   try{
     const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
     const path = ME.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
@@ -1169,8 +1377,8 @@ async function finishRecording(){
     if(error) throw error;
     await notifyChatRecipients(rec.convId, '🎤 Nota de audio');
     if(VIEW==='chat' && VIEW_ARG===rec.convId) renderChat(rec.convId);
-    else toast('🎤 Nota de audio enviada.');
-  }catch(e){ toast(e.message); }
+    else { stopRecWave(false); toast('🎤 Nota de audio enviada.'); }
+  }catch(e){ stopRecWave(false); toast(e.message); }
 }
 
 /* ===== CLANES ===== */
