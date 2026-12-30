@@ -125,11 +125,22 @@ nav.bottom{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-
 nav.bottom button{flex:1;background:none;border:0;border-radius:999px;padding:6px 2px 5px;font-size:.76rem;color:var(--mut);position:relative;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:2px;transition:background .2s ease,color .2s ease,transform .15s ease}
 /* Íconos de la barra inferior en círculos 3D (v41): degradado, brillo radial
    y sombra con relieve, igual que los botones de llamada. */
-nav.bottom .navic{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;font-size:1.22rem;line-height:1;color:#fff;border:1.2px solid rgba(255,255,255,.28);background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.38),rgba(255,255,255,0) 48%),linear-gradient(145deg,#4b4b5e,#23232e 55%,#141419);box-shadow:0 5px 12px rgba(0,0,0,.5),inset 0 2px 3px rgba(255,255,255,.35),inset 0 -3px 5px rgba(0,0,0,.35);text-shadow:0 1px 3px rgba(0,0,0,.55);transition:transform .15s ease,box-shadow .2s ease,background .2s ease}
+nav.bottom .navic{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;font-size:1.22rem;line-height:1;color:#fff;border:1.2px solid rgba(255,255,255,.28);background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.38),rgba(255,255,255,0) 48%),linear-gradient(145deg,#4b4b5e,#23232e 55%,#141419);box-shadow:0 5px 12px rgba(0,0,0,.5),inset 0 2px 3px rgba(255,255,255,.35),inset 0 -3px 5px rgba(0,0,0,.35);text-shadow:0 1px 3px rgba(0,0,0,.55);transition:transform .15s ease,box-shadow .2s ease,background .2s ease}
 nav.bottom button:active .navic{transform:scale(.92)}
 nav.bottom .navlab{font-size:.72rem;line-height:1.1}
 nav.bottom button.on{color:#fff;font-weight:800;background:radial-gradient(ellipse 70% 90% at 50% 0%,rgba(229,9,20,.20),rgba(229,9,20,0) 70%);box-shadow:none}
 nav.bottom button.on .navic{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(145deg,#ff5961,#e50914 52%,#7d030b);border-color:rgba(255,255,255,.55);box-shadow:0 6px 16px rgba(0,0,0,.55),0 0 16px rgba(229,9,20,.75),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 6px rgba(0,0,0,.3);transform:scale(1.07)}
+/* Animación al tocar una opción de la barra inferior (v42): brinco con
+   rebote del círculo y onda de luz que se expande y se desvanece.
+   La clase .navtap la pone renderNav() solo en el toque más reciente
+   (ver NAV_TAP en go()), así corre sobre el botón recién dibujado
+   aunque la vista se re-renderice al cambiar de sección. */
+@media (prefers-reduced-motion: no-preference){
+nav.bottom button.navtap .navic{animation:navpop .45s cubic-bezier(.28,.84,.42,1)}
+nav.bottom button.navtap .navic::after{content:'';position:absolute;inset:-2px;border-radius:50%;border:2px solid rgba(255,120,128,.95);box-shadow:0 0 16px rgba(229,9,20,.85),inset 0 0 12px rgba(229,9,20,.5);opacity:0;pointer-events:none;animation:navripple .55s ease-out}
+}
+@keyframes navpop{0%{transform:scale(.86) translateY(0)}35%{transform:scale(1.24) translateY(-7px)}55%{transform:scale(1.03) translateY(-2px)}75%{transform:scale(1.13) translateY(-4px)}100%{transform:scale(1.07) translateY(0)}}
+@keyframes navripple{0%{opacity:.95;transform:scale(.72)}100%{opacity:0;transform:scale(1.95)}}
 nav.bottom .nb{position:absolute;top:0;right:calc(50% - 27px);z-index:2;background:linear-gradient(135deg,#ff2b36,#a3040e);color:#fff;font-size:.65rem;font-weight:800;border-radius:999px;padding:1px 6px;box-shadow:0 0 10px rgba(255,43,54,.9)}
 .avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;background:var(--panel2);border:2px solid var(--silver);box-shadow:0 0 0 2px rgba(229,9,20,.65),0 8px 18px rgba(0,0,0,.55);flex:none}
 .avatar.big{width:98px;height:98px;border-width:3px}
@@ -1784,15 +1795,22 @@ function updateBellBadge(){
     b.textContent = UNREAD_NOTIFS;
   } else if(b) b.remove();
 }
+/* Toque reciente en la barra inferior: go() lo registra y el siguiente
+   renderNav() le pone .navtap al botón tocado para que corra la
+   animación (brinco + onda) sobre el botón ya redibujado. Se consume
+   una sola vez para que los refrescos de contadores no la repitan. */
+let NAV_TAP_VIEW=null, NAV_TAP_AT=0, NAV_TAP_USED=true;
 function renderNav(){
   const nav = $('#bottomnav'); if(!ME){ nav.classList.add('hidden'); return; }
   updateBellBadge();
   nav.classList.remove('hidden');
-  const item = (v,icon,label,badge)=>'<button class="'+((VIEW===v||(v==='profile'&&VIEW==='settings'))?'on':'')+'" onclick="go(\''+v+'\')"><span class="navic">'+icon+'</span><span class="navlab">'+label+'</span>'+(badge?'<span class="nb">'+badge+'</span>':'')+'</button>';
+  const tapFresh = !NAV_TAP_USED && NAV_TAP_VIEW && (Date.now()-NAV_TAP_AT)<900;
+  const item = (v,icon,label,badge)=>'<button class="'+((VIEW===v||(v==='profile'&&VIEW==='settings'))?'on':'')+((tapFresh&&NAV_TAP_VIEW===v)?' navtap':'')+'" onclick="go(\''+v+'\')"><span class="navic">'+icon+'</span><span class="navlab">'+label+'</span>'+(badge?'<span class="nb">'+badge+'</span>':'')+'</button>';
   softSetHtml(nav, item('wall','🏠',t('wall')) + item('messages','💬',t('messages'),UNREAD_MSGS) +
     item('clans','🛡️',t('clans')) + item('friends','👥',t('friends')) + item('profile','👤',t('profile')));
+  if(tapFresh) NAV_TAP_USED = true;
 }
-function go(view, arg){ if(view!=='chat') teardownTyping(); VIEW=view; VIEW_ARG=arg||null; renderApp(); window.scrollTo(0,0); }
+function go(view, arg){ NAV_TAP_VIEW=view; NAV_TAP_AT=Date.now(); NAV_TAP_USED=false; if(view!=='chat') teardownTyping(); VIEW=view; VIEW_ARG=arg||null; renderApp(); window.scrollTo(0,0); }
 // Refresca la vista actual sin regresar arriba: conserva scroll y comentarios abiertos.
 function refreshView(){ return renderView({keepScroll:true, soft:true}); }
 /* Conserva lo escrito (composer, comentarios, buscador) al refrescar
