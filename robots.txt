@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://botitas-sp.github.io/mo2-social/sitemap.xml
