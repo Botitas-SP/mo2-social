@@ -193,9 +193,34 @@ img.postimg{cursor:zoom-in}
 .calltile>span{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;padding:3px 10px;border-radius:999px;font-size:.8rem}
 .calltile .callwait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem}
 .calltile .callava{position:absolute;inset:0;margin:auto;width:96px;height:96px;max-width:60%;aspect-ratio:1;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.25)}
-.callcontrols{display:flex;justify-content:center;gap:16px;padding:16px}
-.callbtn{width:58px;height:58px;border-radius:50%;font-size:1.5rem;padding:0;flex:0 0 auto}
-.callbtn.hangup{background:linear-gradient(135deg,#ff2b36,#e50914 50%,#7d030b);border:1px solid rgba(255,255,255,.35);color:#fff;transform:rotate(135deg)}
+.callcontrols{display:flex;justify-content:center;align-items:center;gap:16px;padding:16px}
+.callbtn{width:58px;height:58px;border-radius:50%;font-size:1.5rem;padding:0;flex:0 0 auto;color:#fff;border:1.5px solid rgba(255,255,255,.45);background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.55),rgba(255,255,255,0) 46%),linear-gradient(145deg,color-mix(in srgb,var(--tc,#3b6fe0) 55%,#fff),var(--tc,#3b6fe0) 52%,color-mix(in srgb,var(--tc,#3b6fe0) 45%,#000));box-shadow:0 8px 18px rgba(0,0,0,.55),0 0 14px color-mix(in srgb,var(--tc,#3b6fe0) 45%,transparent),inset 0 2px 3px rgba(255,255,255,.5),inset 0 -4px 7px rgba(0,0,0,.35);text-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer}
+.callbtn:active{transform:scale(.93)}
+.callbtn.off{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.45),rgba(255,255,255,0) 46%),linear-gradient(145deg,#8d929e,#565b66 55%,#2e3138);box-shadow:0 8px 18px rgba(0,0,0,.55),0 0 10px rgba(255,60,70,.35),inset 0 2px 3px rgba(255,255,255,.4),inset 0 -4px 7px rgba(0,0,0,.4)}
+.callbtn.hangup{width:70px;height:70px;font-size:1.8rem;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.6),rgba(255,255,255,0) 46%),linear-gradient(145deg,#ff6b5e,#e50914 52%,#8f040e);border-color:rgba(255,255,255,.55);box-shadow:0 10px 24px rgba(0,0,0,.6),0 0 20px rgba(229,9,20,.55),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -5px 8px rgba(0,0,0,.35)}
+.callbtn.hangup>span{display:inline-block;transform:rotate(135deg)}
+/* Botones de llamada de la cabecera del chat: circulares 3D con brillo */
+.callfab{width:42px;height:42px;min-width:42px;border-radius:50%!important;font-size:1.15rem;padding:0!important;display:inline-flex;align-items:center;justify-content:center;color:#fff;border:1.5px solid rgba(255,255,255,.5);text-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer}
+.callfab:active{transform:scale(.92)}
+/* 📞/📹 siguen el color de tema del chat (--tc del contenedor .themed;
+   sin tema definido safeColor deja el rojo por defecto de la app). */
+.themed .callfab{color:#fff}
+.callfab.voice{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(145deg,color-mix(in srgb,var(--tc,#e50914) 58%,#fff),var(--tc,#e50914) 52%,color-mix(in srgb,var(--tc,#e50914) 42%,#000));box-shadow:0 5px 13px rgba(0,0,0,.5),0 0 13px color-mix(in srgb,var(--tc,#e50914) 60%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 6px rgba(0,0,0,.3)}
+.callfab.video{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(225deg,color-mix(in srgb,var(--tc,#e50914) 72%,#fff),var(--tc,#e50914) 48%,color-mix(in srgb,var(--tc,#e50914) 30%,#000));box-shadow:0 5px 13px rgba(0,0,0,.5),0 0 13px color-mix(in srgb,var(--tc,#e50914) 60%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 6px rgba(0,0,0,.3)}
+.calljoin{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.6),rgba(255,255,255,0) 48%),linear-gradient(145deg,color-mix(in srgb,var(--tc,#e50914) 58%,#fff),var(--tc,#e50914) 52%,color-mix(in srgb,var(--tc,#e50914) 42%,#000))!important;border:1.5px solid rgba(255,255,255,.5)!important;color:#fff!important;box-shadow:0 4px 12px rgba(0,0,0,.5),0 0 12px color-mix(in srgb,var(--tc,#e50914) 55%,transparent),inset 0 2px 3px rgba(255,255,255,.5)}
+/* Botones circulares de la pantalla de llamada entrante */
+.callinc-actions{display:flex;justify-content:center;gap:34px;margin-top:20px}
+.callinc-act{display:flex;flex-direction:column;align-items:center;gap:7px;color:#fff;font-size:.82rem;font-weight:700}
+.callinc-btn{width:66px;height:66px;border-radius:50%;font-size:1.7rem;padding:0;color:#fff;border:1.5px solid rgba(255,255,255,.55);text-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer}
+.callinc-btn:active{transform:scale(.93)}
+.callinc-btn.accept{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.65),rgba(255,255,255,0) 48%),linear-gradient(145deg,color-mix(in srgb,var(--tc,#12b848) 58%,#fff),var(--tc,#12b848) 52%,color-mix(in srgb,var(--tc,#12b848) 42%,#000));box-shadow:0 9px 22px rgba(0,0,0,.6),0 0 18px color-mix(in srgb,var(--tc,#12b848) 60%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -5px 8px rgba(0,0,0,.3);animation:callpulse 1.4s ease-in-out infinite}
+.callinc-btn.reject{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.6),rgba(255,255,255,0) 48%),linear-gradient(145deg,#ff6b5e,#e50914 52%,#8f040e);box-shadow:0 9px 22px rgba(0,0,0,.6),0 0 16px rgba(229,9,20,.55),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -5px 8px rgba(0,0,0,.3)}
+.callinc-btn.reject>span{display:inline-block;transform:rotate(135deg)}
+@keyframes callpulse{0%,100%{box-shadow:0 9px 22px rgba(0,0,0,.6),0 0 12px color-mix(in srgb,var(--tc,#12b848) 45%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -5px 8px rgba(0,0,0,.3)}50%{box-shadow:0 9px 22px rgba(0,0,0,.6),0 0 26px color-mix(in srgb,var(--tc,#12b848) 85%,transparent),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -5px 8px rgba(0,0,0,.3)}}
+/* Registro de llamada en el chat: tarjeta centrada, no burbuja */
+.calllogwrap{display:flex;flex-direction:column;align-items:center;margin:10px 0}
+.calllog{display:inline-flex;align-items:center;gap:7px;max-width:92%;text-align:center;background:linear-gradient(145deg,rgba(38,44,58,.95),rgba(18,20,28,.95));border:1px solid color-mix(in srgb,var(--tc,#5b8cff) 50%,rgba(255,255,255,.15));border-radius:999px;padding:7px 16px;font-size:.86rem;font-weight:600;color:#e8ecf6;box-shadow:0 3px 10px rgba(0,0,0,.35),0 0 10px color-mix(in srgb,var(--tc,#5b8cff) 25%,transparent),inset 0 1px 0 rgba(255,255,255,.14)}
+.calllog .mut{margin-top:3px}
 .callincoming{position:fixed;inset:0;z-index:1600;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:18px}
 .callinc-card{background:linear-gradient(165deg,#262633,#121218 60%,#2a070c);border:1px solid rgba(232,234,240,.25);border-top:3px solid var(--red);border-radius:30px;padding:28px 22px;text-align:center;max-width:340px;width:100%;color:#fff;box-shadow:0 22px 50px rgba(0,0,0,.8)}
 .callinc-ava{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid var(--red)}
@@ -2862,7 +2887,8 @@ async function onChatSearch(value){
         .in('conversation_id',ids).ilike('body',pattern)
         .order('created_at',{ascending:false}).limit(100);
       for(const m of (msgs||[])){
-        if(!snippets[m.conversation_id] && m.body){
+        if(!snippets[m.conversation_id] && m.body &&
+           m.body.indexOf(CALL_LOG_PREFIX)!==0){ // los registros de llamada no son texto buscable
           const body = m.body.replace(/\s+/g,' ').trim();
           const at = body.toLowerCase().indexOf(ql);
           const from = Math.max(0, at-30);
@@ -3006,6 +3032,12 @@ async function createGroup(){
   }catch(e){ toast(e.message); }
 }
 function messageHtml(m, members, reactions){
+      // Registro de llamada: tarjeta centrada, no burbuja (sin menú ni reacciones).
+      if(m.body && m.body.indexOf(CALL_LOG_PREFIX)===0){
+        return '<div class="calllogwrap" data-msg-id="'+m.id+'">' +
+          '<div class="calllog">'+esc(callLogText(m.body))+'</div>' +
+          '<div class="mut small">'+fmtDate(m.created_at)+'</div></div>';
+      }
       const mine = m.sender_id===ME.id;
       // Visto: miembros aceptados (sin el autor) con last_read_at >= mensaje
       const seenBy = mine ? (members||[])
@@ -3112,7 +3144,7 @@ async function renderChat(convId, keepScroll){
   setViewHtml('<div class="themed chat-layout" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
     '<div class="card"><div class="row"><button class="small" onclick="go(\'messages\')">←</button>' +
     '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
-    (callEligible?'<button class="small" title="Llamada de voz" onclick="startCall(\''+conv.id+'\',\'voice\')">📞</button><button class="small" title="Videollamada" onclick="startCall(\''+conv.id+'\',\'video\')">📹</button>':'') +
+    (callEligible?'<button class="small callfab voice" title="Llamada de voz" onclick="startCall(\''+conv.id+'\',\'voice\')">📞</button><button class="small callfab video" title="Videollamada" onclick="startCall(\''+conv.id+'\',\'video\')">📹</button>':'') +
     (ticket?'':'<button class="small" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>') +
     '</div><div class="notice warn">⏳ '+esc(TXT.chatExpire)+'</div>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
@@ -3330,8 +3362,87 @@ let CALL_ACTIVE = {};   // convId -> true si hay llamada en curso conocida
 let CALL_TITLES = {};   // convId -> título del chat (para la cabecera)
 let CALL_TYPES = {};    // convId -> 'voice' | 'video' de la llamada en curso
 let CALL_CONV = null;   // conversación abierta (para destinatarios clan)
+let CALL_THEME = {};    // convId -> color de tema del chat (para pintar los botones de llamada)
+/* Color de tema de un chat: el guardado, o el rojo por defecto de la app.
+   Las capas de llamada (#callbox/#incomingbox) viven fuera del .themed,
+   por eso se les pone el --tc a mano con este color. */
+function callThemeOf(convId){
+  const c = CALL_THEME[convId];
+  return /^#[0-9a-fA-F]{6}$/.test(c||'') ? c : '#e50914';
+}
 let INCOMING = null;    // llamada entrante por responder {convId,fromId,fromName,avatar}
 let CALL_INBOX = null;  // canal call-inbox-<mi_id>
+
+/* ===== REGISTRO DE LLAMADAS EN EL CHAT =====
+   Al terminar una llamada queda UNA constancia en ese chat como mensaje
+   especial: body = '[[CALL]]' + JSON {v,id(callId),type,result,dur,n} con
+   media_type NULL (el check de messages solo admite image/video/audio o
+   nulo). messageHtml lo detecta y lo dibuja como tarjeta centrada, no
+   burbuja. Es un mensaje normal: realtime lo trae como cualquier mensaje
+   y la limpieza de 30 días (cleanup_expired borra TODOS los messages por
+   expires_at) lo elimina igual que a los demás. NO se llama a notify()
+   ni a notifyChatRecipients(): sin fila en notifications no hay push de
+   «mensaje nuevo» (el push nace de esa tabla, no de messages).
+   Quién lo inserta: el que inició la llamada (isCaller); si ese ya no
+   está en la llamada al terminar la mía, el primero que cuelga de los
+   que quedan (espera ~1.2 s y verifica en la BD que no exista ya un
+   registro con el mismo callId antes de insertar). */
+const CALL_LOG_PREFIX = '[[CALL]]';
+const CALL_LOGGED = new Set(); // callIds ya registrados por este cliente
+function fmtCallDur(sec){
+  sec = Math.max(0, Math.round(sec||0));
+  if(sec < 60) return sec + ' s';
+  const m = Math.floor(sec/60), s = sec % 60;
+  return m + ' min' + (s ? ' ' + s + ' s' : '');
+}
+function callLogText(body){
+  let d = null;
+  try{ d = JSON.parse(body.slice(CALL_LOG_PREFIX.length)); }catch(e){}
+  if(!d) return '📞 Llamada';
+  const icon = d.type==='voice' ? '📞' : '📹';
+  const name = d.type==='voice' ? 'Llamada de voz' : 'Videollamada';
+  if(d.result==='missed') return icon + ' ' + name + ' sin respuesta';
+  if(d.result==='rejected') return icon + ' ' + name + ' rechazada';
+  return icon + ' ' + name + ' · duró ' + fmtCallDur(d.dur) +
+    ' · ' + (d.n||2) + ((d.n||2)===1 ? ' persona' : ' personas');
+}
+/* Inserta la constancia una sola vez por llamada (ver reglas arriba). */
+async function logCallOnce(snap){
+  try{
+    if(!snap || !snap.callId || CALL_LOGGED.has(snap.callId)) return;
+    if(!snap.hadPeers && !snap.isCaller) return; // nadie participó: solo registra quien llamó
+    let result = 'completed';
+    if(!snap.hadPeers){
+      result = (snap.rejected && snap.recipientCount===1) ? 'rejected' : 'missed';
+    }
+    if(!snap.isCaller){
+      // Respaldo: solo si quien inició ya no está en la llamada.
+      if(snap.callerPresent) return;
+      // Espera breve: si quien inició sigue vivo, registra él primero.
+      await new Promise(r=>setTimeout(r, 1200));
+      if(CALL_LOGGED.has(snap.callId)) return;
+    }
+    CALL_LOGGED.add(snap.callId);
+    // Verificación anti-duplicado: ¿ya hay registro con este callId?
+    const { data:prev } = await sb.from('messages')
+      .select('id,body').eq('conversation_id', snap.convId)
+      .like('body', CALL_LOG_PREFIX + '%')
+      .order('created_at', { ascending:false }).limit(10);
+    const exists = (prev||[]).some(r=>{
+      try{ return JSON.parse(r.body.slice(CALL_LOG_PREFIX.length)).id === snap.callId; }
+      catch(e){ return false; }
+    });
+    if(exists) return;
+    const payload = { v:1, id:snap.callId, type:snap.type, result,
+      dur: snap.connectedAt ? Math.round((Date.now()-snap.connectedAt)/1000) : 0,
+      n: Math.max(snap.maxN||0, snap.hadPeers ? 2 : 1) };
+    await sb.from('messages').insert({
+      conversation_id:snap.convId, sender_id:ME.id,
+      body: CALL_LOG_PREFIX + JSON.stringify(payload),
+      media_url:null, media_path:null, media_type:null
+    });
+  }catch(e){ /* el registro nunca debe romper el colgar */ }
+}
 
 function callRecipients(convId){
   const ids = new Set((CURRENT_CHAT_MEMBERS||[])
@@ -3351,8 +3462,10 @@ function ensureCallChannel(convId){
   ch.on('broadcast', { event:'ring' },     ({ payload })=>onCallRing(convId, payload))
     .on('broadcast', { event:'ring-end' }, ({ payload })=>onCallRingEnd(convId, payload))
     .on('broadcast', { event:'reject' },   ({ payload })=>{
-        if(payload && CALL && CALL.convId===convId && CALL.inCall)
+        if(payload && CALL && CALL.convId===convId && CALL.inCall){
+          if(!CALL.hadPeers) CALL.rejected = true; // para el registro: «rechazada»
           toast('❌ '+(payload.name||'Alguien')+' rechazó la llamada');
+        }
       })
     .on('broadcast', { event:'offer' },  ({ payload })=>onCallOffer(convId, payload))
     .on('broadcast', { event:'answer' }, ({ payload })=>onCallAnswer(convId, payload))
@@ -3391,7 +3504,8 @@ function inCallUsers(convId){
     (st[k]||[]).forEach(p=>{
       const uid = p.user_id || k;
       if(p.inCall && !seen[uid]){ seen[uid]=1; out.push({ user_id:uid, username:p.username||'',
-        callType:(p.callType==='voice'?'voice':'video'), camOn:p.camOn!==false }); }
+        callType:(p.callType==='voice'?'voice':'video'), camOn:p.camOn!==false,
+        callId:p.callId||null, callerId:p.callerId||null }); }
     });
   });
   return out;
@@ -3403,7 +3517,11 @@ function onCallPresence(convId){
     CALL_TYPES[convId] = others[0].callType; // el tipo de la llamada en curso
   } else { delete CALL_ACTIVE[convId]; delete CALL_TYPES[convId]; }
   if(CALL && CALL.convId===convId && CALL.inCall){
-    if(others.length) CALL.hadPeers = true;
+    if(others.length){
+      CALL.hadPeers = true;
+      if(!CALL.connectedAt) CALL.connectedAt = Date.now(); // empezó la conversación
+      CALL.maxN = Math.max(CALL.maxN||0, others.length + 1); // pico de participantes
+    }
     if(CALL.hadPeers && others.length===0){
       toast('📞 La llamada terminó');
       endCall(true);
@@ -3415,12 +3533,23 @@ function onCallPresence(convId){
 }
 function onCallRing(convId, payload){
   if(!payload || payload.from===ME.id) return;
+  // Si aún no conozco el color de tema de ese chat, lo busco para pintar
+  // la pantalla entrante con su color (sin bloquear el ring).
+  if(CALL_THEME[convId]===undefined){
+    CALL_THEME[convId] = null;
+    sb.from('conversations').select('theme_color').eq('id',convId).single()
+      .then(({ data })=>{
+        if(data){ CALL_THEME[convId] = data.theme_color || null;
+          if(INCOMING && INCOMING.convId===convId) renderIncoming(); }
+      }, ()=>{});
+  }
   CALL_ACTIVE[convId] = true;
   CALL_TYPES[convId] = payload.type==='voice' ? 'voice' : 'video';
   updateCallBanner();
   if(CALL) return; // ya estoy en una llamada
   if(INCOMING && INCOMING.convId===convId) return;
   INCOMING = { convId, fromId:payload.from, type:CALL_TYPES[convId],
+    callId:payload.callId||null, callerId:payload.from,
     fromName:payload.name||'Alguien', avatar:payload.avatar||null };
   renderIncoming();
 }
@@ -3455,7 +3584,11 @@ function inboxSend(userId, event, payload){
 /* ===== Pantalla de llamada entrante ===== */
 function renderIncoming(){
   const box = document.getElementById('incomingbox'); if(!box) return;
-  if(!INCOMING){ box.innerHTML=''; return; }
+  if(!INCOMING){ box.innerHTML=''; box.style.removeProperty('--tc'); return; }
+  // Tema del chat de la llamada entrante: si se conoce, el botón Aceptar
+  // se pinta con ese color; si no, queda el verde por defecto del CSS.
+  if(CALL_THEME[INCOMING.convId]) box.style.setProperty('--tc', callThemeOf(INCOMING.convId));
+  else box.style.removeProperty('--tc');
   const p = PROFILES[INCOMING.fromId];
   const name = (p && p.username) || INCOMING.fromName;
   const avatar = (p && p.avatar_url) || INCOMING.avatar || LOGO;
@@ -3463,9 +3596,10 @@ function renderIncoming(){
     '<img class="callinc-ava" src="'+esc(avatar)+'" alt="">' +
     '<div class="callinc-name">'+esc(name)+'</div>' +
     '<div class="mut">'+(INCOMING.type==='voice' ? '📞 Llamada de voz entrante' : '📹 Videollamada entrante')+'</div>' +
-    '<div class="row" style="justify-content:center;gap:14px;margin-top:18px">' +
-    '<button class="primary" onclick="acceptCall()">✅ Aceptar</button>' +
-    '<button class="danger" onclick="rejectCall()">❌ Rechazar</button></div></div></div>';
+    '<div class="callinc-actions">' +
+    '<div class="callinc-act"><button class="callinc-btn accept" title="Aceptar" onclick="acceptCall()">📞</button><span>Aceptar</span></div>' +
+    '<div class="callinc-act"><button class="callinc-btn reject" title="Rechazar" onclick="rejectCall()"><span>📞</span></button><span>Rechazar</span></div>' +
+    '</div></div></div>';
 }
 function rejectCall(){
   if(!INCOMING) return;
@@ -3476,16 +3610,16 @@ function rejectCall(){
 }
 async function acceptCall(){
   if(!INCOMING) return;
-  const convId = INCOMING.convId, type = INCOMING.type;
+  const convId = INCOMING.convId, type = INCOMING.type, callId = INCOMING.callId;
   INCOMING = null; renderIncoming();
   if(!(VIEW==='chat' && VIEW_ARG===convId)) go('chat', convId);
-  await joinCallMedia(convId, type);
+  await joinCallMedia(convId, type, callId);
 }
 function joinCallBtn(convId){ joinCallMedia(convId); } // respeta el tipo en curso
 /* ===== Entrar a la llamada (medios) =====
    type: 'voice' = solo micrófono (📞); 'video' = cámara + micrófono (📹).
    Sin type explícito se respeta el de la llamada en curso (presence). */
-async function joinCallMedia(convId, type){
+async function joinCallMedia(convId, type, knownCallId){
   if(CALL){ toast('Ya estás en una llamada'); return false; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     toast('Este navegador no permite llamadas.'); return false;
@@ -3519,13 +3653,27 @@ async function joinCallMedia(convId, type){
       }
     }
   }
+  // Identidad de la llamada (para el registro en el chat): si ya hay
+  // alguien dentro, se hereda su callId/callerId; si soy el primero, la
+  // llamada nace conmigo y genero el callId.
+  const known = others.find(u=>u.callId);
+  const callId = knownCallId || (known && known.callId) ||
+    (INCOMING && INCOMING.convId===convId && INCOMING.callId) ||
+    (ME.id + ':' + Date.now());
+  const callerId = (known && known.callerId) ||
+    (INCOMING && INCOMING.convId===convId && INCOMING.callerId) ||
+    callId.split(':')[0];
   CALL = { convId, type, localStream:stream, peers:{}, streams:{}, pendingIce:{},
     inCall:true, isCaller:false, micOn:true, camOn:videoOk,
-    hadPeers:others.length>0, ringTimer:null };
+    hadPeers:others.length>0, ringTimer:null,
+    callId, callerId, rejected:false, recipientCount:0,
+    connectedAt: others.length ? Date.now() : null,
+    maxN: others.length + 1 };
   CALL_TYPES[convId] = type;
   try{
     await ch.track({ user_id:ME.id, username:ME.username,
-      avatar:ME.avatar_url||null, inCall:true, callType:type, camOn:videoOk });
+      avatar:ME.avatar_url||null, inCall:true, callType:type, camOn:videoOk,
+      callId, callerId });
   }catch(e){}
   CALL_ACTIVE[convId] = true;
   callSend(convId, 'join', { from:ME.id });
@@ -3544,8 +3692,9 @@ async function startCall(convId, type){
   const ok = await joinCallMedia(convId, type==='voice' ? 'voice' : 'video');
   if(!ok || !CALL) return;
   CALL.isCaller = true;
+  CALL.recipientCount = callRecipients(convId).length;
   const payload = { convId, from:ME.id, name:ME.username,
-    avatar:ME.avatar_url||null, type:CALL.type };
+    avatar:ME.avatar_url||null, type:CALL.type, callId:CALL.callId };
   callSend(convId, 'ring', payload);
   for(const uid of callRecipients(convId)){
     inboxSend(uid, 'ring', payload);
@@ -3642,6 +3791,15 @@ function dropPeer(uid){
 async function endCall(silent){
   if(!CALL) return;
   const call = CALL; CALL = null;
+  // Foto de la llamada ANTES de desmontar (presence aún refleja quién
+  // sigue dentro): con esto logCallOnce decide quién registra y qué dice.
+  const usersAtEnd = inCallUsers(call.convId);
+  const logSnap = { convId:call.convId, callId:call.callId, type:call.type,
+    isCaller:!!call.isCaller, hadPeers:!!call.hadPeers,
+    rejected:!!call.rejected, recipientCount:call.recipientCount||0,
+    connectedAt:call.connectedAt||null, maxN:call.maxN||usersAtEnd.length,
+    callerPresent: !!call.callerId && call.callerId!==ME.id &&
+      usersAtEnd.some(u=>u.user_id===call.callerId) };
   if(call.ringTimer) clearTimeout(call.ringTimer);
   callSend(call.convId, 'leave', { from:ME.id });
   Object.keys(call.peers).forEach(uid=>{
@@ -3656,11 +3814,15 @@ async function endCall(silent){
   if(!(VIEW==='chat' && VIEW_ARG===call.convId)) dropCallChannel(call.convId);
   if(!silent) toast('📞 Llamada terminada');
   updateCallBanner();
+  // Constancia en el chat (sin await: colgar no espera al registro).
+  logCallOnce(logSnap);
 }
 /* ===== Interfaz de la llamada ===== */
 function renderCallUi(){
   const box = document.getElementById('callbox'); if(!box) return;
-  if(!CALL){ box.innerHTML=''; return; }
+  if(!CALL){ box.innerHTML=''; box.style.removeProperty('--tc'); return; }
+  // Los controles de la llamada se pintan con el color de tema del chat.
+  box.style.setProperty('--tc', callThemeOf(CALL.convId));
   const users = inCallUsers(CALL.convId);
   const count = Math.max(users.length, 1);
   const remoteCam = {}; // uid -> si ese participante tiene la cámara encendida
@@ -3696,9 +3858,9 @@ function renderCallUi(){
     '<span class="mut">'+count+'/'+CALL_MAX+' personas</span></div>'+
     '<div class="callgrid">'+tiles+'</div>'+
     '<div class="callcontrols">'+
-    '<button class="callbtn" title="Micrófono" onclick="toggleCallMic()">'+(CALL.micOn?'🎤':'🔇')+'</button>'+
-    '<button class="callbtn" title="'+(CALL.camOn?'Apagar cámara':'Encender cámara')+'" onclick="toggleCallCam()">'+(CALL.camOn?'📷':'🚫')+'</button>'+
-    '<button class="callbtn hangup" title="Colgar" onclick="endCall()">📞</button>'+
+    '<button class="callbtn'+(CALL.micOn?'':' off')+'" title="Micrófono" onclick="toggleCallMic()">'+(CALL.micOn?'🎤':'🔇')+'</button>'+
+    '<button class="callbtn'+(CALL.camOn?'':' off')+'" title="'+(CALL.camOn?'Apagar cámara':'Encender cámara')+'" onclick="toggleCallCam()">'+(CALL.camOn?'📷':'🚫')+'</button>'+
+    '<button class="callbtn hangup" title="Colgar" onclick="endCall()"><span>📞</span></button>'+
     '</div></div>';
   const lv = document.getElementById('call-local');
   if(lv && CALL.localStream) lv.srcObject = CALL.localStream;
@@ -3714,7 +3876,8 @@ async function callTrackUpdate(){
   try{
     await ch.track({ user_id:ME.id, username:ME.username,
       avatar:ME.avatar_url||null, inCall:true,
-      callType:CALL.type, camOn:CALL.camOn });
+      callType:CALL.type, camOn:CALL.camOn,
+      callId:CALL.callId||null, callerId:CALL.callerId||null });
   }catch(e){}
 }
 function toggleCallMic(){
@@ -3770,12 +3933,12 @@ function updateCallBanner(){
     const voice = CALL_TYPES[convId]==='voice';
     b.innerHTML = '<div class="notice" style="display:flex;align-items:center;gap:10px;justify-content:space-between">'+
       '<span>'+(voice ? '📞 Hay una llamada de voz en curso en este chat' : '📹 Hay una videollamada en curso en este chat')+'</span>'+
-      '<button class="small primary" onclick="joinCallBtn(\''+convId+'\')">'+(voice ? '📞' : '📹')+' Unirse a la llamada</button></div>';
+      '<button class="small primary calljoin" onclick="joinCallBtn(\''+convId+'\')">'+(voice ? '📞' : '📹')+' Unirse a la llamada</button></div>';
   } else b.innerHTML = '';
 }
 function initChatCall(conv, eligible, title){
   CALL_CONV = conv;
-  if(conv) CALL_TITLES[conv.id] = title;
+  if(conv){ CALL_TITLES[conv.id] = title; CALL_THEME[conv.id] = conv.theme_color || null; }
   // Deja de escuchar canales de otros chats (salvo el de mi llamada).
   Object.keys(CALL_CH).forEach(id=>{
     if(conv && id!==conv.id && !(CALL && CALL.convId===id)) dropCallChannel(id);
