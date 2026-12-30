@@ -71,6 +71,13 @@ nav.bottom .nb{position:absolute;top:2px;right:calc(50% - 24px);background:linea
 .noticebadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#e50914,#ff5961);color:#fff;border:1.5px solid #fff;border-radius:999px;padding:3px 14px;font-size:.72rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;box-shadow:0 0 16px rgba(229,9,20,.85);margin-bottom:8px}
 .pinbadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#2b2d33,#55585f);color:#fff;border:1.5px solid #e8e8ec;border-radius:999px;padding:3px 14px;font-size:.72rem;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 0 12px rgba(255,255,255,.35);margin-bottom:8px;margin-left:6px}
 .avisosbox{border:2px solid rgba(229,9,20,.65)!important;box-shadow:0 0 26px rgba(229,9,20,.35),0 18px 40px rgba(0,0,0,.55)!important}
+.ticketcard{background:linear-gradient(160deg,rgba(84,62,8,.95),rgba(38,28,6,.96) 55%,rgba(64,44,4,.95))!important;border:2px solid #d4a017!important;box-shadow:0 16px 36px rgba(0,0,0,.55),0 0 24px rgba(212,160,23,.45),inset 0 1px 0 rgba(255,225,150,.35)!important}
+.ticketbadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#8a6508,#d4a017 55%,#8a6508);color:#1a1200;border:1.5px solid #ffe9a8;border-radius:999px;padding:3px 14px;font-size:.72rem;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 0 16px rgba(212,160,23,.7);margin-bottom:8px}
+.ticketbadge.approved{background:linear-gradient(90deg,#0d6e2f,#2ecc71 55%,#0d6e2f);color:#fff;border-color:#b8ffd2;box-shadow:0 0 16px rgba(46,204,113,.6)}
+.ticketbadge.rejected{background:linear-gradient(90deg,#5a5a62,#8a8a94 55%,#5a5a62);color:#fff;border-color:#d8d8de;box-shadow:0 0 12px rgba(140,140,150,.5)}
+.ticketbanner{border:2px solid #d4a017;background:linear-gradient(145deg,rgba(84,62,8,.92),rgba(38,28,6,.92));border-radius:18px;padding:12px 14px;margin:10px 0;box-shadow:0 0 20px rgba(212,160,23,.35),inset 0 1px 0 rgba(255,225,150,.3)}
+.ticketclosed{text-align:center;font-weight:800;border:2px solid #d4a017!important;background:linear-gradient(160deg,rgba(84,62,8,.92),rgba(38,28,6,.94))!important}
+.chatsection{margin:18px 14px 2px;font-size:1.05rem}
 .clanline{color:#ff5961;font-size:.8rem;font-weight:700}
 .flagmini{width:20px;height:20px;border-radius:7px;object-fit:cover;vertical-align:-4px;border:1px solid var(--silver)}
 .postimg{width:100%;max-height:520px;object-fit:cover;border-radius:20px;margin-top:10px;background:#000;box-shadow:0 12px 28px rgba(0,0,0,.55)}
@@ -764,6 +771,11 @@ function startRealtime(){
       await refreshCounts(); renderNav();
       if(VIEW==='chat' && VIEW_ARG===payload.new.conversation_id) renderChat(VIEW_ARG, true);
     })
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'conversations'}, payload=>{
+      // Ticket aprobado/rechazado (u otro ajuste): refrescar el chat abierto.
+      if(payload.new && VIEW==='chat' && VIEW_ARG===payload.new.id)
+        renderChat(VIEW_ARG, true);
+    })
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'conversation_members'}, payload=>{
       // Alguien leyó: actualizar miniaturas de «visto» sin saltar scroll.
       // Se ignora mi propio last_read_at para no entrar en bucle.
@@ -1208,7 +1220,7 @@ function searchPlayers(q){
 /* Chat con uno mismo (Mensajes guardados): DM de un solo miembro (yo),
    identificado por name='Mensajes guardados' + created_by=yo. */
 function isSelfChat(conv){
-  return !!conv && conv.type==='dm' && conv.name==='Mensajes guardados' &&
+  return !!conv && conv.type==='dm' && conv.kind!=='ticket' && conv.name==='Mensajes guardados' &&
     conv.created_by===ME.id;
 }
 async function ensureSelfChat(){
@@ -1225,7 +1237,7 @@ async function ensureSelfChat(){
     }
   }
   const { data:conv, error } = await sb.from('conversations')
-    .insert({ type:'dm', name:'Mensajes guardados', created_by:ME.id,
+    .insert({ type:'dm', kind:'dm', name:'Mensajes guardados', created_by:ME.id,
       photo_url:ME.avatar_url||null, theme_color:ME.theme_color||'#e50914' })
     .select().single();
   if(error){ toast(error.message); return null; }
@@ -1250,13 +1262,13 @@ async function ensureDm(otherId){
   if(myConvs.length){
     const { data:convs } = await sb.from('conversations').select('*').eq('type','dm').in('id',myConvs);
     for(const c of (convs||[])){
-      if(isSelfChat(c)) continue;
+      if(isSelfChat(c) || c.kind==='ticket') continue;
       const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
       if(otherId!==ME.id && (ms||[]).some(m=>m.user_id===otherId)) return c.id;
     }
   }
   const { data:conv, error } = await sb.from('conversations')
-    .insert({ type:'dm', created_by:ME.id }).select().single();
+    .insert({ type:'dm', kind:'dm', created_by:ME.id }).select().single();
   if(error){ toast(error.message); return null; }
   await sb.from('conversation_members').insert([
     { conversation_id:conv.id, user_id:ME.id, status:'accepted' },
@@ -1268,10 +1280,44 @@ async function openDm(otherId){
   const convId = await ensureDm(otherId);
   if(convId) go('chat', convId);
 }
-/* ===== TICKET AL ADMINISTRADOR (compacto) ===== */
-function openTicket(adminId){
+/* ===== TICKETS AL ADMINISTRADOR =====
+   Cada ticket es su PROPIO chat (kind='ticket', dorado), separado del chat
+   personal aunque sean amigos. Flujo: pendiente -> el admin aprueba
+   (conversación normal) o rechaza con motivo (chat cerrado).
+   Mientras está pendiente nadie escribe (solo el motivo inicial). */
+let CURRENT_CHAT_TICKET = null; // {id, status} del chat abierto, para bloquear envíos
+function isTicketConv(conv){ return !!conv && conv.kind==='ticket'; }
+function ticketStatusLabel(status){
+  return status==='approved' ? '✅ Aprobado'
+    : status==='rejected' ? '❌ Rechazado' : '⏳ Pendiente';
+}
+function ticketBadgeHtml(status){
+  return '<span class="ticketbadge '+(status||'pending')+'">🎫 Ticket · '+
+    ticketStatusLabel(status)+'</span>';
+}
+function ticketBlockToast(convId){
+  if(!CURRENT_CHAT_TICKET || CURRENT_CHAT_TICKET.id!==convId) return false;
+  if(CURRENT_CHAT_TICKET.status==='approved') return false;
+  if(CURRENT_CHAT_TICKET.status==='rejected') toast('🎫 Ticket cerrado. Ya no se puede escribir en este chat.');
+  else if(ME.is_super_admin) toast('🎫 Aprueba o rechaza el ticket primero.');
+  else toast('🎫 Ticket pendiente de aprobación. Podrás escribir cuando el Administrador lo acepte.');
+  return true;
+}
+async function myPendingTicket(){
+  const { data } = await sb.from('conversations').select('*')
+    .eq('kind','ticket').eq('ticket_status','pending').eq('created_by',ME.id)
+    .order('created_at',{ascending:false}).limit(1);
+  return (data && data[0]) || null;
+}
+async function openTicket(adminId){
+  const pending = await myPendingTicket();
+  if(pending){
+    toast('🎫 Ya tienes un ticket pendiente. Espera a que el Administrador lo revise.');
+    return go('chat', pending.id);
+  }
   openModal('<h2>🎫 Solicitar ticket</h2>' +
-    '<p class="mut">Para mandar mensaje al Administrador, describe tu motivo.</p>' +
+    '<p class="mut">Para mandar mensaje al Administrador, describe tu motivo. ' +
+    'Se creará un chat de ticket aparte; podrás escribir cuando lo apruebe.</p>' +
     '<textarea id="ticket-reason" rows="3" maxlength="500" placeholder="Escribe tu motivo…"></textarea>' +
     '<div class="row"><button class="primary" onclick="sendTicket(\''+adminId+'\')">Enviar ticket</button>' +
     '<button onclick="closeModal()">Cancelar</button></div>');
@@ -1280,34 +1326,106 @@ function openTicket(adminId){
 async function sendTicket(adminId){
   const reason = ($('#ticket-reason').value||'').trim();
   if(!reason) return toast('Describe tu motivo para enviar el ticket.');
-  const convId = await ensureDm(adminId);
-  if(!convId) return;
-  const body = '🎫 Ticket: ' + reason;
-  const { error } = await sb.from('messages').insert({
+  const pending = await myPendingTicket();
+  if(pending){
+    closeModal();
+    toast('🎫 Ya tienes un ticket pendiente. Espera a que el Administrador lo revise.');
+    return go('chat', pending.id);
+  }
+  // Chat NUEVO y separado del personal, dorado, estado pendiente.
+  const { data:conv, error } = await sb.from('conversations').insert({
+    type:'dm', kind:'ticket', ticket_status:'pending', ticket_reason:reason,
+    name:'🎫 Ticket', theme_color:'#d4a017', created_by:ME.id
+  }).select().single();
+  if(error) return toast(error.message);
+  const { error:e2 } = await sb.from('conversation_members').insert([
+    { conversation_id:conv.id, user_id:ME.id, status:'accepted' },
+    { conversation_id:conv.id, user_id:adminId, status:'accepted' }
+  ]);
+  if(e2) return toast(e2.message);
+  const { error:e3 } = await sb.from('messages').insert({
+    conversation_id:conv.id, sender_id:ME.id, body:'🎫 Ticket: ' + reason,
+    media_url:null, media_path:null, media_type:null
+  });
+  if(e3) return toast(e3.message);
+  await notify(adminId,'ticket','🎫 Nuevo ticket de '+ME.username, reason.slice(0,120),'chat',conv.id);
+  closeModal(); toast('🎫 Ticket enviado. Queda pendiente de aprobación del Administrador.');
+  go('chat', conv.id);
+}
+async function approveTicket(convId){
+  if(!ME.is_super_admin) return;
+  const { data:conv } = await sb.from('conversations').select('*').eq('id',convId).single();
+  if(!conv || !isTicketConv(conv) || conv.ticket_status!=='pending')
+    return toast('Este ticket ya fue revisado.');
+  const { error } = await sb.from('conversations')
+    .update({ ticket_status:'approved' }).eq('id',convId).eq('ticket_status','pending');
+  if(error) return toast(error.message);
+  const body = '✅ El Administrador aceptó tu ticket. Responderá en breve.';
+  await sb.from('messages').insert({
     conversation_id:convId, sender_id:ME.id, body,
     media_url:null, media_path:null, media_type:null
   });
+  await notify(conv.created_by,'ticket_approved','✅ Tu ticket fue aceptado',
+    'El Administrador responderá en breve.','chat',convId);
+  toast('✅ Ticket aprobado. Ya pueden conversar en este chat.');
+  renderChat(convId);
+}
+function rejectTicketForm(convId){
+  if(!ME.is_super_admin) return;
+  openModal('<h2>❌ Rechazar ticket</h2>' +
+    '<p class="mut">Escribe el motivo del rechazo. Se le enviará al usuario ' +
+    'y este chat de ticket quedará cerrado.</p>' +
+    '<textarea id="ticket-reject-reason" rows="3" maxlength="500" placeholder="Motivo del rechazo…"></textarea>' +
+    '<div class="row"><button class="danger" onclick="rejectTicket(\''+convId+'\')">❌ Rechazar ticket</button>' +
+    '<button onclick="closeModal()">Cancelar</button></div>');
+  setTimeout(()=>{ const el=$('#ticket-reject-reason'); if(el) el.focus(); }, 50);
+}
+async function rejectTicket(convId){
+  if(!ME.is_super_admin) return;
+  const reason = ($('#ticket-reject-reason').value||'').trim();
+  if(!reason) return toast('Escribe el motivo del rechazo.');
+  const { data:conv } = await sb.from('conversations').select('*').eq('id',convId).single();
+  if(!conv || !isTicketConv(conv) || conv.ticket_status!=='pending')
+    return toast('Este ticket ya fue revisado.');
+  // Primero el mensaje (con el ticket aún pendiente el admin sí puede
+  // escribirlo) y después se cierra: ya rechazado nadie escribe más.
+  const body = '❌ El Administrador rechazó tu ticket: ' + reason;
+  const { error:e1 } = await sb.from('messages').insert({
+    conversation_id:convId, sender_id:ME.id, body,
+    media_url:null, media_path:null, media_type:null
+  });
+  if(e1) return toast(e1.message);
+  const { error } = await sb.from('conversations')
+    .update({ ticket_status:'rejected' }).eq('id',convId).eq('ticket_status','pending');
   if(error) return toast(error.message);
-  await notify(adminId,'ticket','🎫 Nuevo ticket de '+ME.username, reason.slice(0,120),'chat',convId);
-  closeModal(); toast('🎫 Ticket enviado al Administrador.');
-  go('chat', convId);
+  await notify(conv.created_by,'ticket_rejected','❌ Tu ticket fue rechazado',
+    reason.slice(0,120),'chat',convId);
+  closeModal(); toast('❌ Ticket rechazado y chat cerrado.');
+  renderChat(convId);
 }
 /* Lista de chats cargada (para el buscador en vivo sin re-renderizar la vista) */
 let CHAT_LIST = [];
 let chatSearchTimer = null, chatSearchToken = 0;
 function chatListHtml(entries, snippets){
   if(!entries.length) return '';
-  return entries.map(e=>{
+  const cardHtml = e=>{
     const snip = snippets && snippets[e.id];
-    return '<div class="card" onclick="go(\'chat\',\''+e.id+'\')" style="cursor:pointer"><div class="row">' +
+    return '<div class="card'+(e.isTicket?' ticketcard':'')+'" onclick="go(\'chat\',\''+e.id+'\')" style="cursor:pointer"><div class="row">' +
       '<span class="avatarwrap"><img class="avatar" src="'+esc(e.photo)+'">' +
       (e.otherId ? '<span class="presencedot'+(isOnline(PROFILES[e.otherId])?' on':'')+'" data-presence-dot="'+e.otherId+'" title="'+(isOnline(PROFILES[e.otherId])?'En línea':'Desconectado')+'"></span>' : '') +
-      '</span><div style="flex:1"><b>'+esc(e.title)+'</b>' +
+      '</span><div style="flex:1">' +
+      (e.isTicket ? ticketBadgeHtml(e.ticketStatus)+'<br>' : '') +
+      '<b>'+esc(e.title)+'</b>' +
       '<div class="mut small">'+esc(e.sub)+'</div>' +
       (snip?'<div class="mut small" style="margin-top:4px">💬 «'+esc(snip)+'»</div>':'') +
       '</div>' +
       (e.unread?'<span class="badge" style="position:static">'+e.unread+'</span>':'')+'</div></div>';
-  }).join('');
+  };
+  const tickets = entries.filter(e=>e.isTicket);
+  const others = entries.filter(e=>!e.isTicket);
+  if(!tickets.length) return others.map(cardHtml).join('');
+  return '<h3 class="chatsection">🎫 Tickets</h3>' + tickets.map(cardHtml).join('') +
+    (others.length ? '<h3 class="chatsection">💬 Chats</h3>' + others.map(cardHtml).join('') : '');
 }
 async function onChatSearch(value){
   const q = (value||'').trim();
@@ -1379,7 +1497,10 @@ async function renderMessages(){
     const my = (members||[]).find(m=>m.conversation_id===c.id);
     if(!my || my.status!=='accepted') continue;
     let title = c.name || 'Grupo', photo = c.photo_url || LOGO, otherId = null;
+    const ticket = isTicketConv(c);
     let sub = c.type==='dm' ? 'Chat personal' : c.type==='clan' ? t('clanChat') : t('groups');
+    if(ticket) sub = '🎫 Ticket · ' + ticketStatusLabel(c.ticket_status) +
+      (c.ticket_reason ? ' · ' + c.ticket_reason : '');
     if(isSelfChat(c)){
       title = '🔖 Mensajes guardados';
       photo = ME.avatar_url || LOGO;
@@ -1393,7 +1514,8 @@ async function renderMessages(){
     const { count:unread } = await sb.from('messages').select('*',{count:'exact',head:true})
       .eq('conversation_id',c.id).neq('sender_id',ME.id).gt('created_at',my.last_read_at);
     CHAT_LIST.push({ id:c.id, title, photo, sub, otherId, unread:unread||0,
-      searchText:(title+' '+(c.name||'')+' '+sub).toLowerCase() });
+      isTicket:ticket, ticketStatus:c.ticket_status||null,
+      searchText:(title+' '+(c.name||'')+' '+sub+' '+(ticket?'ticket '+(c.ticket_reason||''):'')).toLowerCase() });
   }
   html += '<div id="chat-results">' +
     (chatListHtml(CHAT_LIST, null) ||
@@ -1437,7 +1559,7 @@ async function createGroup(){
     const bgFile = $('#g-bg').files[0];
     if(bgFile) bg = (await uploadMedia(bgFile,1080)).url;
     const { data:conv, error } = await sb.from('conversations').insert({
-      type:'group', name, photo_url:photo, theme_color:$('#g-color').value,
+      type:'group', kind:'group', name, photo_url:photo, theme_color:$('#g-color').value,
       bg_image_url:bg, created_by:ME.id
     }).select().single();
     if(error) throw error;
@@ -1460,11 +1582,34 @@ async function renderChat(convId, keepScroll){
   const ids = (messages||[]).map(m=>m.id);
   const reactions = ids.length ? (await sb.from('reactions').select('*').in('message_id',ids)).data||[] : [];
   let title = conv.name || 'Grupo';
+  const ticket = isTicketConv(conv);
+  const ticketStatus = ticket ? (conv.ticket_status || 'pending') : null;
+  CURRENT_CHAT_TICKET = ticket ? { id:conv.id, status:ticketStatus } : null;
   if(isSelfChat(conv)) title = '🔖 Mensajes guardados';
   else if(conv.type==='dm'){
     const other = PROFILES[((members||[]).find(m=>m.user_id!==ME.id)||{}).user_id];
     if(other) title = other.username;
   }
+  if(ticket) title = '🎫 Ticket · ' + title;
+  let ticketBanner = '';
+  if(ticket){
+    ticketBanner = '<div class="ticketbanner">' + ticketBadgeHtml(ticketStatus) +
+      (conv.ticket_reason ? '<div><b>Motivo:</b> '+esc(conv.ticket_reason)+'</div>' : '');
+    if(ticketStatus==='pending' && ME.is_super_admin)
+      ticketBanner += '<p class="mut small">Revisa el motivo y decide si entablas la conversación con esta persona.</p>' +
+        '<div class="row" style="flex-wrap:wrap">' +
+        '<button class="primary" onclick="approveTicket(\''+conv.id+'\')">✅ Aprobar ticket</button>' +
+        '<button class="danger" onclick="rejectTicketForm(\''+conv.id+'\')">❌ Rechazar ticket</button></div>';
+    else if(ticketStatus==='pending')
+      ticketBanner += '<div><b>🎫 Ticket pendiente de aprobación.</b> ' +
+        'Podrás escribir en este chat cuando el Administrador lo acepte.</div>';
+    else if(ticketStatus==='approved')
+      ticketBanner += '<div>✅ Ticket aprobado: conversación con el Administrador en este chat.</div>';
+    else
+      ticketBanner += '<div>🎫 Ticket cerrado. Ya no se puede escribir en este chat.</div>';
+    ticketBanner += '</div>';
+  }
+  const ticketBlocked = ticket && ticketStatus!=='approved';
   if(conv.type==='clan' && CLANS[conv.clan_id]) title = '🛡️ '+CLANS[conv.clan_id].name;
   // Silencios de clan
   let mutedNote = '';
@@ -1477,13 +1622,13 @@ async function renderChat(convId, keepScroll){
       mutedNote = '🔇 Estás silenciado temporalmente en este clan.';
   }
   $('#view').innerHTML =
-    '<div class="themed" id="chat-themed"'+themeStyle(conv.theme_color)+'>' +
+    '<div class="themed" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
     '<div class="card"><div class="row"><button class="small" onclick="go(\'messages\')">←</button>' +
     '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
-    '<button class="small" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>' +
+    (ticket?'':'<button class="small" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>') +
     '</div><div class="notice warn">⏳ '+esc(TXT.chatExpire)+'</div>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
-    (mutedNote?'<div class="notice">🔇 '+esc(mutedNote)+'</div>':'') + '</div>' +
+    (mutedNote?'<div class="notice">🔇 '+esc(mutedNote)+'</div>':'') + ticketBanner + '</div>' +
     '<div class="chatbox'+(conv.bg_image_url?' hasbg':'')+'" id="chatbox" style="'+bgStyle(conv.bg_image_url)+'">' +
     (messages||[]).map(m=>{
       const mine = m.sender_id===ME.id;
@@ -1519,7 +1664,11 @@ async function renderChat(convId, keepScroll){
       '<div class="recbars" id="rec-bars">' +
         Array.from({length:24},(_,i)=>'<span style="animation-delay:'+(i*0.045).toFixed(3)+'s"></span>').join('') +
       '</div><span class="reclabel" id="rec-label">Grabando 0:00</span></div>' +
-    '<div class="composer"><div class="attachwrap">' +
+    (ticketBlocked
+      ? '<div class="card ticketclosed">' + (ticketStatus==='rejected'
+          ? '🎫 Ticket cerrado'
+          : '🎫 Ticket pendiente de aprobación') + '</div>'
+      : '<div class="composer"><div class="attachwrap">' +
       '<button type="button" class="clipbtn" title="Adjuntar" onclick="toggleAttachMenu(event)">📎</button>' +
       '<div id="attach-menu" class="attachmenu hidden">' +
         '<label for="chat-file">📷 Foto'+(ME.is_super_admin?' / Video':'')+'</label>' +
@@ -1530,7 +1679,7 @@ async function renderChat(convId, keepScroll){
     '<span class="filename" id="chat-file-name" style="margin:0;max-width:90px"></span>' +
     '<textarea id="chat-body" rows="1" placeholder="'+t('messages')+'…" oninput="sendTyping()"></textarea>' +
     '<button class="clipbtn micbtn" id="mic-btn" title="🎤 Nota de voz (1 seg a 2 min)" onclick="toggleRecording(\''+conv.id+'\')">🎤</button>' +
-    '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div></div>';
+    '<button class="primary" onclick="sendMessage(\''+conv.id+'\')">'+t('send')+'</button></div>') + '</div>';
   setupTyping(convId, conv.type);
   await sb.from('conversation_members').update({ last_read_at:new Date().toISOString() })
     .eq('conversation_id',convId).eq('user_id',ME.id);
@@ -1682,6 +1831,7 @@ function closeAttachMenu(){
 }
 async function sendAudioFile(convId, input){
   closeAttachMenu();
+  if(ticketBlockToast(convId)){ input.value=''; return; }
   const file = input.files && input.files[0];
   input.value = '';
   if(!file) return;
@@ -1709,6 +1859,7 @@ async function sendAudioFile(convId, input){
   }catch(e){ toast(e.message); }
 }
 async function sendMessage(convId){
+  if(ticketBlockToast(convId)) return;
   const body = $('#chat-body').value.trim();
   const file = $('#chat-file').files[0];
   if(!body && !file) return;
@@ -1799,6 +1950,7 @@ function stopRecWave(sending){
 function fmtSecs(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 async function toggleRecording(convId){
   if(voiceRec){ voiceRec.recorder.stop(); return; }
+  if(ticketBlockToast(convId)) return;
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder)
     return toast('🎤 Tu navegador no soporta grabar notas de audio.');
   let stream;
@@ -2183,13 +2335,13 @@ async function ensureDmForStory(otherId){
     const { data:convs } = await sb.from('conversations').select('*')
       .eq('type','dm').in('id',myConvs);
     for(const c of (convs||[])){
-      if(isSelfChat(c)) continue;
+      if(isSelfChat(c) || c.kind==='ticket') continue;
       const { data:ms } = await sb.from('conversation_members').select('*').eq('conversation_id',c.id);
       if(otherId!==ME.id && (ms||[]).some(m=>m.user_id===otherId)) return c.id;
     }
   }
   const { data:conv, error } = await sb.from('conversations')
-    .insert({ type:'dm', created_by:ME.id }).select().single();
+    .insert({ type:'dm', kind:'dm', created_by:ME.id }).select().single();
   if(error){ toast(error.message); return null; }
   await sb.from('conversation_members').insert([
     { conversation_id:conv.id, user_id:ME.id, status:'accepted' },
@@ -2300,7 +2452,7 @@ async function ensureClanChat(clanId){
   if(!conv){
     const clan = CLANS[clanId] || {};
     const r = await sb.from('conversations')
-      .insert({ type:'clan', clan_id:clanId, created_by:ME.id,
+      .insert({ type:'clan', kind:'clan', clan_id:clanId, created_by:ME.id,
         theme_color:safeColor(clan.theme_color), bg_image_url:clan.bg_image_url||null })
       .select().single();
     conv = r.data;
@@ -2708,7 +2860,7 @@ async function openNotification(id){
   if(view==='user' && tid) return go('user', tid);
   // Notificaciones viejas sin destino: deducir por tipo y actor
   switch(n.type){
-    case 'message': case 'ticket': case 'story_comment': {
+    case 'message': case 'ticket': case 'ticket_approved': case 'ticket_rejected': case 'story_comment': {
       if(n.actor_id){
         const convId = await ensureDmForStory(n.actor_id);
         if(convId) return go('chat', convId);

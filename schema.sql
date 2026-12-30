@@ -95,6 +95,10 @@ create table if not exists public.comments (
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
   type text not null check (type in ('dm','group','clan')),
+  -- kind distingue el chat de ticket (type='dm' pero separado del personal)
+  kind text not null default 'dm' check (kind in ('dm','group','clan','ticket')),
+  ticket_status text check (ticket_status in ('pending','approved','rejected')),
+  ticket_reason text,
   name text default '',
   photo_url text,
   theme_color text not null default '#e50914',
@@ -217,6 +221,17 @@ alter table public.stories add column if not exists visibility text not null def
 -- Destino de la notificación (a dónde lleva al tocarla) para BD ya existentes
 alter table public.notifications add column if not exists target_view text;
 alter table public.notifications add column if not exists target_id text;
+-- Tickets al Administrador: chat propio (kind='ticket') separado del
+-- personal, con estado pendiente/aprobado/rechazado y motivo.
+alter table public.conversations add column if not exists kind text not null default 'dm'
+  check (kind in ('dm','group','clan','ticket'));
+alter table public.conversations add column if not exists ticket_status text
+  check (ticket_status in ('pending','approved','rejected'));
+alter table public.conversations add column if not exists ticket_reason text;
+update public.conversations set kind = type
+  where type in ('group','clan') and kind = 'dm';
+create index if not exists conversations_ticket_idx
+  on public.conversations (kind, ticket_status);
 -- Presencia en línea: última actividad (en línea si fue hace <= 1 minuto)
 alter table public.profiles add column if not exists last_seen_at timestamptz;
 create index if not exists profiles_last_seen_idx on public.profiles (last_seen_at desc);
@@ -365,6 +380,75 @@ end $$;
 drop trigger if exists posts_pin_notice_admin on public.posts;
 create trigger posts_pin_notice_admin before insert or update on public.posts
   for each row execute function public.check_pin_notice_admin();
+
+-- Tickets: solo el Super Admin aprueba/rechaza. Un ticket nace pendiente,
+-- solo puede pasar a aprobado o rechazado, y ya resuelto no cambia.
+create or replace function public.check_ticket_conversation()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return new; end if; -- SQL Editor / service role
+  if tg_op = 'INSERT' then
+    if new.kind = 'ticket' then
+      if new.type <> 'dm' then
+        raise exception 'Un chat de ticket debe ser de tipo dm.';
+      end if;
+      new.ticket_status := 'pending';
+    elsif new.ticket_status is not null or new.ticket_reason is not null then
+      raise exception 'Solo los chats de ticket tienen estado y motivo.';
+    end if;
+    return new;
+  end if;
+  -- UPDATE
+  if (new.kind is distinct from old.kind
+      or new.ticket_status is distinct from old.ticket_status
+      or new.ticket_reason is distinct from old.ticket_reason)
+     and not public.is_super_admin() then
+    raise exception 'Solo el administrador puede revisar los tickets.';
+  end if;
+  if old.kind = 'ticket' and new.kind <> 'ticket' then
+    raise exception 'Un chat de ticket no puede convertirse en otro chat.';
+  end if;
+  if old.ticket_status in ('approved','rejected')
+     and new.ticket_status is distinct from old.ticket_status then
+    raise exception 'Este ticket ya fue revisado.';
+  end if;
+  if old.ticket_status = 'pending'
+     and new.ticket_status not in ('pending','approved','rejected') then
+    raise exception 'Estado de ticket no válido.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists conversations_ticket_guard on public.conversations;
+create trigger conversations_ticket_guard before insert or update on public.conversations
+  for each row execute function public.check_ticket_conversation();
+
+-- Mensajes en tickets: pendiente = solo el motivo inicial de quien lo
+-- mandó (y el mensaje de rechazo del admin); rechazado = cerrado para
+-- todos; aprobado = conversación normal.
+create or replace function public.check_ticket_message()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_kind text; v_status text; v_creator uuid;
+begin
+  if auth.uid() is null then return new; end if;
+  select kind, ticket_status, created_by into v_kind, v_status, v_creator
+    from public.conversations where id = new.conversation_id;
+  if v_kind is distinct from 'ticket' then return new; end if;
+  if v_status = 'rejected' then
+    raise exception '🎫 Ticket cerrado. Ya no se puede escribir en este chat.';
+  end if;
+  if v_status = 'pending' and not public.is_super_admin() then
+    if new.sender_id = v_creator
+       and not exists (select 1 from public.messages
+                       where conversation_id = new.conversation_id) then
+      return new; -- el motivo inicial del ticket
+    end if;
+    raise exception '🎫 Ticket pendiente de aprobación. Podrás escribir cuando el Administrador lo acepte.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists messages_ticket_guard on public.messages;
+create trigger messages_ticket_guard before insert on public.messages
+  for each row execute function public.check_ticket_message();
 
 -- ============ RPC ADMIN ============
 -- Restablecer contraseña de un usuario (solo Super Admin)
