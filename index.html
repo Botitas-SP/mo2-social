@@ -855,7 +855,7 @@ async function logout(){
       .update({ last_seen_at:new Date(Date.now()-2*60000).toISOString() }).eq('id', ME.id);
   }catch(e){}
   await unregisterPushRowOnly();
-  await sb.auth.signOut(); ME=null; PRESENCE_ONLINE_IDS=null; PRESENCE_TOTAL=null; renderAuth();
+  await sb.auth.signOut(); ME=null; PRESENCE_ONLINE_IDS=null; PRESENCE_TOTAL=null; UNREAD_NOTIFS=0; UNREAD_MSGS=0; updateAppBadge(0); renderAuth();
 }
 
 /* ===== CAMBIAR DE CUENTA (cuentas guardadas en ESTE dispositivo) =====
@@ -1252,6 +1252,7 @@ async function refreshCounts(){
     if(!error && row){
       UNREAD_NOTIFS = Number(row.notificaciones) || 0;
       UNREAD_MSGS = Number(row.mensajes) || 0;
+      updateAppBadge();
       return;
     }
   }catch(e){}
@@ -1270,6 +1271,7 @@ async function refreshCounts(){
       .eq('conversation_id',m.conversation_id).neq('sender_id',ME.id).gt('created_at',m.last_read_at);
     UNREAD_MSGS += c || 0;
   }
+  updateAppBadge();
 }
 function scheduleRefreshCounts(){
   if(COUNTS_TIMER) return;
@@ -1521,7 +1523,57 @@ function renderApp(){
   renderNav();
   renderView();
 }
+/* ===== MARCA EN EL ICONO DE LA APP INSTALADA (Badging API) =====
+   Contador sobre el icono de la PWA instalada: notificaciones no leídas
+   + mensajes no leídos (los mismos conteos de la campana y Mensajes).
+   Solo funciona si el navegador lo soporta (Chrome/Android y compatibles
+   con la app instalada); si no existe la API, no pasa nada.
+   El total real también se guarda en IndexedDB ('mo2-badge', store
+   'contador', clave 'total') para compartirlo con sw.js: cuando llega un
+   push con la app cerrada, el service worker suma 1 a ese contador y
+   pone la marca; al abrir la app, refreshCounts() lo vuelve a dejar en
+   el total real. */
+let APP_BADGE_LAST = null;
+function badgeDbOpen(){
+  return new Promise(resolve=>{
+    try{
+      const req = indexedDB.open('mo2-badge', 1);
+      req.onupgradeneeded = ()=>{ try{ req.result.createObjectStore('contador'); }catch(e){} };
+      req.onsuccess = ()=>resolve(req.result);
+      req.onerror = ()=>resolve(null);
+    }catch(e){ resolve(null); }
+  });
+}
+async function badgeStoreWrite(total){
+  try{
+    const db = await badgeDbOpen(); if(!db) return;
+    await new Promise(resolve=>{
+      try{
+        const tx = db.transaction('contador', 'readwrite');
+        tx.objectStore('contador').put(total, 'total');
+        tx.oncomplete = resolve; tx.onerror = resolve; tx.onabort = resolve;
+      }catch(e){ resolve(); }
+    });
+    try{ db.close(); }catch(e){}
+  }catch(e){}
+}
+function updateAppBadge(total){
+  if(total==null || isNaN(Number(total)))
+    total = (Number(UNREAD_NOTIFS)||0) + (Number(UNREAD_MSGS)||0);
+  total = Math.max(0, Number(total)||0);
+  badgeStoreWrite(total); // sincroniza el contador compartido con sw.js
+  if(APP_BADGE_LAST === total) return;
+  APP_BADGE_LAST = total;
+  try{
+    if('setAppBadge' in navigator){
+      const p = total>0 ? navigator.setAppBadge(total)
+        : ('clearAppBadge' in navigator ? navigator.clearAppBadge() : navigator.setAppBadge(0));
+      if(p && p.catch) p.catch(()=>{});
+    }
+  }catch(e){ /* sin Badging API: el icono queda sin marca, nada se rompe */ }
+}
 function updateBellBadge(){
+  updateAppBadge();
   const bell = document.querySelector('.bell'); if(!bell) return;
   let b = bell.querySelector('.badge');
   if(UNREAD_NOTIFS>0){

@@ -1,7 +1,7 @@
 /* MO2 Social — service worker básico (PWA instalable).
    HTML: network-first para no quedarse con una versión vieja.
    Estáticos propios: cache-first. Supabase/externos: solo red. */
-const CACHE = 'mo2-social-v2';
+const CACHE = 'mo2-social-v3';
 const PRECACHE = [
   './',
   'index.html',
@@ -63,6 +63,54 @@ self.addEventListener('fetch', event => {
 /* ===== Push al celular (v26) =====
    Solo llega si el usuario dio «Permitir» y activó las notificaciones
    en Ajustes. Tocar la notificación abre la app en su destino. */
+/* ===== Marca en el icono de la app instalada (Badging API) =====
+   Contador compartido con la app en IndexedDB 'mo2-badge' (store
+   'contador', clave 'total'). Cada push que llega con la app cerrada
+   suma 1 a ese contador y pone la marca sobre el icono instalado.
+   Al abrir la app, esta recalcula el total real (notificaciones no
+   leídas + mensajes no leídos), lo escribe en el mismo contador y
+   corrige la marca (o la limpia si ya no hay nada pendiente).
+   Si el navegador no soporta setAppBadge, no pasa nada. */
+function swBadgeDbOpen(){
+  return new Promise(resolve => {
+    try{
+      const req = indexedDB.open('mo2-badge', 1);
+      req.onupgradeneeded = () => { try{ req.result.createObjectStore('contador'); }catch(e){} };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    }catch(e){ resolve(null); }
+  });
+}
+async function swBadgeBump(){
+  let total = 1;
+  try{
+    const db = await swBadgeDbOpen();
+    if(db){
+      total = await new Promise(resolve => {
+        try{
+          const tx = db.transaction('contador', 'readwrite');
+          const store = tx.objectStore('contador');
+          const get = store.get('total');
+          get.onsuccess = () => {
+            const next = (Number(get.result) || 0) + 1;
+            try{ store.put(next, 'total'); }catch(e){}
+            tx.oncomplete = () => resolve(next);
+            tx.onerror = () => resolve(next);
+            tx.onabort = () => resolve(next);
+          };
+          get.onerror = () => resolve(1);
+        }catch(e){ resolve(1); }
+      });
+      try{ db.close(); }catch(e){}
+    }
+  }catch(e){ /* sin IndexedDB: la marca usa 1 y la app corrige al abrir */ }
+  try{
+    if(self.navigator && 'setAppBadge' in self.navigator)
+      await self.navigator.setAppBadge(total);
+  }catch(e){ /* sin Badging API en este navegador: sin marca, sin error */ }
+  return total;
+}
+
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; }
@@ -81,7 +129,10 @@ self.addEventListener('push', event => {
       target: data.target || ''
     }
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    await swBadgeBump(); // +1 en el icono instalado antes de mostrar el aviso
+    await self.registration.showNotification(title, options);
+  })());
 });
 
 self.addEventListener('notificationclick', event => {
