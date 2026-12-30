@@ -102,6 +102,8 @@ video.postimg{object-fit:contain}
 .confirm-sheet .row{margin-top:16px}
 button.danger{background:linear-gradient(135deg,#ff2b36,#e50914 50%,#7d030b);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:800}
 .micbtn.recording{background:linear-gradient(135deg,#ff2b36,#a3040e)!important;animation:micpulse 1s infinite}
+@keyframes likepop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.likepop{animation:likepop .45s ease}
 @keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(229,9,20,.7)}50%{box-shadow:0 0 0 10px rgba(229,9,20,0)}}
 audio.voice{width:230px;max-width:100%;height:40px;margin-top:6px;display:block}
 /* ===== AUDIO: reproductor propio + animación de volumen al grabar ===== */
@@ -1143,25 +1145,110 @@ async function renderWall(){
 function friendButtons(other){
   if(other.id===ME.id)
     return '<button class="small primary" onclick="openSelfChat()">🔖 Mensajes guardados — mándate mensajes a ti mismo</button>';
-  if(other.is_super_admin)
-    return '<button class="small primary" onclick="openTicket(\''+other.id+'\')">🎫 Solicitar ticket</button>';
   const f = friendshipWith(other.id);
-  if(!f) return '<button class="small primary" onclick="sendFriendRequest(\''+other.id+'\')">➕ '+t('addFriend')+'</button>';
-  if(f.status==='pending' && f.requester_id===ME.id) return '<span class="mut small">⏳ '+t('pending')+'</span>';
-  if(f.status==='pending') return '<button class="small primary" onclick="answerFriend(\''+f.id+'\',true)">'+t('accept')+'</button> ' +
-    '<button class="small" onclick="answerFriend(\''+f.id+'\',false)">'+t('reject')+'</button>';
-  if(f.status==='blocked' && f.requester_id===ME.id)
-    return '<button class="small" onclick="unblockUser(\''+f.id+'\')">'+t('unblock')+'</button>';
-  if(f.status==='blocked') return '<span class="mut small">🚫</span>';
-  return '<button class="small primary" onclick="openDm(\''+other.id+'\')">💬 '+t('messages')+'</button> ' +
-    '<button class="small" onclick="removeFriend(\''+f.id+'\')">'+t('removeFriend')+'</button> ' +
+  let html = '';
+  if(!f) html = '<button class="small primary" onclick="sendFriendRequest(\''+other.id+'\')">➕ '+t('addFriend')+'</button>';
+  else if(f.status==='pending' && f.requester_id===ME.id)
+    html = '<span class="mut small">⏳ '+t('pending')+'</span>';
+  else if(f.status==='pending')
+    html = '<button class="small primary" onclick="answerFriend(\''+f.id+'\',true)">✅ '+t('accept')+'</button> ' +
+      '<button class="small" onclick="answerFriend(\''+f.id+'\',false)">❌ '+t('reject')+'</button>';
+  else if(f.status==='blocked' && f.requester_id===ME.id)
+    html = '<button class="small" onclick="unblockUser(\''+f.id+'\')">🔓 '+t('unblock')+'</button>';
+  else if(f.status==='blocked') html = '<span class="mut small">🚫</span>';
+  else html = '<button class="small primary" onclick="openDm(\''+other.id+'\')">💬 '+t('messages')+'</button> ' +
+    '<button class="small" onclick="removeFriend(\''+f.id+'\')">❌ '+t('removeFriend')+'</button> ' +
     '<button class="small" onclick="blockUser(\''+other.id+'\',\''+f.id+'\')">🚫 '+t('block')+'</button>';
+  // El ticket al Administrador se AGREGA, nunca reemplaza la amistad
+  if(other.is_super_admin)
+    html += ' <button class="small primary" onclick="openTicket(\''+other.id+'\')">🎫 Solicitar ticket</button>';
+  return html;
 }
 function userCard(p, extra){
   return '<div class="card"><div class="row">'+avatarHtml(p.id)+'<div style="flex:1">'+nameHtml(p.id)+
     '<div class="mut small">ID: '+esc(p.player_id)+' · '+esc(p.country)+' · '+esc(p.activity_status)+'</div>' +
     presenceLineHtml(p) + '</div></div>' +
     '<div style="margin-top:10px">'+(extra!==undefined?extra:friendButtons(p))+'</div></div>';
+}
+/* ===== LIKES DE PERFIL (cada 10 min por persona) ===== */
+const LIKE_RANKS = [
+  { max:0,        emoji:'🤍', color:'#9aa0a6', name:'Sin likes todavía' },
+  { max:100,      emoji:'👍', color:'#2f7bff', name:'Popular' },
+  { max:300,      emoji:'❤️', color:'#ff2e63', name:'Querido' },
+  { max:600,      emoji:'🔥', color:'#ff7a00', name:'En llamas' },
+  { max:1000,     emoji:'⭐', color:'#ffc400', name:'Estrella' },
+  { max:2000,     emoji:'💎', color:'#00cfff', name:'Diamante' },
+  { max:5000,     emoji:'👑', color:'#a855f7', name:'Rey/Reina' },
+  { max:Infinity, emoji:'🏆', color:'#ffd700', name:'Legendario' }
+];
+function likeRank(count){
+  count = Number(count)||0;
+  for(let i=0;i<LIKE_RANKS.length;i++){
+    if(count<=LIKE_RANKS[i].max) return { rank:LIKE_RANKS[i], next:LIKE_RANKS[i+1]||null, idx:i };
+  }
+  return { rank:LIKE_RANKS[LIKE_RANKS.length-1], next:null, idx:LIKE_RANKS.length-1 };
+}
+function profileLikesHtml(p){
+  const count = Number(p.profile_likes_count)||0;
+  const { rank, next } = likeRank(count);
+  const legend = rank.emoji==='🏆';
+  const bg = legend
+    ? 'linear-gradient(90deg,#ff2e63,#ff7a00,#ffc400,#22c55e,#00cfff,#a855f7)'
+    : 'linear-gradient(135deg,'+rank.color+','+rank.color+'99)';
+  let falta = '';
+  if(next) falta = '<div class="mut small" style="margin-top:4px">Faltan '+
+    ((rank.max+1)-count).toLocaleString('es')+' para '+next.emoji+' '+next.name+'</div>';
+  return '<div id="profile-likes" style="margin-top:12px">' +
+    '<span style="display:inline-block;padding:8px 16px;border-radius:999px;font-weight:800;color:#fff;' +
+    'background:'+bg+';box-shadow:0 4px 16px '+rank.color+'66;text-shadow:0 1px 3px rgba(0,0,0,.45)">' +
+    rank.emoji+' '+count.toLocaleString('es')+' likes · '+rank.name+'</span>' + falta + '</div>';
+}
+let LIKE_WAIT = {}; // profileId -> epoch ms cuando podrá dar otro like
+async function loadLikeWait(userId){
+  try{
+    const { data } = await sb.from('profile_likes').select('created_at')
+      .eq('liker_id',ME.id).eq('profile_id',userId)
+      .order('created_at',{ascending:false}).limit(1);
+    if(data && data.length){
+      const until = new Date(data[0].created_at).getTime() + 10*60*1000;
+      if(until>Date.now()) LIKE_WAIT[userId]=until; else delete LIKE_WAIT[userId];
+    }
+  }catch(e){ /* BD aún sin migrar */ }
+}
+function likeButtonHtml(p){
+  if(p.id===ME.id) return '';
+  const wait = LIKE_WAIT[p.id];
+  if(wait && wait>Date.now()){
+    const min = Math.ceil((wait-Date.now())/60000);
+    return '<button class="small" disabled style="opacity:.6">❤️ Podrás dar otro like en '+min+' min</button>';
+  }
+  return '<button class="small primary" onclick="likeProfile(\''+p.id+'\')">❤️ Dar like a su perfil</button>';
+}
+async function likeProfile(userId){
+  if(userId===ME.id) return toast('No puedes darte like a ti mismo.');
+  const { data, error } = await sb.rpc('like_profile', { target:userId });
+  if(error) return toast(error.message);
+  const row = Array.isArray(data) ? data[0] : data;
+  if(!row) return;
+  if(PROFILES[userId]) PROFILES[userId].profile_likes_count = row.total;
+  if(row.ok){
+    LIKE_WAIT[userId] = Date.now() + 10*60*1000;
+    const box = document.getElementById('profile-likes');
+    if(box && PROFILES[userId]){
+      box.outerHTML = profileLikesHtml(PROFILES[userId]);
+      const nb = document.getElementById('profile-likes');
+      if(nb) nb.classList.add('likepop');
+    }
+    const btnBox = document.getElementById('profile-like-btn');
+    if(btnBox && PROFILES[userId]) btnBox.innerHTML = likeButtonHtml(PROFILES[userId]);
+    toast('❤️ ¡Like enviado! Podrás dar otro en 10 minutos.');
+  } else {
+    const min = Math.max(1, Math.ceil((row.wait_seconds||0)/60));
+    LIKE_WAIT[userId] = Date.now() + (row.wait_seconds||0)*1000;
+    const btnBox = document.getElementById('profile-like-btn');
+    if(btnBox && PROFILES[userId]) btnBox.innerHTML = likeButtonHtml(PROFILES[userId]);
+    toast('Podrás dar otro like en '+min+' min.');
+  }
 }
 async function sendFriendRequest(otherId){
   const { error } = await sb.from('friendships').insert({ requester_id:ME.id, addressee_id:otherId, status:'pending' });
@@ -2533,8 +2620,7 @@ async function renderClanSpace(clanId){
     members.map(m=>{
       const p = PROFILES[m.user_id]; if(!p) return '';
       let extra = '<span class="mut small">'+rankIcon(m.role)+m.role+'</span>';
-      if(p.is_super_admin && m.user_id!==ME.id)
-        extra += ' <button class="small primary" onclick="openTicket(\''+p.id+'\')">🎫 Solicitar ticket</button>';
+      if(m.user_id!==ME.id) extra += '<div style="margin-top:8px">'+friendButtons(p)+'</div>';
       return userCard(p, extra);
     }).join('');
   html += '</div>';
@@ -2731,6 +2817,7 @@ async function renderProfile(userId){
   const p = PROFILES[userId]; if(!p){ $('#view').innerHTML='<div class="card">Jugador no encontrado.</div>'; return; }
   await loadStories(); // mismas historias del muro, con su privacidad
   const mine = userId===ME.id;
+  if(!mine) await loadLikeWait(userId);
   const co = clanOf(userId);
   let html = '<div class="themed"'+themeStyle(p.theme_color)+'>' +
     '<div class="card'+(p.bg_image_url?' hasbg':'')+'" style="position:relative;z-index:40;'+bgStyle(p.bg_image_url)+'"><div class="themebar"></div>' +
@@ -2746,7 +2833,10 @@ async function renderProfile(userId){
       ? accountMenuHtml('profile-menu')
       : '') +
     '</div>' +
-    (mine?'':'<div style="margin-top:12px">'+friendButtons(p)+'</div>') +
+    profileLikesHtml(p) +
+    (mine?'':'<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      friendButtons(p) +
+      '<span id="profile-like-btn">'+likeButtonHtml(p)+'</span></div>') +
     '</div>' + profileStoriesHtml(userId);
   if(mine){
     html += '<div class="row" style="margin:14px 12px 0;gap:8px;flex-wrap:wrap">' +

@@ -35,6 +35,7 @@ create table if not exists public.profiles (
   page_bg_image_url text,
   story_privacy text not null default 'public' check (story_privacy in ('public','friends','clan')),
   last_seen_at timestamptz,
+  profile_likes_count bigint not null default 0,
   is_super_admin boolean not null default false,
   suspended boolean not null default false,
   clan_id uuid references public.clans(id) on delete set null,
@@ -206,6 +207,20 @@ create table if not exists public.story_reactions (
   unique (story_id, user_id)
 );
 
+-- Likes de perfil: una persona puede dar like al mismo perfil cada
+-- 10 minutos (validado por RPC like_profile; sin insert directo).
+create table if not exists public.profile_likes (
+  id uuid primary key default gen_random_uuid(),
+  liker_id uuid not null references public.profiles(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  check (liker_id <> profile_id)
+);
+create index if not exists profile_likes_pair_idx
+  on public.profile_likes (liker_id, profile_id, created_at desc);
+create index if not exists profile_likes_profile_idx
+  on public.profile_likes (profile_id);
+
 -- Imagen de fondo (temas completos) para BD ya existentes
 alter table public.profiles add column if not exists bg_image_url text;
 alter table public.profiles add column if not exists page_bg_image_url text;
@@ -234,6 +249,9 @@ create index if not exists conversations_ticket_idx
   on public.conversations (kind, ticket_status);
 -- Presencia en línea: última actividad (en línea si fue hace <= 1 minuto)
 alter table public.profiles add column if not exists last_seen_at timestamptz;
+alter table public.profiles add column if not exists profile_likes_count bigint not null default 0;
+update public.profiles p set profile_likes_count =
+  (select count(*) from public.profile_likes l where l.profile_id = p.id);
 create index if not exists profiles_last_seen_idx on public.profiles (last_seen_at desc);
 create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);
 create index if not exists posts_notice_idx on public.posts (is_notice, created_at desc);
@@ -296,6 +314,33 @@ language sql stable security definer set search_path = public as $$
     (select count(*)::integer from public.profiles);
 $$;
 grant execute on function public.online_stats() to anon, authenticated;
+
+-- Dar like a un perfil: cooldown 10 min por persona-perfil, validado
+-- en BD. Devuelve ok, total público y segundos de espera si aplica.
+create or replace function public.like_profile(target uuid)
+returns table (ok boolean, total bigint, wait_seconds integer)
+language plpgsql security definer set search_path = public as $$
+declare v_last timestamptz; v_total bigint;
+begin
+  if auth.uid() is null then raise exception 'Inicia sesión para dar like.'; end if;
+  if target = auth.uid() then raise exception 'No puedes darte like a ti mismo.'; end if;
+  if not exists (select 1 from public.profiles where id = target) then
+    raise exception 'Perfil no encontrado.';
+  end if;
+  select max(created_at) into v_last from public.profile_likes
+   where liker_id = auth.uid() and profile_id = target;
+  if v_last is not null and v_last > now() - interval '10 minutes' then
+    select profile_likes_count into v_total from public.profiles where id = target;
+    return query select false, coalesce(v_total,0),
+      ceil(extract(epoch from (v_last + interval '10 minutes' - now())))::integer;
+    return;
+  end if;
+  insert into public.profile_likes (liker_id, profile_id) values (auth.uid(), target);
+  update public.profiles set profile_likes_count = profile_likes_count + 1
+   where id = target returning profile_likes_count into v_total;
+  return query select true, v_total, 0;
+end $$;
+grant execute on function public.like_profile(uuid) to authenticated;
 
 -- Crear perfil automáticamente al registrarse en Auth
 create or replace function public.handle_new_user()
@@ -532,6 +577,7 @@ alter table public.notifications enable row level security;
 alter table public.reports enable row level security;
 alter table public.stories enable row level security;
 alter table public.story_reactions enable row level security;
+alter table public.profile_likes enable row level security;
 
 -- profiles: lectura para autenticados; cada quien edita el suyo (sin tocar
 -- player_id, is_super_admin ni clan: eso lo hace el admin / flujos de clan);
@@ -546,6 +592,7 @@ create policy profiles_update_own on public.profiles for update to authenticated
     and player_id = (select player_id from public.profiles where id = auth.uid())
     and is_super_admin = (select is_super_admin from public.profiles where id = auth.uid())
     and suspended = (select suspended from public.profiles where id = auth.uid())
+    and profile_likes_count = (select profile_likes_count from public.profiles where id = auth.uid())
   ));
 drop policy if exists profiles_delete_admin on public.profiles;
 create policy profiles_delete_admin on public.profiles for delete to authenticated
@@ -797,3 +844,10 @@ end $$;
 
 -- ============ SUPER ADMIN (ejecutar DESPUÉS de que Miguel se registre) ============
 -- update public.profiles set is_super_admin = true where player_id = 'ID_DE_MIGUEL';
+
+-- profile_likes: solo lectura de mis propios likes (para el cooldown en
+-- pantalla); insertar SOLO por RPC like_profile (sin política de insert,
+-- update ni delete para usuarios).
+drop policy if exists profile_likes_read_own on public.profile_likes;
+create policy profile_likes_read_own on public.profile_likes for select to authenticated
+  using (liker_id = auth.uid() or public.is_super_admin());
