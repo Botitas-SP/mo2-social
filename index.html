@@ -447,10 +447,10 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .chatbox.hasbg{border-radius:26px;margin:0 12px;padding:12px;border:1px solid var(--tc);box-shadow:0 16px 36px rgba(0,0,0,.55),0 0 22px color-mix(in srgb,var(--tc) 45%,transparent)}
 
 /* ===== Visto con miniaturas + escribiendo… ===== */
-.seenrow{display:flex;align-items:center;gap:0;margin-top:5px;cursor:pointer;width:fit-content;margin-left:auto}
-.seenava{width:20px;height:20px;border-radius:50%;object-fit:cover;border:2px solid rgba(232,234,240,.85);margin-left:-6px;box-shadow:0 2px 6px rgba(0,0,0,.6);background:#222}
+.seenrow{display:flex;align-items:center;gap:0;margin-top:4px;cursor:pointer;width:fit-content;margin-left:auto}
+.seenava{width:17px;height:17px;border-radius:50%;object-fit:cover;border:2px solid rgba(232,234,240,.85);margin-left:-5px;box-shadow:0 2px 6px rgba(0,0,0,.6);background:#222}
 .seenava:first-child{margin-left:0}
-.seenmore{width:20px;height:20px;border-radius:50%;margin-left:-6px;background:linear-gradient(145deg,#3a3a48,#1c1c26);border:2px solid rgba(232,234,240,.85);color:#fff;font-size:.55rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.seenmore{width:17px;height:17px;border-radius:50%;margin-left:-5px;background:linear-gradient(145deg,#3a3a48,#1c1c26);border:2px solid rgba(232,234,240,.85);color:#fff;font-size:.48rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .typingind{margin:2px 16px 0;color:var(--mut);font-size:.85rem;font-style:italic;min-height:1.1em}
 .typingind .tdots span{display:inline-block;animation:tblink 1.2s infinite}
 .typingind .tdots span:nth-child(2){animation-delay:.2s}
@@ -1894,37 +1894,83 @@ function appendChatMessages(rows){
     if(nearBottom || ownAdded)
       requestAnimationFrame(()=>{ box.scrollTop = box.scrollHeight; });
     if(rows.some(m=>m.sender_id!==ME.id)) markChatReadSoon(VIEW_ARG);
+    // v57: si el otro acaba de responder, sus mensajes cuentan como
+    // prueba de lectura: mis mensajes anteriores quedan «vistos» al
+    // instante y de forma permanente (sin repintar el chat).
+    applySeenRows();
   }
   return added;
 }
-/* «Visto» sin repintar: actualiza miniaturas de mis mensajes. */
-function updateSeenUi(member){
-  if(!member || VIEW!=='chat' || member.conversation_id!==VIEW_ARG) return;
-  const i = CURRENT_CHAT_MEMBERS.findIndex(x=>x.user_id===member.user_id);
-  if(i>=0) CURRENT_CHAT_MEMBERS[i] = Object.assign({}, CURRENT_CHAT_MEMBERS[i], member);
-  else CURRENT_CHAT_MEMBERS.push(member);
+/* ===== VISTO PERSISTENTE (v57) =====
+   Antes el «visto» dependía SOLO de comparar last_read_at (reloj del
+   teléfono del que lee) contra created_at (reloj del servidor): si el
+   reloj del otro iba atrasado, su last_read_at quedaba ANTES de mensajes
+   que sí leyó —incluso de los que respondió— y la foto de «visto» no
+   salía o desaparecía al recalcular. Ahora la marca de agua de cada
+   miembro es el MÁXIMO entre:
+     1) su last_read_at, y
+     2) la hora de SU último mensaje en la conversación (si respondió,
+        vio todo lo anterior: regla tipo WhatsApp),
+   y además se guarda la marca máxima vista en la sesión
+   (CHAT_SEEN_WM), que NUNCA retrocede: una vez mostrado, el «visto» de
+   un mensaje no se borra jamás mientras el chat esté abierto, ni cuando
+   llega un mensaje nuevo ni cuando el otro responde. */
+let CHAT_SEEN_WM = {}; // convId -> { userId: marca de agua máxima de la sesión }
+function seenWatermark(convId, member){
+  let wm = member.last_read_at || null;
+  Object.values(CURRENT_MESSAGES).forEach(x=>{
+    if(x.conversation_id===convId && x.sender_id===member.user_id &&
+       (!wm || x.created_at>wm)) wm = x.created_at;
+  });
+  const mem = (CHAT_SEEN_WM[convId] = CHAT_SEEN_WM[convId] || {});
+  if(wm && (!mem[member.user_id] || wm>mem[member.user_id])) mem[member.user_id] = wm;
+  return mem[member.user_id] || wm;
+}
+function seenByFor(m, members){
+  if(!ME || m.sender_id!==ME.id) return [];
+  return (members||[])
+    .filter(x=>x.status==='accepted' && x.user_id!==m.sender_id)
+    .filter(x=>{ const wm = seenWatermark(m.conversation_id, x);
+      return wm && new Date(wm) >= new Date(m.created_at); })
+    .map(x=>x.user_id);
+}
+function seenRowInnerHtml(seenBy){
+  return seenBy.slice(0,4).map(uid=>{
+      const pr = PROFILES[uid];
+      return '<img class="seenava" src="'+esc((pr&&pr.avatar_url)||LOGO)+'" alt="">';
+    }).join('') +
+    (seenBy.length>4 ? '<span class="seenmore">+'+(seenBy.length-4)+'</span>' : '');
+}
+/* Repinta las filas de «visto» de mis mensajes SIN tocar el resto del
+   chat: une (nunca sustituye) lo ya marcado en CHAT_SEEN con lo recién
+   calculado, y jamás elimina una fila ya mostrada. */
+function applySeenRows(){
+  if(VIEW!=='chat') return;
   Object.values(CURRENT_MESSAGES).forEach(m=>{
     if(m.sender_id!==ME.id) return;
-    const seenBy = CURRENT_CHAT_MEMBERS
-      .filter(x=>x.status==='accepted' && x.user_id!==m.sender_id &&
-        x.last_read_at && new Date(x.last_read_at) >= new Date(m.created_at))
-      .map(x=>x.user_id);
-    CHAT_SEEN[m.id] = seenBy;
+    const fresh = seenByFor(m, CURRENT_CHAT_MEMBERS);
+    const merged = [...new Set([].concat(CHAT_SEEN[m.id]||[], fresh))];
+    if(merged.length) CHAT_SEEN[m.id] = merged;
+    if(!merged.length) return;
     const el = document.querySelector('[data-msg-id="'+m.id+'"]');
     if(!el) return;
     let row = el.querySelector('.seenrow');
-    if(!seenBy.length){ if(row) row.remove(); return; }
-    const html = seenBy.slice(0,3).map(uid=>{
-        const pr = PROFILES[uid];
-        return '<img class="seenava" src="'+esc((pr&&pr.avatar_url)||LOGO)+'" alt="">';
-      }).join('') + (seenBy.length>3 ? '<span class="seenmore">···</span>' : '');
     if(!row){
       el.insertAdjacentHTML('beforeend',
         '<div class="seenrow" title="Visto por" onclick="openSeenBy(\''+m.id+'\')"></div>');
       row = el.querySelector('.seenrow');
     }
-    softSetHtml(row, html);
+    if(row) softSetHtml(row, seenRowInnerHtml(merged));
   });
+}
+/* «Visto» sin repintar: llega un last_read_at nuevo (realtime o sondeo)
+   y solo se actualizan las miniaturas de mis mensajes. */
+function updateSeenUi(member){
+  if(!member || VIEW!=='chat' || member.conversation_id!==VIEW_ARG) return;
+  const i = CURRENT_CHAT_MEMBERS.findIndex(x=>x.user_id===member.user_id);
+  if(i>=0) CURRENT_CHAT_MEMBERS[i] = Object.assign({}, CURRENT_CHAT_MEMBERS[i], member);
+  else CURRENT_CHAT_MEMBERS.push(member);
+  applySeenRows();
 }
 function postVisible(postId){ return !!document.getElementById('post-'+postId); }
 function onLivePost(payload){
@@ -2046,6 +2092,19 @@ async function pollLive(){
         if(data.some(m=>!PROFILES[m.sender_id])) await refreshCaches(true);
         appendChatMessages(data);
         scheduleRefreshCounts();
+      }
+      // v57: sin Realtime no llegan los UPDATE de conversation_members;
+      // el sondeo trae los last_read_at y el «visto» se actualiza igual,
+      // sin recargar la pantalla.
+      if(!REALTIME_OK){
+        const { data:mem } = await sb.from('conversation_members')
+          .select('conversation_id,user_id,status,last_read_at')
+          .eq('conversation_id',VIEW_ARG);
+        (mem||[]).forEach(row=>{
+          if(row.user_id===ME.id) return;
+          const cur = CURRENT_CHAT_MEMBERS.find(x=>x.user_id===row.user_id);
+          if(!cur || cur.last_read_at!==row.last_read_at) updateSeenUi(row);
+        });
       }
     } else if(['wall','profile','user','clan'].includes(VIEW) && LIVE_POSTS_AT){
       let q = sb.from('posts').select('id,created_at,author_id')
@@ -3628,19 +3687,17 @@ function messageHtml(m, members, reactions){
           '<div class="mut small">'+fmtDate(m.created_at)+'</div></div>';
       }
       const mine = m.sender_id===ME.id;
-      // Visto: miembros aceptados (sin el autor) con last_read_at >= mensaje
-      const seenBy = mine ? (members||[])
-        .filter(x=>x.status==='accepted' && x.user_id!==m.sender_id &&
-          x.last_read_at && new Date(x.last_read_at) >= new Date(m.created_at))
-        .map(x=>x.user_id) : [];
-      if(mine) CHAT_SEEN[m.id] = seenBy;
-      const seenHtml = seenBy.length
+      // v57: visto PERSISTENTE en TODOS mis mensajes ya leídos (no solo
+      // el último): marca de agua por miembro (last_read_at o su último
+      // mensaje: si respondió, vio lo anterior) con memoria de sesión
+      // que nunca retrocede — ver seenByFor/seenWatermark.
+      const seenBy = mine ? seenByFor(m, members) : [];
+      if(mine && seenBy.length)
+        CHAT_SEEN[m.id] = [...new Set([].concat(CHAT_SEEN[m.id]||[], seenBy))];
+      const seenShown = mine ? (CHAT_SEEN[m.id] || seenBy) : [];
+      const seenHtml = seenShown.length
         ? '<div class="seenrow" title="Visto por" onclick="openSeenBy(\''+m.id+'\')">' +
-          seenBy.slice(0,3).map(uid=>{
-            const pr = PROFILES[uid];
-            return '<img class="seenava" src="'+esc((pr&&pr.avatar_url)||LOGO)+'" alt="">';
-          }).join('') +
-          (seenBy.length>3 ? '<span class="seenmore">···</span>' : '') + '</div>'
+          seenRowInnerHtml(seenShown) + '</div>'
         : '';
       const msgMenu =
         '<button onclick="closeAllDots();startReplyMessage(\''+m.conversation_id+'\',\''+m.id+'\')">↩️ Responder</button>' +
@@ -4907,7 +4964,7 @@ async function clearChatForMe(convId){
     }
   }catch(e){ /* el borrado ya quedó; el contador se corrige al abrir el chat */ }
   closeModal();
-  if(CURRENT_CHAT_ID===convId){ CURRENT_MESSAGES = {}; CHAT_SEEN = {}; }
+  if(CURRENT_CHAT_ID===convId){ CURRENT_MESSAGES = {}; CHAT_SEEN = {}; delete CHAT_SEEN_WM[convId]; }
   toast('🗑️ Chat borrado solo para ti.');
   refreshCounts().then(()=>renderNav()).catch(()=>{});
   go('messages');
