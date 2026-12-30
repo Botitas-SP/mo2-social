@@ -984,7 +984,7 @@ create policy media_delete on storage.objects for delete to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['messages','notifications','posts','comments','reactions','friendships','clan_members','alliances','conversation_members','stories','story_reactions']
+  foreach t in array array['messages','notifications','posts','comments','reactions','friendships','clan_members','alliances','conversation_members','conversations','stories','story_reactions','profile_likes']
   loop
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);
