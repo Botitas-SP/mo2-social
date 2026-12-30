@@ -152,9 +152,9 @@ nav.bottom .navic img.navavatar{width:100%;height:100%;object-fit:cover;border-r
 .chatbgthumb span{position:absolute;left:0;right:0;bottom:0;font-size:.54rem;line-height:1.15;text-align:center;color:#fff;background:rgba(0,0,0,.58);padding:2px 1px}
 /* Pantalla de carga (splash): logo grande al abrir la app y debajo
    «by botitasof» en plateado/rojo. Se oculta al terminar de cargar. */
-#splash{position:fixed;inset:0;z-index:3000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(120% 90% at 50% 0%,#2a0a10 0%,#121218 55%,#0a0a0e 100%);transition:opacity .45s ease}
+#splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background-color:#0a0a0e;background-image:radial-gradient(120% 90% at 50% 0%,#2a0a10 0%,#121218 55%,#0a0a0e 100%);transition:opacity .45s ease}
 #splash.hide{opacity:0;pointer-events:none}
-#splash img{width:172px;height:172px;object-fit:cover;border-radius:50%;border:3px solid var(--silver);box-shadow:0 0 0 5px rgba(229,9,20,.4),0 0 46px rgba(229,9,20,.65);animation:splashpulse 1.6s ease-in-out infinite}
+#splash img{width:min(224px,64vw);height:auto;aspect-ratio:1/1;object-fit:contain;display:block;opacity:1;filter:none;-webkit-filter:none;background:transparent;border-radius:30px;border:3px solid var(--silver);box-shadow:0 0 0 5px rgba(229,9,20,.4),0 0 46px rgba(229,9,20,.65);animation:splashpulse 1.6s ease-in-out infinite}
 @keyframes splashpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
 #splash .splash-by{font-size:1.32rem;font-weight:800;letter-spacing:.16em}
 #splash .splash-by .by{background:linear-gradient(180deg,#f7f8fa,#9aa0ab);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1364,15 +1364,30 @@ async function boot(){
   loadPushPrefs();
   handlePushDeepLink();
 }
-const PROFILE_COLS = 'id,player_id,username,country,language,avatar_url,status_text,activity_status,theme_color,bg_image_url,page_bg_image_url,story_privacy,last_seen_at,profile_likes_count,is_super_admin,suspended,clan_id,clan_role,created_at';
+const PROFILE_COLS = 'id,player_id,username,country,language,avatar_url,status_text,activity_status,theme_color,bg_image_url,page_bg_image_url,story_privacy,posts_privacy,last_seen_at,profile_likes_count,is_super_admin,suspended,clan_id,clan_role,created_at';
+/* Sin la columna posts_privacy (SQL v44 sin ejecutar) se usa la lista
+   anterior y la privacidad se trata como 'public'. */
+const PROFILE_COLS_LEGACY = 'id,player_id,username,country,language,avatar_url,status_text,activity_status,theme_color,bg_image_url,page_bg_image_url,story_privacy,last_seen_at,profile_likes_count,is_super_admin,suspended,clan_id,clan_role,created_at';
+function postsPrivacyOf(p){ return (p && p.posts_privacy==='friends') ? 'friends' : 'public'; }
+/* ¿Puede el usuario actual ver las publicaciones (muro/perfil) de este
+   autor? Con posts_privacy='friends' solo sus amigos aceptados, él mismo
+   y el Super Admin. Los autores admin siempre se ven (moderación/avisos). */
+function canSeeAuthorPosts(authorId){
+  if(!authorId || authorId===ME.id || ME.is_super_admin) return true;
+  const a = PROFILES[authorId];
+  if(!a || a.is_super_admin) return true;
+  if(postsPrivacyOf(a)!=='friends') return true;
+  return isFriend(authorId);
+}
 const CLAN_COLS = 'id,name,tag,flag_url,description,theme_color,bg_image_url,status,leader_id,chat_muted,created_at';
 async function refreshCaches(force){
   const fresh = Date.now() - CACHE_AT < 30000 && Object.keys(PROFILES).length;
   if(!force && fresh) return; // cambiar de ventana no recarga todo
   if(CACHE_PROMISE) return CACHE_PROMISE;
   CACHE_PROMISE = (async ()=>{
-    const [p, c, cm, f] = await Promise.all([
-      sb.from('profiles').select(PROFILE_COLS),
+    let p = await sb.from('profiles').select(PROFILE_COLS);
+    if(p.error) p = await sb.from('profiles').select(PROFILE_COLS_LEGACY);
+    const [c, cm, f] = await Promise.all([
       sb.from('clans').select(CLAN_COLS),
       sb.from('clan_members').select('clan_id,user_id,role,status,muted_until,created_at').eq('status','accepted'),
       sb.from('friendships').select('id,requester_id,addressee_id,status,created_at')
@@ -2475,9 +2490,15 @@ async function loadPosts(filterFn, themeColor, emptyHtml){
     .select('id,author_id,clan_id,scope,body,media_url,media_path,media_type,media_urls,mentions,vis_public,vis_friends,vis_clan,pinned,is_notice,edited_at,created_at')
     .order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60);
   q = filterFn(q);
-  const { data:posts } = await q;
-  (posts||[]).forEach(p=>{ if(!LIVE_POSTS_AT || p.created_at>LIVE_POSTS_AT) LIVE_POSTS_AT = p.created_at; });
-  const ids = (posts||[]).map(p=>p.id);
+  const { data:allPosts } = await q;
+  (allPosts||[]).forEach(p=>{ if(!LIVE_POSTS_AT || p.created_at>LIVE_POSTS_AT) LIVE_POSTS_AT = p.created_at; });
+  /* Privacidad de publicaciones del autor (posts_privacy='friends'):
+     fuera del clan, quien no sea amigo del autor no ve sus publicaciones
+     del muro ni de su perfil. Avisos (is_notice) y autores admin siempre
+     se ven; las de clan siguen la regla del clan. */
+  const posts = (allPosts||[]).filter(p=>
+    p.scope==='clan' || p.is_notice || canSeeAuthorPosts(p.author_id));
+  const ids = posts.map(p=>p.id);
   let reactions=[], comments=[], commentReactions=[];
   if(ids.length){
     const [r, c] = await Promise.all([
@@ -2992,11 +3013,23 @@ async function approveTicket(convId){
   toast('✅ Ticket aprobado. Ya pueden conversar en este chat.');
   renderChat(convId);
 }
+/* Borra por completo la conversación del ticket (conversación + mensajes
+   + miembros + reacciones, todo en cascada desde la BD). La notificación
+   al usuario se manda ANTES y sobrevive: notifications.target_id es texto
+   sin llave foránea a conversations. Requiere la política de DELETE del
+   SQL v44: sin ella, PostgREST no borra filas y aquí se detecta (delete
+   con .select() no devuelve la fila) para caer al cierre clásico. */
+async function deleteTicketConversation(convId){
+  const { data, error } = await sb.from('conversations')
+    .delete().eq('id',convId).eq('kind','ticket').select('id');
+  if(error) return false;
+  return !!(data && data.length);
+}
 function rejectTicketForm(convId){
   if(!ME.is_super_admin) return;
   openModal('<h2>❌ Rechazar ticket</h2>' +
-    '<p class="mut">Escribe el motivo del rechazo. Se le enviará al usuario ' +
-    'y este chat de ticket quedará cerrado.</p>' +
+    '<p class="mut">Escribe el motivo del rechazo. Se le avisará al usuario ' +
+    'con una notificación y el chat del ticket se borrará para ambos.</p>' +
     '<textarea id="ticket-reject-reason" rows="3" maxlength="500" placeholder="Motivo del rechazo…"></textarea>' +
     '<div class="row"><button class="danger" onclick="rejectTicket(\''+convId+'\')">❌ Rechazar ticket</button>' +
     '<button onclick="closeModal()">Cancelar</button></div>');
@@ -3009,21 +3042,49 @@ async function rejectTicket(convId){
   const { data:conv } = await sb.from('conversations').select('*').eq('id',convId).single();
   if(!conv || !isTicketConv(conv) || conv.ticket_status!=='pending')
     return toast('Este ticket ya fue revisado.');
-  // Primero el mensaje (con el ticket aún pendiente el admin sí puede
-  // escribirlo) y después se cierra: ya rechazado nadie escribe más.
+  // 1) La notificación de rechazo se manda ANTES de borrar y sobrevive al
+  //    borrado (registro aparte, sin destino al chat que ya no existirá).
+  await notify(conv.created_by,'ticket_rejected','❌ Tu ticket fue rechazado',
+    'El Administrador rechazó tu ticket: ' + reason.slice(0,300), null, null);
+  // 2) Borrado completo del chat del ticket, para ambos lados.
+  const deleted = await deleteTicketConversation(convId);
+  closeModal();
+  if(deleted){
+    CURRENT_CHAT_TICKET = null;
+    toast('❌ Ticket rechazado. El chat del ticket se borró para ambos.');
+    return go('messages');
+  }
+  // Respaldo sin el SQL v44: cierre clásico (mensaje + estado rechazado),
+  // para que el rechazo nunca se pierda aunque el borrado aún no se pueda.
   const body = '❌ El Administrador rechazó tu ticket: ' + reason;
-  const { error:e1 } = await sb.from('messages').insert({
+  await sb.from('messages').insert({
     conversation_id:convId, sender_id:ME.id, body,
     media_url:null, media_path:null, media_type:null
   });
-  if(e1) return toast(e1.message);
-  const { error } = await sb.from('conversations')
+  await sb.from('conversations')
     .update({ ticket_status:'rejected' }).eq('id',convId).eq('ticket_status','pending');
-  if(error) return toast(error.message);
-  await notify(conv.created_by,'ticket_rejected','❌ Tu ticket fue rechazado',
-    reason.slice(0,120),'chat',convId);
-  closeModal(); toast('❌ Ticket rechazado y chat cerrado.');
+  toast('❌ Ticket rechazado y chat cerrado.');
   renderChat(convId);
+}
+function concludeTicketForm(convId){
+  if(!ME.is_super_admin) return;
+  confirmAction('Se concluirá el ticket y su chat se borrará para ti y para la persona que lo pidió. No se puede deshacer.',
+    ()=>concludeTicket(convId));
+}
+async function concludeTicket(convId){
+  if(!ME.is_super_admin) return;
+  const { data:conv } = await sb.from('conversations').select('*').eq('id',convId).single();
+  if(!conv || !isTicketConv(conv) || conv.ticket_status!=='approved')
+    return toast('Este ticket ya no está en curso.');
+  // Aviso al solicitante ANTES de borrar: la notificación sobrevive.
+  await notify(conv.created_by,'ticket','✅ Tu ticket fue concluido',
+    'El Administrador dio por concluido tu ticket. El chat del ticket se cerró.', null, null);
+  const deleted = await deleteTicketConversation(convId);
+  if(!deleted)
+    return toast('⚠️ No se pudo borrar el chat del ticket todavía. Avísale al Administrador.');
+  CURRENT_CHAT_TICKET = null;
+  toast('✅ Ticket concluido. El chat se borró para ambos.');
+  go('messages');
 }
 /* Lista de chats cargada (para el buscador en vivo sin re-renderizar la vista) */
 let CHAT_LIST = [];
@@ -3302,7 +3363,12 @@ async function renderChat(convId, keepScroll){
       ticketBanner += '<div><b>🎫 Ticket pendiente de aprobación.</b> ' +
         'Podrás escribir en este chat cuando el Administrador lo acepte.</div>';
     else if(ticketStatus==='approved')
-      ticketBanner += '<div>✅ Ticket aprobado: conversación con el Administrador en este chat.</div>';
+      ticketBanner += '<div>✅ Ticket aprobado: conversación con el Administrador en este chat.</div>' +
+        (ME.is_super_admin
+          ? '<div class="row" style="flex-wrap:wrap;margin-top:8px">' +
+            '<button class="primary" onclick="concludeTicketForm(\''+conv.id+'\')">✅ Concluir ticket</button></div>' +
+            '<p class="mut small" style="margin:6px 0 0">Al concluir, el chat del ticket se borra para ambos.</p>'
+          : '');
     else
       ticketBanner += '<div>🎫 Ticket cerrado. Ya no se puede escribir en este chat.</div>';
     ticketBanner += '</div>';
@@ -5204,14 +5270,16 @@ async function renderProfile(userId){
     html += '<h3 style="margin:14px">📸 '+t('photos')+'</h3>' + composerHtml('profile', null, p.theme_color);
   }
   html += '<div id="profile-posts">…</div></div>';
+  const postsLockHtml = (!mine && postsPrivacyOf(p)==='friends' && !ME.is_super_admin && !isFriend(userId))
+    ? '<div class="card mut">🔒 Las publicaciones de este jugador son solo para sus amigos.</div>' : undefined;
   if(SOFT_RENDER>0){
-    const postsHtml = await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId), p.theme_color);
+    const postsHtml = await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId), p.theme_color, postsLockHtml);
     setViewHtml(html.replace('<div id="profile-posts">…</div>',
       '<div id="profile-posts">'+postsHtml+'</div>'));
     return;
   }
   setViewHtml(html);
-  softSetHtml($('#profile-posts'), await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId), p.theme_color));
+  softSetHtml($('#profile-posts'), await loadPosts(q=>q.eq('scope','profile').eq('author_id',userId), p.theme_color, postsLockHtml));
 }
 async function renderSettings(){
   const p = ME;
@@ -5245,6 +5313,12 @@ async function renderSettings(){
     '<button class="small primary" onclick="installApp()">📱 Instalar app</button>' +
     '<div class="mut small">Android: toca «Instalar app» o menú ⋮ del navegador → «Instalar aplicación». ' +
     'iPhone: Compartir → «Añadir a pantalla de inicio».</div>' +
+    '<h4>🔒 Quién puede ver mis publicaciones</h4>' +
+    '<select id="pf-posts-privacy">' +
+      '<option value="public"'+(postsPrivacyOf(p)==='public'?' selected':'')+'>🌍 Públicas</option>' +
+      '<option value="friends"'+(postsPrivacyOf(p)==='friends'?' selected':'')+'>👥 Solo amigos</option></select>' +
+    '<div class="mut small">Si eliges «Solo amigos», quien no sea tu amigo no verá tus publicaciones del muro ni de tu perfil. Las publicaciones de clan siguen la regla de tu clan.</div>' +
+    '<button class="small" onclick="savePostsPrivacy()">Guardar privacidad</button>' +
     '<h4>❄️ Efecto de nieve</h4>' +
     '<label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="pf-snow" style="width:auto" onchange="setSnowEnabled(this.checked)"' + (snowEnabled()?' checked':'') + '> Copos de nieve cayendo en toda la app</label>' +
     '<h4>🔔 '+t('pushTitle')+'</h4><div class="push-box"></div>' +
@@ -5275,6 +5349,14 @@ async function saveProfile(){
     if(error) throw error;
     ME = data; toast('✅ Perfil guardado.'); renderApp();
   }catch(e){ toast(e.message); }
+}
+async function savePostsPrivacy(){
+  const v = ($('#pf-posts-privacy').value==='friends') ? 'friends' : 'public';
+  const { error } = await sb.from('profiles').update({ posts_privacy:v }).eq('id',ME.id);
+  if(error) return toast('⚠️ Todavía no se puede guardar esta opción. Avísale al Administrador.');
+  ME.posts_privacy = v;
+  if(PROFILES[ME.id]) PROFILES[ME.id].posts_privacy = v;
+  toast('✅ Privacidad de publicaciones guardada.');
 }
 async function saveLanguage(){
   const lang = $('#pf-lang').value;
