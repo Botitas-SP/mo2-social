@@ -71,13 +71,21 @@ Deno.serve(async (req) => {
   if (target) qs.set("push_target", target);
   const url = appUrl + "index.html" + (qs.toString() ? "?" + qs : "");
 
+  // v57: en mensajes el tag es POR CONVERSACIÓN («msg-<id>»), no por
+  // notificación: si el mismo chat manda otro mensaje, el push nuevo
+  // REEMPLAZA al anterior en la bandeja del teléfono en vez de
+  // apilarse (sw.js reenvía el tag tal cual, con renotify). El resto
+  // de tipos conserva su tag único por notificación.
+  const isMsg = (n.type === "message" || n.type === "message_reply") &&
+    typeof n.target_id === "string" && n.target_id !== "";
   const body = JSON.stringify({
     title: typeof n.title === "string" && n.title ? n.title : "MO2 Social",
     body: typeof n.body === "string" ? n.body.slice(0, 180) : "",
     url,
     view,
     target,
-    tag: "mo2-notif-" + (typeof n.id === "string" ? n.id : "nueva"),
+    tag: isMsg ? "msg-" + n.target_id
+               : "mo2-notif-" + (typeof n.id === "string" ? n.id : "nueva"),
   });
 
   let sent = 0, removed = 0, failed = 0;
