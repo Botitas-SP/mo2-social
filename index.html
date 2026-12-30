@@ -545,6 +545,25 @@ async function notify(userId, type, title, body, targetView, targetId){
     await sb.from('notifications').insert(row);
   }
 }
+async function notifyFriends(type, title, body, targetView, targetId, clanOnly){
+  let ids = (FRIENDSHIPS||[]).filter(f=>f.status==='accepted')
+    .map(f=>f.requester_id===ME.id ? f.addressee_id : f.requester_id);
+  if(clanOnly){
+    const myClanIds = (window.CLAN_MEMBERS||[]).filter(m=>m.user_id===ME.id && m.status==='accepted').map(m=>m.clan_id);
+    const clanMateIds = new Set((window.CLAN_MEMBERS||[])
+      .filter(m=>myClanIds.includes(m.clan_id) && m.status==='accepted').map(m=>m.user_id));
+    ids = ids.filter(id=>clanMateIds.has(id));
+  }
+  ids = [...new Set(ids)].filter(id=>id && id!==ME.id);
+  if(!ids.length) return;
+  const rows = ids.map(id=>({ user_id:id, actor_id:ME.id, type, title, body:body||'',
+    target_view:targetView||null, target_id:targetId||null }));
+  const { error } = await sb.from('notifications').insert(rows);
+  if(error){
+    rows.forEach(r=>{ delete r.target_view; delete r.target_id; });
+    await sb.from('notifications').insert(rows);
+  }
+}
 /* Conversaciones de clan que me corresponden (mi clan; el admin ve todas).
    Si falta mi fila en conversation_members se crea (accepted) para llevar
    last_read_at y el contador de no leídos. Devuelve {convs, members} ya
@@ -929,8 +948,12 @@ async function publishPost(scope, clanId){
       row.is_notice = !!($('#post-notice') && $('#post-notice').checked);
       row.pinned = !!($('#post-pinned') && $('#post-pinned').checked);
     }
-    const { error } = await sb.from('posts').insert(row);
+    const { data:newPost, error } = await sb.from('posts').insert(row).select().single();
     if(error) throw error;
+    const clanOnlyPost = scope==='clan' || (scope==='profile' && row.vis_clan && !row.vis_public && !row.vis_friends);
+    await notifyFriends('new_post',
+      (row.is_notice?'📢 ':'📝 ')+ME.username+(row.is_notice?' publicó un aviso':' subió una publicación'),
+      (body||'').slice(0,120), 'wall', newPost && newPost.id, clanOnlyPost);
     toast('✅ Publicado.'); refreshView();
   }catch(e){ toast(e.message); }
 }
@@ -1861,11 +1884,13 @@ async function publishStory(){
     const visibility = ($('#story-visibility') && STORY_PRIVACY[$('#story-visibility').value])
       ? $('#story-visibility').value : 'public';
     try{ localStorage.setItem('mo2_story_visibility_'+ME.id, visibility); }catch(e){}
-    const { error } = await sb.from('stories').insert({
+    const { data:newStory, error } = await sb.from('stories').insert({
       author_id:ME.id, media_url:media.url, media_path:media.path,
       media_type:media.type, caption, visibility
-    });
+    }).select().single();
     if(error) throw error;
+    await notifyFriends('new_story','📸 '+ME.username+' subió una historia',
+      (caption||'').slice(0,120), 'story', newStory && newStory.id, visibility==='clan');
     closeModal(); toast('📸 Estado publicado. Se elimina en 24 horas.');
     refreshView();
   }catch(e){ toast(e.message); }
