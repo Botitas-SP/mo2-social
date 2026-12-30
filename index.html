@@ -532,7 +532,7 @@ header.top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellip
 <canvas id="snow-canvas" aria-hidden="true"></canvas>
 <main id="seo-landing">
   <div class="seo-card">
-    <img src="logo.jpg" alt="Logotipo de MO2 Social by botitasof" width="84" height="84">
+    <img src="icon-512.png" alt="Logotipo de MO2 Social by botitasof" width="84" height="84">
     <h1>MO2 Social — <span>Red social de la comunidad MadOut 2</span></h1>
     <p>MO2 Social es la red social creada para los jugadores de MadOut 2. Aquí la comunidad se reúne fuera del juego para compartir sus mejores momentos, conocer a otros jugadores, organizarse en clanes y mantenerse en contacto en todo momento.</p>
     <p>Publica tus fotos y capturas, sube historias, reacciona y comenta las publicaciones de los demás, y entérate al instante de todo lo que pasa en la comunidad con las notificaciones en tiempo real.</p>
@@ -550,7 +550,7 @@ header.top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellip
   </div>
 </main>
 <div id="app"></div>
-<div id="splash" aria-hidden="true"><img src="logo.jpg" alt="MO2 Social"><div class="splash-by"><span class="by">by</span> <span class="name">botitasof</span></div></div>
+<div id="splash" aria-hidden="true"><img src="icon-512.png" alt="MO2 Social"><div class="splash-by"><span class="by">by</span> <span class="name">botitasof</span></div></div>
 <nav class="bottom hidden" id="bottomnav"></nav>
 <div id="modal"></div>
 <div id="confirmbox"></div>
@@ -1908,6 +1908,7 @@ function renderApp(){
     '<div class="wrap" id="view"></div>';
   renderNav();
   renderView();
+  navHistoryInit();
 }
 /* ===== MARCA EN EL ICONO DE LA APP INSTALADA (Badging API) =====
    Contador sobre el icono de la PWA instalada: notificaciones no leídas
@@ -1984,7 +1985,87 @@ function renderNav(){
     item('clans','🛡️',t('clans')) + item('friends','👥',t('friends')) + item('profile',profileIcon,t('profile')));
   if(tapFresh) NAV_TAP_USED = true;
 }
-function go(view, arg){ NAV_TAP_VIEW=view; NAV_TAP_AT=Date.now(); NAV_TAP_USED=false; if(view!=='chat') teardownTyping(); VIEW=view; VIEW_ARG=arg||null; renderApp(); window.scrollTo(0,0); }
+function go(view, arg){ NAV_TAP_VIEW=view; NAV_TAP_AT=Date.now(); NAV_TAP_USED=false; navPushScreen(view, arg||null); applyScreen(view, arg||null); }
+/* Aplica una pantalla SIN tocar la pila de navegación interna: lo usa
+   go() (que sí registra) y el botón atrás (que ya desapiló). */
+function applyScreen(view, arg){ if(view!=='chat') teardownTyping(); VIEW=view; VIEW_ARG=arg||null; renderApp(); window.scrollTo(0,0); }
+/* ===== BOTÓN ATRÁS DEL CELULAR (historial interno) =====
+   Problema: la app es una sola página; sin historial propio, el botón
+   atrás de Android salía de la app aunque hubiera un chat, un perfil o
+   un modal abierto. Solución sencilla y sólida:
+   - NAV_STACK: pila lógica de pantallas {view, arg}. Las pestañas
+     principales (wall/messages/clans/friends/profile) REINICIAN la
+     pila (son raíz); chat/user/clan/settings/admin se APILAN.
+   - go() es el único punto de navegación: registra la pantalla en la
+     pila SOLO si cambia de verdad (los re-renders y refrescos en vivo
+     pasan por renderApp/renderView, no por go(), así que no duplican).
+   - History API: al entrar a la app se deja una entrada «guardia»
+     (pushState). Cada «atrás» consume esa guardia y dispara popstate:
+     ahí la app decide — primero cierra lo que esté encima (confirmación,
+     modal, foto en grande, historia, menú ⋮/desplegable, llamada) y
+     vuelve a armar la guardia; si no hay nada encima, desapila una
+     pantalla y vuelve a armar; SOLO si ya está en una raíz sin nada
+     abierto NO rearma y deja salir (history.back()).
+   - Los modales NO empujan estados propios: se detectan por su estado
+     visible en el momento del popstate, en orden de «más encima». */
+const NAV_MAIN_VIEWS = ['wall','messages','clans','friends','profile'];
+let NAV_STACK = [];        // pila lógica de pantallas; [0] es la raíz
+let NAV_GUARD_ARMED = false;
+function navScreenKey(s){ return s.view+':'+(s.arg||''); }
+function navPushScreen(view, arg){
+  const s = { view, arg: arg||null };
+  if(!NAV_STACK.length) NAV_STACK = [{ view:VIEW, arg:VIEW_ARG||null }];
+  const top = NAV_STACK[NAV_STACK.length-1];
+  if(navScreenKey(top)===navScreenKey(s)) return; // misma pantalla: no duplica
+  if(NAV_MAIN_VIEWS.indexOf(view)>=0) NAV_STACK = [s]; // pestaña principal = raíz nueva
+  else {
+    NAV_STACK.push(s);
+    if(NAV_STACK.length>40) NAV_STACK = [NAV_STACK[0]].concat(NAV_STACK.slice(-39));
+  }
+}
+function navArmGuard(){
+  if(NAV_GUARD_ARMED) return;
+  try{ history.pushState({ mo2nav:1 }, ''); NAV_GUARD_ARMED = true; }catch(e){}
+}
+function navHistoryInit(){
+  if(!ME) return; // sin sesión (login) el atrás se comporta normal
+  if(!NAV_STACK.length) NAV_STACK = [{ view:VIEW, arg:VIEW_ARG||null }];
+  navArmGuard();
+}
+/* ¿Hay algún desplegable (menú ⋮ o menú de cuenta) abierto? */
+function navAnyDropdownOpen(){
+  return !!document.querySelector('.dropdown:not(.hidden), .dotsmenu:not(.hidden)');
+}
+function navCloseDropdowns(){
+  document.querySelectorAll('.dropdown').forEach(d=>d.classList.add('hidden'));
+  closeAllDots();
+}
+/* Cierra lo que esté encima de la pantalla, de más arriba a más abajo.
+   Devuelve true si cerró algo (el atrás se queda dentro de la app). */
+function navCloseTopOverlay(){
+  if(document.querySelector('#confirmbox .confirm-overlay')){ closeConfirm(); return true; }
+  if(typeof INCOMING!=='undefined' && INCOMING){ rejectCall(); return true; }
+  if(typeof CALL!=='undefined' && CALL){ endCall(); return true; }
+  if(document.getElementById('storyviewer') && typeof storyViewer!=='undefined' && storyViewer){ closeStories(); return true; }
+  if(typeof LIGHTBOX!=='undefined' && LIGHTBOX){ closeLightbox(); return true; }
+  if(document.querySelector('#modal .modal')){ closeModal(); return true; }
+  if(navAnyDropdownOpen()){ navCloseDropdowns(); return true; }
+  return false;
+}
+window.addEventListener('popstate', ()=>{
+  if(!ME) return;               // fuera de la app (login): comportamiento normal
+  NAV_GUARD_ARMED = false;       // este atrás consumió la guardia
+  if(navCloseTopOverlay()){ navArmGuard(); return; }
+  if(NAV_STACK.length>1){
+    NAV_STACK.pop();
+    const top = NAV_STACK[NAV_STACK.length-1];
+    applyScreen(top.view, top.arg);
+    navArmGuard();
+    return;
+  }
+  // Ya está en una ventana principal, sin nada abierto: atrás = salir.
+  try{ if(history.length>1) history.back(); }catch(e){}
+});
 // Refresca la vista actual sin regresar arriba: conserva scroll y comentarios abiertos.
 function refreshView(){ return renderView({keepScroll:true, soft:true}); }
 /* Conserva lo escrito (composer, comentarios, buscador) al refrescar
