@@ -1727,6 +1727,7 @@ function appendChatMessages(rows){
   rows.slice().sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)).forEach(m=>{
     if(!m || m.conversation_id!==VIEW_ARG) return;
     if(CHAT_LAST_AT && m.created_at>CHAT_LAST_AT) CHAT_LAST_AT = m.created_at;
+    if(HIDDEN_MSGS[m.id]) return; // v48: yo lo oculté («Eliminar para mí»)
     if(CURRENT_MESSAGES[m.id] || box.querySelector('[data-msg-id="'+m.id+'"]')) return;
     CURRENT_MESSAGES[m.id] = m;
     box.insertAdjacentHTML('beforeend', messageHtml(m, CURRENT_CHAT_MEMBERS, []));
@@ -2437,6 +2438,8 @@ function toggleComments(id){ document.getElementById('comments-'+id).classList.t
 /* ===== RESPONDER A MENSAJE / COMENTARIO ESPECÍFICO (cita) ===== */
 let CURRENT_MESSAGES = {};   // id -> mensaje del chat abierto
 let CURRENT_COMMENTS = {};   // id -> comentario visible
+let HIDDEN_MSGS = {};        // v48: id -> true, mensajes que YO oculté («Eliminar para mí»)
+let HIDDEN_MSGS_OK = true;   // v48: false si la tabla message_hidden aún no existe (SQL v48 sin ejecutar)
 let REPLY_TO = null;         // {convId,msgId,authorId,preview}
 let REPLY_COMMENT = {};      // postId -> {commentId,authorId,preview}
 function mediaPreviewLabel(item){
@@ -3416,7 +3419,13 @@ function messageHtml(m, members, reactions){
         '<button onclick="closeAllDots();startReplyMessage(\''+m.conversation_id+'\',\''+m.id+'\')">↩️ Responder</button>' +
         (mine||ME.is_super_admin?'<button onclick="closeAllDots();editMessage(\''+m.id+'\')">✏️ '+t('edit')+'</button>':'') +
         '<button onclick="closeAllDots();reportItem(\'message\',\''+m.id+'\',this.dataset.c,\''+m.sender_id+'\')" data-c="'+esc(m.body)+'">🚩 '+t('report')+'</button>' +
-        (mine||ME.is_super_admin?'<button onclick="closeAllDots();deleteMessage(\''+m.id+'\')">🗑️ Borrar</button>':'');
+        // v48: en MI mensaje, «Eliminar» pregunta para todos o solo para mí.
+        // En mensajes de otros siempre se puede «Eliminar para mí» (ocultar);
+        // el Super Admin conserva además su «Borrar» para todos de siempre.
+        (mine
+          ? '<button onclick="closeAllDots();deleteMessageAsk(\''+m.id+'\')">🗑️ Eliminar</button>'
+          : (ME.is_super_admin?'<button onclick="closeAllDots();deleteMessage(\''+m.id+'\')">🗑️ Borrar</button>':'') +
+            '<button onclick="closeAllDots();hideMessageForMe(\''+m.id+'\')">👁️ Eliminar para mí</button>');
       return '<div class="msg'+(mine?' me':'')+'" data-msg-id="'+m.id+'">' +
         dotsHtml('dots-msg-'+m.id, msgMenu) +
         (mine?'':'<div class="msghead">'+avatarMsgHtml(m.sender_id)+'<div class="msghead-names">'+nameHtml(m.sender_id)+'</div></div>') +
@@ -3449,9 +3458,14 @@ async function renderChat(convId, keepScroll){
   CURRENT_CHAT_ID = convId; CURRENT_CHAT_MEMBERS = members || [];
   const messages = (messagesRes.data || []).reverse(); // últimos 150, cronológico
   CHAT_LAST_AT = messages.length ? messages[messages.length-1].created_at : new Date().toISOString();
-  CURRENT_MESSAGES = {};
-  (messages||[]).forEach(m=>{ CURRENT_MESSAGES[m.id]=m; });
   const ids = (messages||[]).map(m=>m.id);
+  // v48: cargo cuáles de estos mensajes oculté yo («Eliminar para mí»)
+  // y no los pinto ni los dejo en CURRENT_MESSAGES. Si la tabla aún no
+  // existe (SQL v48 sin ejecutar), no se filtra nada.
+  await loadHiddenForMessages(ids);
+  const visibleMessages = (messages||[]).filter(m=>!HIDDEN_MSGS[m.id]);
+  CURRENT_MESSAGES = {};
+  visibleMessages.forEach(m=>{ CURRENT_MESSAGES[m.id]=m; });
   const reactions = ids.length ? (await sb.from('reactions').select('id,user_id,message_id,emoji').in('message_id',ids).limit(2000)).data||[] : [];
   let title = conv.name || 'Grupo';
   const ticket = isTicketConv(conv);
@@ -3515,7 +3529,7 @@ async function renderChat(convId, keepScroll){
     (mutedNote?'<div class="notice">🔇 '+esc(mutedNote)+'</div>':'') + ticketBanner + '</div>' +
     '<div id="call-banner"></div>' +
     '<div class="chatbox'+(conv.bg_image_url && conv.bg_image_url.indexOf('preset:')!==0?' hasbg':'')+'" id="chatbox" style="'+(conv.bg_image_url && conv.bg_image_url.indexOf('preset:')===0 ? '' : bgStyle(conv.bg_image_url))+'">' +
-    (messages||[]).map(m=>messageHtml(m, members, reactions)).join('') + '</div>' +
+    visibleMessages.map(m=>messageHtml(m, members, reactions)).join('') + '</div>' +
     '<div id="typing-ind" class="typingind hidden"></div>' +
     '<div id="rec-panel" class="recpanel hidden"><span class="recdot"></span>' +
       '<div class="recbars" id="rec-bars">' +
@@ -4393,6 +4407,73 @@ function deleteMessage(id){
   confirmAction('Se eliminará este mensaje para todos. No se puede deshacer.', async ()=>{
     await sb.from('messages').delete().eq('id',id); refreshView();
   });
+}
+/* ===== v48: «ELIMINAR PARA MÍ» (ocultar por usuario, estilo WhatsApp) =====
+   El mensaje NO se borra de la base: se guarda una fila en message_hidden
+   y la app deja de mostrármelo a mí. Los demás lo siguen viendo. */
+function hiddenTableMissing(error){
+  if(!error) return false;
+  const code = error.code || '';
+  const msg = (error.message || '') + ' ' + (error.details || '');
+  return code==='42P01' || code==='PGRST205' ||
+    (msg.indexOf('message_hidden')>=0 &&
+     (msg.indexOf('does not exist')>=0 || msg.indexOf('Could not find')>=0));
+}
+async function loadHiddenForMessages(ids){
+  // Marca en HIDDEN_MSGS cuáles de estos mensajes oculté yo. Si la tabla
+  // message_hidden aún no existe (SQL v48 sin ejecutar), no filtra nada
+  // y la app sigue normal.
+  if(!ids || !ids.length || !HIDDEN_MSGS_OK || !ME) return;
+  const pending = ids.filter(id=>!(id in HIDDEN_MSGS));
+  if(!pending.length) return;
+  try{
+    const { data, error } = await sb.from('message_hidden')
+      .select('message_id').eq('user_id', ME.id).in('message_id', pending);
+    if(error) throw error;
+    const found = {};
+    (data||[]).forEach(r=>{ found[r.message_id]=true; });
+    pending.forEach(id=>{ HIDDEN_MSGS[id] = !!found[id]; });
+  }catch(e){
+    if(hiddenTableMissing(e)) HIDDEN_MSGS_OK = false;
+    // Otro error pasajero: no se filtra nada esta vez.
+  }
+}
+function deleteMessageAsk(id){
+  // Mensaje PROPIO: primero pregunto cómo quiere eliminarlo.
+  openModal('<h2>🗑️ Eliminar mensaje</h2>' +
+    '<p>¿Cómo quieres eliminar este mensaje?</p>' +
+    '<div style="display:grid;gap:8px;margin-top:10px">' +
+    '<button class="danger" onclick="closeModal();deleteMessageForAll(\''+id+'\')">🗑️ Eliminar para todos</button>' +
+    '<button onclick="closeModal();hideMessageForMe(\''+id+'\')">👁️ Eliminar solo para mí</button>' +
+    '<button onclick="closeModal()">Cancelar</button></div>');
+}
+async function deleteMessageForAll(id){
+  // «Eliminar para todos» desde la ventana de opciones: esa ventana ya
+  // fue la confirmación, aquí se borra directo (delete de siempre).
+  const { error } = await sb.from('messages').delete().eq('id',id);
+  if(error){ toast(error.message); return; }
+  delete CURRENT_MESSAGES[id];
+  const el = document.querySelector('[data-msg-id="'+id+'"]');
+  if(el) el.remove(); else refreshView();
+}
+async function hideMessageForMe(id){
+  if(!HIDDEN_MSGS_OK){ toast('👁️ Esta opción todavía no está disponible.'); return; }
+  try{
+    const { error } = await sb.from('message_hidden')
+      .upsert({ user_id:ME.id, message_id:id }, { onConflict:'user_id,message_id' });
+    if(error) throw error;
+  }catch(e){
+    if(hiddenTableMissing(e)){
+      HIDDEN_MSGS_OK = false;
+      toast('👁️ Esta opción todavía no está disponible.');
+    } else toast(e.message || 'No se pudo ocultar el mensaje.');
+    return;
+  }
+  HIDDEN_MSGS[id] = true;
+  delete CURRENT_MESSAGES[id];
+  const el = document.querySelector('[data-msg-id="'+id+'"]');
+  if(el) el.remove();
+  toast('👁️ Mensaje eliminado solo para ti.');
 }
 
 /* ===== NOTAS DE VOZ (sin aviso de duración: se envía al detener, máx. 120 s
