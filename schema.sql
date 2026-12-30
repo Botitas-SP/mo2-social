@@ -69,6 +69,8 @@ create table if not exists public.posts (
   vis_public boolean not null default true,
   vis_friends boolean not null default false,
   vis_clan boolean not null default false,
+  pinned boolean not null default false,
+  is_notice boolean not null default false,
   edited_at timestamptz,
   expires_at timestamptz,
   created_at timestamptz not null default now()
@@ -167,6 +169,11 @@ create table if not exists public.reports (
   created_at timestamptz not null default now()
 );
 
+alter table public.posts add column if not exists pinned boolean not null default false;
+alter table public.posts add column if not exists is_notice boolean not null default false;
+create index if not exists posts_pinned_idx on public.posts (pinned desc, created_at desc);
+create index if not exists posts_notice_idx on public.posts (is_notice, created_at desc);
+
 -- ============ FUNCIONES AUXILIARES ============
 create or replace function public.is_super_admin()
 returns boolean language sql stable security definer set search_path = public as $$
@@ -222,7 +229,9 @@ create trigger on_auth_user_created after insert on auth.users
 create or replace function public.set_post_expiry()
 returns trigger language plpgsql as $$
 begin
-  if new.expires_at is null then
+  if new.is_notice or new.pinned then
+    new.expires_at := null;
+  elsif new.expires_at is null then
     if new.scope = 'profile' then new.expires_at := now() + interval '14 days';
     elsif new.media_url is not null then new.expires_at := now() + interval '7 days';
     end if;
@@ -264,6 +273,24 @@ create trigger posts_video_admin before insert or update on public.posts
 drop trigger if exists messages_video_admin on public.messages;
 create trigger messages_video_admin before insert or update on public.messages
   for each row execute function public.check_video_admin();
+
+-- Solo el Super Admin fija publicaciones y publica avisos
+create or replace function public.check_pin_notice_admin()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and (new.pinned or new.is_notice) and not public.is_super_admin() then
+    raise exception 'Solo el administrador puede fijar publicaciones y publicar avisos.';
+  end if;
+  if tg_op = 'UPDATE' and ((new.pinned and not old.pinned) or (new.is_notice and not old.is_notice)
+      or (old.pinned and not new.pinned) or (old.is_notice and not new.is_notice))
+     and not public.is_super_admin() then
+    raise exception 'Solo el administrador puede fijar publicaciones y publicar avisos.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists posts_pin_notice_admin on public.posts;
+create trigger posts_pin_notice_admin before insert or update on public.posts
+  for each row execute function public.check_pin_notice_admin();
 
 -- ============ RPC ADMIN ============
 -- Restablecer contraseña de un usuario (solo Super Admin)

@@ -48,6 +48,9 @@ nav.bottom .nb{position:absolute;top:2px;right:calc(50% - 24px);background:linea
 .name{font-weight:800;cursor:pointer}
 .adminbadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#7a0008,#e50914 55%,#7a0008);color:#fff;border:1.5px solid #e8e8ec;border-radius:999px;padding:2px 12px;font-size:.68rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;box-shadow:0 0 14px rgba(229,9,20,.75),inset 0 1px 0 rgba(255,255,255,.55);margin-bottom:4px}
 .admin-insignia{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9ccd4 45%,#6d7078);border:2px solid #e50914;box-shadow:0 0 10px rgba(229,9,20,.8);font-size:.8rem;vertical-align:-6px;margin-right:5px}
+.noticebadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#e50914,#ff5961);color:#fff;border:1.5px solid #fff;border-radius:999px;padding:3px 14px;font-size:.72rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;box-shadow:0 0 16px rgba(229,9,20,.85);margin-bottom:8px}
+.pinbadge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(90deg,#2b2d33,#55585f);color:#fff;border:1.5px solid #e8e8ec;border-radius:999px;padding:3px 14px;font-size:.72rem;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 0 12px rgba(255,255,255,.35);margin-bottom:8px;margin-left:6px}
+.avisosbox{border:2px solid rgba(229,9,20,.65)!important;box-shadow:0 0 26px rgba(229,9,20,.35),0 18px 40px rgba(0,0,0,.55)!important}
 .clanline{color:#ff5961;font-size:.8rem;font-weight:700}
 .flagmini{width:20px;height:20px;border-radius:7px;object-fit:cover;vertical-align:-4px;border:1px solid var(--silver)}
 .postimg{width:100%;max-height:520px;object-fit:cover;border-radius:20px;margin-top:10px;background:#000;box-shadow:0 12px 28px rgba(0,0,0,.55)}
@@ -449,7 +452,10 @@ async function reportItem(type, id, content, reportedUser){
 function postHtml(post, reactions, comments){
   const canEdit = post.author_id===ME.id || ME.is_super_admin ||
     (post.scope==='clan' && MYCLAN && MYCLAN.clan && MYCLAN.clan.id===post.clan_id && ['leader','subchief'].includes(MYCLAN.role));
-  return '<div class="card"><div class="themebar" style="background:'+esc((PROFILES[post.author_id]||{}).theme_color||'#e50914')+'"></div>' +
+  return '<div class="card'+(post.is_notice?' avisosbox':'')+'">' +
+    (post.is_notice?'<span class="noticebadge">📢 Aviso</span>':'') +
+    (post.pinned?'<span class="pinbadge">📌 Fijada</span>':'') +
+    '<div class="themebar" style="background:'+esc((PROFILES[post.author_id]||{}).theme_color||'#e50914')+'"></div>' +
     '<div class="row" style="margin-top:10px">'+avatarHtml(post.author_id)+'<div>'+nameHtml(post.author_id)+
     '<div class="mut small">'+fmtDate(post.created_at)+(post.edited_at?' · '+t('edited'):'')+'</div></div></div>' +
     (post.body?'<p>'+linkify(post.body)+'</p>':'') + mediaHtml(post) +
@@ -458,6 +464,7 @@ function postHtml(post, reactions, comments){
       '<button class="small" onclick="toggleComments(\''+post.id+'\')">💬 '+t('comments')+' ('+comments.length+')</button>' +
       (canEdit?'<button class="small" onclick="editPost(\''+post.id+'\')">✏️ '+t('edit')+'</button>':'') +
       (canEdit?'<button class="small" onclick="deletePost(\''+post.id+'\')">🗑️</button>':'') +
+      (ME.is_super_admin?'<button class="small" onclick="togglePin(\''+post.id+'\','+(post.pinned?'false':'true')+')">📌 '+(post.pinned?'Desfijar':'Fijar')+'</button>':'') +
       '<button class="small" onclick="reportItem(\'post\',\''+post.id+'\',this.dataset.c,\''+post.author_id+'\')" data-c="'+esc(post.body)+'">🚩 '+t('report')+'</button>' +
     '</div><div id="comments-'+post.id+'" class="hidden">' +
       comments.map(c=>'<div class="row" style="align-items:flex-start;margin-top:10px">'+avatarHtml(c.author_id)+
@@ -494,8 +501,14 @@ async function deletePost(id){
   if(!confirm('¿Eliminar esta publicación?')) return;
   await sb.from('posts').delete().eq('id',id); renderView();
 }
+async function togglePin(id, pin){
+  const { error } = await sb.from('posts').update({ pinned:pin }).eq('id',id);
+  if(error) return toast(error.message);
+  toast(pin?'📌 Publicación fijada hasta arriba.':'📌 Publicación desfijada.');
+  renderView();
+}
 async function loadPosts(filterFn){
-  let q = sb.from('posts').select('*').order('created_at',{ascending:false}).limit(60);
+  let q = sb.from('posts').select('*').order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60);
   q = filterFn(q);
   const { data:posts } = await q;
   const ids = (posts||[]).map(p=>p.id);
@@ -513,6 +526,10 @@ function composerHtml(scope, clanId){
   return '<div class="card"><textarea id="composer-body" rows="2" placeholder="'+t('whatsUp')+'"></textarea>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
     uploadBtn('composer-file', accept) +
+    (scope==='wall' && ME.is_super_admin
+      ? '<div class="check"><input type="checkbox" id="post-notice"><label>📢 Publicar como aviso (sección Avisos, siempre arriba)</label></div>' +
+        '<div class="check"><input type="checkbox" id="post-pinned"><label>📌 Fijar publicación hasta arriba</label></div>'
+      : '') +
     (scope==='profile'
       ? '<div class="notice warn">⏳ '+esc(TXT.profileExpire)+'</div>' +
         '<div class="check"><input type="checkbox" id="vis-public" checked><label>Público (Todos)</label></div>' +
@@ -539,14 +556,25 @@ async function publishPost(scope, clanId){
       if(!row.vis_public && !row.vis_friends && !row.vis_clan) return toast('Elige al menos una opción de visibilidad.');
     }
     if(scope==='clan'){ row.vis_public=false; row.vis_clan=true; }
+    if(scope==='wall' && ME.is_super_admin){
+      row.is_notice = !!($('#post-notice') && $('#post-notice').checked);
+      row.pinned = !!($('#post-pinned') && $('#post-pinned').checked);
+    }
     const { error } = await sb.from('posts').insert(row);
     if(error) throw error;
     toast('✅ Publicado.'); renderView();
   }catch(e){ toast(e.message); }
 }
 async function renderWall(){
-  $('#view').innerHTML = '<h2 style="margin:14px">🏠 '+t('community')+'</h2>' + composerHtml('wall') + '<div id="posts">…</div>';
-  $('#posts').innerHTML = await loadPosts(q=>q.in('scope',['wall','profile']));
+  $('#view').innerHTML = '<h2 style="margin:14px">🏠 '+t('community')+'</h2>' + composerHtml('wall') +
+    '<div id="avisos"></div><div id="posts">…</div>';
+  const { data:notices } = await sb.from('posts').select('id')
+    .eq('scope','wall').eq('is_notice',true).limit(1);
+  if(notices && notices.length){
+    $('#avisos').innerHTML = '<h2 style="margin:14px">📢 Avisos</h2>' +
+      await loadPosts(q=>q.eq('scope','wall').eq('is_notice',true));
+  }
+  $('#posts').innerHTML = await loadPosts(q=>q.in('scope',['wall','profile']).eq('is_notice',false));
 }
 
 /* ===== AMIGOS ===== */
