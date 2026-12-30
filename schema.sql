@@ -630,7 +630,7 @@ create policy comments_delete on public.comments for delete to authenticated
 -- conversations / members / messages: solo participantes (o Super Admin)
 drop policy if exists conversations_read on public.conversations;
 create policy conversations_read on public.conversations for select to authenticated
-  using (public.is_super_admin() or public.is_conv_member(id)
+  using (public.is_super_admin() or created_by = auth.uid() or public.is_conv_member(id)
          or exists (select 1 from public.conversation_members m
                     where m.conversation_id = id and m.user_id = auth.uid()));
 drop policy if exists conversations_insert on public.conversations;

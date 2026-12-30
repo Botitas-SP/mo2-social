@@ -200,6 +200,12 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .storyring.seen{background:linear-gradient(145deg,#55565f,#33343d);box-shadow:none;opacity:.75}
 .storyring img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid #0b0b0d;display:block;background:#222}
 .storyplus{width:64px;height:64px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:1.7rem;font-weight:900;color:#fff;background:linear-gradient(145deg,#2c2c3a,#17171f);border:2px dashed rgba(255,43,54,.8);box-shadow:0 0 14px rgba(229,9,20,.4)}
+.profilestories{display:flex;gap:10px;overflow-x:auto;padding:4px 14px 8px;scrollbar-width:none}
+.profilestories::-webkit-scrollbar{display:none}
+.pstory{flex:0 0 auto;width:76px;height:104px;border-radius:16px;overflow:hidden;position:relative;cursor:pointer;border:2px solid var(--red2);background:#17171f;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.pstory img,.pstory video{width:100%;height:100%;object-fit:cover;display:block}
+.pstory .pstorytime{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:.65rem;text-align:center;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.pstoryadd{display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:900;color:#fff;border-style:dashed;background:linear-gradient(145deg,#2c2c3a,#17171f)}
 .storyname{font-size:.72rem;color:var(--mut);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .storyviewer{position:fixed;inset:0;z-index:65;background:#000;display:flex;flex-direction:column}
 .storyviewer .svmedia{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;background:radial-gradient(600px 400px at 50% 0%,rgba(229,9,20,.25),transparent 65%),#050506}
@@ -281,10 +287,12 @@ let AUTH_ONLINE = null, authOnlineTimer = null; // contador antes de entrar (RPC
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function showFileName(input){ const el=document.getElementById(input.id+'-name'); if(el) el.textContent=input.files&&input.files[0]?'📄 '+input.files[0].name:''; }
-function uploadBtn(id, accept, label){
+function showFileName(input){ const el=document.getElementById(input.id+'-name'); if(!el) return;
+  const n=input.files?input.files.length:0;
+  el.textContent=!n?'':(n===1?'📄 '+input.files[0].name:'📄 '+n+' archivos elegidos'); }
+function uploadBtn(id, accept, label, multiple){
   return '<label class="uploadbtn" for="'+id+'">'+(label||'📷 Subir foto')+'</label>' +
-    '<input type="file" id="'+id+'" class="hiddenfile" accept="'+accept+'" onchange="showFileName(this)">' +
+    '<input type="file" id="'+id+'" class="hiddenfile" accept="'+accept+'"'+(multiple?' multiple':'')+' onchange="showFileName(this)">' +
     '<span class="filename" id="'+id+'-name"></span>';
 }
 /* Temas: color + imagen de fondo por perfil/clan/chat */
@@ -1195,6 +1203,8 @@ async function renderFriends(){
   const friendsOnline = friends.filter(p=>isOnline(p)).length;
   $('#view').innerHTML = '<h2 style="margin:14px">👥 '+t('friends')+'</h2>' +
     onlineCounterHtml() +
+    '<h3 style="margin:14px">🔍 '+t('discover')+'</h3>' +
+    '<div class="card"><input id="search-q" placeholder="'+t('search')+'" oninput="searchPlayers(this.value)"><div id="search-results"></div></div>' +
     '<div class="card themed"'+themeStyle(ME.theme_color, ME.bg_image_url)+'><div class="row">' +
       avatarHtml(ME.id) + '<div style="flex:1">' + nameHtml(ME.id) +
       '<div class="mut small">🔖 Mensajes guardados — mándate mensajes a ti mismo</div>' +
@@ -1203,9 +1213,7 @@ async function renderFriends(){
     (incoming.length?'<h3 style="margin:14px">'+t('requests')+' ('+incoming.length+')</h3>'+
       incoming.map(f=>userCard(PROFILES[f.requester_id])).join(''):'') +
     '<h3 style="margin:14px">'+t('friendsList')+' ('+friends.length+') · 🟢 '+friendsOnline+' en línea</h3>' +
-    (friends.map(p=>userCard(p)).join('') || '<div class="card mut">—</div>') +
-    '<h3 style="margin:14px">'+t('discover')+'</h3>' +
-    '<div class="card"><input id="search-q" placeholder="'+t('search')+'" oninput="searchPlayers(this.value)"><div id="search-results"></div></div>';
+    (friends.map(p=>userCard(p)).join('') || '<div class="card mut">—</div>');
 }
 function searchPlayers(q){
   q = q.trim().toLowerCase();
@@ -2098,6 +2106,28 @@ function storiesRowHtml(){
   }).join('');
   return html + '</div>';
 }
+function profileStoriesHtml(userId){
+  const g = STORY_GROUPS.find(x=>x.authorId===userId);
+  const list = g ? g.list : [];
+  const mine = userId===ME.id;
+  if(!list.length && !mine) return '';
+  let html = '<h3 style="margin:14px 14px 2px">📸 Historias'+(list.length?' ('+list.length+')':'')+'</h3>' +
+    '<div class="profilestories">';
+  if(mine) html += '<div class="pstory pstoryadd" onclick="openStoryUpload()" title="Subir historia">➕</div>';
+  html += list.map((st,i)=>
+    '<div class="pstory" onclick="openProfileStory(\''+userId+'\','+i+')">' +
+    (st.media_type==='video'
+      ? '<video src="'+esc(st.media_url)+'" muted playsinline preload="metadata"></video>'
+      : '<img src="'+esc(st.media_url)+'" alt="">') +
+    '<div class="pstorytime">'+(st.media_type==='video'?'🎬 ':'')+timeAgo(st.created_at)+'</div></div>').join('');
+  return html + '</div>';
+}
+async function openProfileStory(userId, idx){
+  await loadStories();
+  const gi = STORY_GROUPS.findIndex(x=>x.authorId===userId);
+  if(gi<0) return toast('Esa historia ya no está activa.');
+  openStories(gi, idx);
+}
 function lastStoryVisibility(){
   try{
     const v = localStorage.getItem('mo2_story_visibility_'+ME.id);
@@ -2107,12 +2137,14 @@ function lastStoryVisibility(){
 }
 function openStoryUpload(){
   openModal('<h2>📸 Subir estado</h2>' +
-    '<p class="mut">Foto o video de <b>máximo 10 segundos</b> (se comprime a HD 720p). ' +
-    '⏳ Tu estado se elimina automáticamente en 24 horas.</p>' +
-    uploadBtn('story-file','image/*,video/*','📷 Elegir foto o video') +
+    '<p class="mut">Puedes elegir <b>hasta 10 fotos y 5 videos</b> de una vez. ' +
+    'Cada video de <b>máximo 10 segundos</b> (se comprime a HD 720p). ' +
+    '⏳ Tu estado se elimina automáticamente en 24 horas y se ve igual en el muro y en tu perfil.</p>' +
+    uploadBtn('story-file','image/*,video/*','📷 Elegir fotos o videos', true) +
+    '<div id="story-progress" class="mut small" style="margin-top:8px"></div>' +
     '<label>¿Quién puede ver esta historia?</label>' +
     '<select id="story-visibility">'+storyPrivacyOptions(lastStoryVisibility())+'</select>' +
-    '<div class="mut small">Esta elección aplica solo a esta historia nueva que vas a subir; no cambia tus historias activas.</div>' +
+    '<div class="mut small">Esta elección aplica solo a esta(s) historia(s) nueva(s) que vas a subir; no cambia tus historias activas.</div>' +
     '<label>Texto (opcional)</label><input id="story-caption" maxlength="140" placeholder="Escribe algo…">' +
     '<div class="row" style="margin-top:12px"><button class="primary" onclick="publishStory()">Publicar estado</button>' +
     '<button onclick="closeModal()">Cancelar</button></div>');
@@ -2160,47 +2192,68 @@ async function compressStoryVideo(file, meta){
   }catch(e){ return null; }
 }
 async function publishStory(){
-  const file = $('#story-file').files[0];
-  if(!file) return toast('Elige una foto o un video para tu estado.');
+  const files = Array.from(($('#story-file')||{}).files || []);
+  if(!files.length) return toast('Elige una foto o un video para tu estado.');
+  const photos = files.filter(f=>f.type.startsWith('image/'));
+  const videos = files.filter(f=>f.type.startsWith('video/'));
+  if(photos.length + videos.length !== files.length)
+    return toast('Solo puedes subir fotos y videos a tu historia.');
+  if(photos.length > 10)
+    return toast('📸 Máximo 10 fotos por subida. Elegiste '+photos.length+'; quita '+(photos.length-10)+' e inténtalo de nuevo.');
+  if(videos.length > 5)
+    return toast('🎬 Máximo 5 videos por subida. Elegiste '+videos.length+'; quita '+(videos.length-5)+' e inténtalo de nuevo.');
   const caption = ($('#story-caption').value||'').trim().slice(0,140);
+  const visibility = ($('#story-visibility') && STORY_PRIVACY[$('#story-visibility').value])
+    ? $('#story-visibility').value : 'public';
+  const prog = $('#story-progress');
+  const setProg = txt=>{ if(prog) prog.textContent = txt; toast(txt); };
+  let firstStoryId = null, done = 0;
   try{
-    let media;
-    if(file.type.startsWith('video/')){
-      const dur = await readMediaDuration(file);
-      if(dur && dur > 10)
-        return toast('Este video supera el límite de tiempo (máximo 10 segundos).');
-      toast('🎬 Comprimiendo tu video a HD…');
-      let blob = await compressStoryVideo(file, { duration: dur || 10 });
-      let ext = 'webm', ctype = 'video/webm';
-      if(!blob){
-        if(file.size > 15*1024*1024)
-          return toast('🎬 No se pudo comprimir y el video pesa más de 15 MB. Graba uno más corto o ligero.');
-        blob = file;
-        ext = ((file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')) || 'mp4';
-        ctype = file.type || 'video/mp4';
+    for(const file of files){
+      setProg('📸 Subiendo '+(done+1)+' de '+files.length+'…');
+      let media;
+      if(file.type.startsWith('video/')){
+        const dur = await readMediaDuration(file);
+        if(dur && dur > 10)
+          throw new Error('Este video supera el límite de tiempo (máximo 10 segundos).');
+        let blob = await compressStoryVideo(file, { duration: dur || 10 });
+        let ext = 'webm', ctype = 'video/webm';
+        if(!blob){
+          if(file.size > 15*1024*1024)
+            throw new Error('🎬 No se pudo comprimir y el video pesa más de 15 MB. Graba uno más corto o ligero.');
+          blob = file;
+          ext = ((file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')) || 'mp4';
+          ctype = file.type || 'video/mp4';
+        }
+        const path = ME.id + '/story-' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
+        const { error:upErr } = await sb.storage.from('media').upload(path, blob, { contentType:ctype });
+        if(upErr) throw upErr;
+        const { data } = sb.storage.from('media').getPublicUrl(path);
+        media = { url:data.publicUrl, path, type:'video' };
+      } else {
+        media = await uploadMedia(file, 1080);
+        media.type = 'image';
       }
-      const path = ME.id + '/story-' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
-      const { error:upErr } = await sb.storage.from('media').upload(path, blob, { contentType:ctype });
-      if(upErr) throw upErr;
-      const { data } = sb.storage.from('media').getPublicUrl(path);
-      media = { url:data.publicUrl, path, type:'video' };
-    } else {
-      media = await uploadMedia(file, 1080);
-      media.type = 'image';
+      const { data:newStory, error } = await sb.from('stories').insert({
+        author_id:ME.id, media_url:media.url, media_path:media.path,
+        media_type:media.type, caption, visibility
+      }).select().single();
+      if(error) throw error;
+      if(!firstStoryId) firstStoryId = newStory && newStory.id;
+      done++;
     }
-    const visibility = ($('#story-visibility') && STORY_PRIVACY[$('#story-visibility').value])
-      ? $('#story-visibility').value : 'public';
     try{ localStorage.setItem('mo2_story_visibility_'+ME.id, visibility); }catch(e){}
-    const { data:newStory, error } = await sb.from('stories').insert({
-      author_id:ME.id, media_url:media.url, media_path:media.path,
-      media_type:media.type, caption, visibility
-    }).select().single();
-    if(error) throw error;
-    await notifyFriends('new_story','📸 '+ME.username+' subió una historia',
-      (caption||'').slice(0,120), 'story', newStory && newStory.id, visibility==='clan');
-    closeModal(); toast('📸 Estado publicado. Se elimina en 24 horas.');
+    // Una sola notificación a amigos por todo el lote
+    await notifyFriends('new_story',
+      '📸 '+ME.username+' subió '+(files.length>1?files.length+' historias':'una historia'),
+      (caption||'').slice(0,120), 'story', firstStoryId, visibility==='clan');
+    closeModal();
+    toast('📸 '+(done>1?done+' historias publicadas':'Estado publicado')+'. Se elimina(n) en 24 horas.');
     refreshView();
-  }catch(e){ toast(e.message); }
+  }catch(e){
+    toast((done?('Se subieron '+done+' de '+files.length+'. '):'') + e.message);
+    if(done) refreshView();
+  }
 }
 function openStories(groupIdx, startIdx){
   const g = STORY_GROUPS[groupIdx]; if(!g) return;
@@ -2214,7 +2267,7 @@ function openStories(groupIdx, startIdx){
 function closeStories(){
   clearTimeout(storyTimer); storyTimer = null; storyViewer = null;
   const el = document.getElementById('storyviewer'); if(el) el.remove();
-  if(VIEW==='wall') refreshView(); // actualizar anillos vistos
+  if(VIEW==='wall' || VIEW==='profile' || VIEW==='user') refreshView(); // actualizar anillos/miniaturas vistos
 }
 function currentStory(){
   if(!storyViewer) return null;
@@ -2676,6 +2729,7 @@ async function addExternalAlly(clanId){
 function openUser(id){ if(id) go('user', id); }
 async function renderProfile(userId){
   const p = PROFILES[userId]; if(!p){ $('#view').innerHTML='<div class="card">Jugador no encontrado.</div>'; return; }
+  await loadStories(); // mismas historias del muro, con su privacidad
   const mine = userId===ME.id;
   const co = clanOf(userId);
   let html = '<div class="themed"'+themeStyle(p.theme_color)+'>' +
@@ -2693,7 +2747,7 @@ async function renderProfile(userId){
       : '') +
     '</div>' +
     (mine?'':'<div style="margin-top:12px">'+friendButtons(p)+'</div>') +
-    '</div>';
+    '</div>' + profileStoriesHtml(userId);
   if(mine){
     html += '<div class="row" style="margin:14px 12px 0;gap:8px;flex-wrap:wrap">' +
       '<button class="primary" onclick="openStoryUpload()">➕ Subir historia</button></div>';
