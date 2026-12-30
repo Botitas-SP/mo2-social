@@ -344,9 +344,11 @@ header.top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellip
 .svcomment input{min-width:0}
 .adminlikes input{max-width:100%}
 .notifhead{max-width:100%}
+#snow-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:2000;pointer-events:none}
 </style>
 </head>
 <body>
+<canvas id="snow-canvas" aria-hidden="true"></canvas>
 <div id="app"></div>
 <nav class="bottom hidden" id="bottomnav"></nav>
 <div id="modal"></div>
@@ -4170,6 +4172,8 @@ async function renderSettings(){
     '<button class="small primary" onclick="installApp()">📱 Instalar app</button>' +
     '<div class="mut small">Android: toca «Instalar app» o menú ⋮ del navegador → «Instalar aplicación». ' +
     'iPhone: Compartir → «Añadir a pantalla de inicio».</div>' +
+    '<h4>❄️ Efecto de nieve</h4>' +
+    '<label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="pf-snow" style="width:auto" onchange="setSnowEnabled(this.checked)"' + (snowEnabled()?' checked':'') + '> Copos de nieve cayendo en toda la app</label>' +
     '<h4>🔔 '+t('pushTitle')+'</h4><div class="push-box"></div>' +
     '<div class="push-prefs-box"></div>' +
     '<h4>🚫 '+t('blocked')+'</h4><div id="blocked-list">' +
@@ -4857,6 +4861,138 @@ if('serviceWorker' in navigator &&
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   });
 }
+
+/* ===== NIEVE GLOBAL ❄️ =====
+   Canvas fijo sobre TODA la app (login, muro, chats, perfiles, clanes,
+   ajustes y modales). pointer-events:none: nunca bloquea toques.
+   Copos con forma de cristal de 6 brazos (sprites pre-dibujados para no
+   gastar CPU) y algunos con el carácter ❄. Se pausa con la pestaña
+   oculta y respeta «reducir movimiento» del sistema. En Ajustes se
+   puede apagar; la elección se guarda en este dispositivo. */
+const SNOW_KEY = 'mo2_snow_enabled';
+function snowEnabled(){
+  try{ return localStorage.getItem(SNOW_KEY) !== '0'; }catch(e){ return true; }
+}
+const Snow = (()=>{
+  const cv = document.getElementById('snow-canvas');
+  if(!cv) return { start(){}, stop(){} };
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0, flakes = [], raf = null, running = false, last = 0;
+
+  /* Dibuja un cristal de nieve de 6 brazos en un canvas propio (sprite). */
+  function crystalSprite(size, variant){
+    const c = document.createElement('canvas');
+    const pad = 4, d = (size + pad) * 2;
+    c.width = d; c.height = d;
+    const g = c.getContext('2d');
+    g.translate(d/2, d/2);
+    g.strokeStyle = 'rgba(255,255,255,.95)';
+    g.lineCap = 'round';
+    const R = size;
+    for(let i=0;i<6;i++){
+      g.save(); g.rotate(i * Math.PI/3);
+      g.lineWidth = Math.max(1.4, R*0.11);
+      g.beginPath(); g.moveTo(0,0); g.lineTo(0,-R); g.stroke();
+      /* ramitas laterales en dos alturas, alternando el patrón */
+      const twigs = variant ? [[0.45,0.34],[0.72,0.26]] : [[0.38,0.3],[0.62,0.36],[0.82,0.22]];
+      for(const [at,len] of twigs){
+        const y = -R*at, l = R*len;
+        g.lineWidth = Math.max(1, R*0.08);
+        g.beginPath();
+        g.moveTo(0,y); g.lineTo(-l, y-l*0.8);
+        g.moveTo(0,y); g.lineTo( l, y-l*0.8);
+        g.stroke();
+      }
+      g.restore();
+    }
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath(); g.arc(0,0,Math.max(1.2,R*0.09),0,Math.PI*2); g.fill();
+    return c;
+  }
+  function glyphSprite(size){
+    const c = document.createElement('canvas');
+    const d = size*2 + 8;
+    c.width = d; c.height = d;
+    const g = c.getContext('2d');
+    g.font = (size*2) + 'px serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    g.fillText('❄', d/2, d/2 + 1);
+    return c;
+  }
+  /* Sprites compartidos: pocos tamaños, dos variantes de cristal y el glifo. */
+  const SPRITES = [];
+  [7,11,15,19].forEach(s=>{
+    SPRITES.push({ img:crystalSprite(s,0), half:(s+4) });
+    SPRITES.push({ img:crystalSprite(s,1), half:(s+4) });
+    SPRITES.push({ img:glyphSprite(s),    half:(s+4) });
+  });
+  function newFlake(anyY){
+    const sp = SPRITES[(Math.random()*SPRITES.length)|0];
+    return {
+      sp,
+      x: Math.random()*W,
+      y: anyY ? Math.random()*H : -30 - Math.random()*40,
+      speed: 28 + Math.random()*55,          /* px por segundo */
+      sway: 14 + Math.random()*26,           /* amplitud del balanceo */
+      swaySpeed: .5 + Math.random()*.9,
+      phase: Math.random()*Math.PI*2,
+      rot: Math.random()*Math.PI*2,
+      rotSpeed: (Math.random()-.5)*.7,
+      alpha: .45 + Math.random()*.5
+    };
+  }
+  function resize(){
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W; cv.height = H;
+    const target = Math.max(40, Math.min(80, Math.round(W*H/16000)));
+    while(flakes.length < target) flakes.push(newFlake(true));
+    flakes.length = target;
+  }
+  function frame(ts){
+    if(!running) return;
+    const dt = Math.min(.05, last ? (ts-last)/1000 : .016); last = ts;
+    ctx.clearRect(0,0,W,H);
+    for(const f of flakes){
+      f.y += f.speed*dt;
+      f.phase += f.swaySpeed*dt;
+      f.rot += f.rotSpeed*dt;
+      const x = f.x + Math.sin(f.phase)*f.sway;
+      if(f.y - f.sp.half > H){ Object.assign(f, newFlake(false)); }
+      ctx.save();
+      ctx.globalAlpha = f.alpha;
+      ctx.translate(x, f.y);
+      ctx.rotate(f.rot);
+      ctx.drawImage(f.sp.img, -f.sp.half, -f.sp.half);
+      ctx.restore();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function start(){
+    if(running || !snowEnabled()) return;
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    resize(); running = true; last = 0;
+    raf = requestAnimationFrame(frame);
+  }
+  function stop(){
+    running = false;
+    if(raf) cancelAnimationFrame(raf); raf = null;
+    ctx && ctx.clearRect(0,0,W,H);
+  }
+  let rzT = null;
+  window.addEventListener('resize', ()=>{ clearTimeout(rzT); rzT = setTimeout(()=>{ if(running) resize(); }, 150); });
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.hidden) stop();
+    else if(snowEnabled()) start();
+  });
+  return { start, stop };
+})();
+function setSnowEnabled(on){
+  try{ localStorage.setItem(SNOW_KEY, on ? '1' : '0'); }catch(e){}
+  if(on) Snow.start(); else Snow.stop();
+  toast(on ? '❄️ Nieve activada.' : '❄️ Nieve desactivada.');
+}
+if(snowEnabled()) Snow.start();
 
 /* ===== ARRANQUE ===== */
 sb.auth.onAuthStateChange((event)=>{ if(event==='SIGNED_OUT'){ ME=null; } });
