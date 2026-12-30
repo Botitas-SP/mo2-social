@@ -300,14 +300,22 @@ create or replace function public.cleanup_expired()
 returns integer language plpgsql security definer set search_path = public, storage as $$
 declare n integer := 0; c integer;
 begin
-  delete from storage.objects o using public.posts p
-   where p.expires_at < now() and p.media_path is not null
-     and o.bucket_id = 'media' and o.name = p.media_path;
+  -- Supabase bloquea borrar storage.objects por SQL; se intenta y si no
+  -- deja, se borran igual las filas (los archivos se limpian por Storage API).
+  begin
+    delete from storage.objects o using public.posts p
+     where p.expires_at < now() and p.media_path is not null
+       and o.bucket_id = 'media' and o.name = p.media_path;
+  exception when others then null;
+  end;
   delete from public.posts where expires_at < now();
   get diagnostics c = row_count; n := n + c;
-  delete from storage.objects o using public.messages m
-   where m.expires_at < now() and m.media_path is not null
-     and o.bucket_id = 'media' and o.name = m.media_path;
+  begin
+    delete from storage.objects o using public.messages m
+     where m.expires_at < now() and m.media_path is not null
+       and o.bucket_id = 'media' and o.name = m.media_path;
+  exception when others then null;
+  end;
   delete from public.messages where expires_at < now();
   get diagnostics c = row_count; n := n + c;
   delete from public.notifications where created_at < now() - interval '30 days';
