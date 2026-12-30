@@ -1130,6 +1130,88 @@ async function moderateImage(url, path){
     return { adult:false, checked:false };
   }
 }
+/* ===== FILTRO DE TEXTO: palabras muy obscenas / sexo explícito =====
+   Solo para PUBLICACIONES y sus COMENTARIOS (crear y editar). NO se
+   aplica a mensajes privados de chat ni a historias (pedido de Miguel:
+   «más que nada para las publicaciones»). Si el texto trae una palabra
+   prohibida NO se publica nada: sale el aviso y el texto se queda en
+   el campo para que el usuario lo corrija (nada de asteriscos).
+   Detección: se normaliza (minúsculas, sin acentos —la ñ se respeta
+   porque «cono» de helado no es «coño»—, leetspeak básico 0→o 1→i
+   3→e 4→a 5→s 7→t 8→b @→a $→s, ё→е) y se compara por PALABRA
+   COMPLETA contra la lista, con variantes de letras repetidas
+   colapsadas (puuuta = puta). Comparar por palabra completa evita
+   el falso positivo clásico (Scunthorpe): «disputa», «computadora»,
+   «culebra» o «reputación» contienen la cadena pero NO son la
+   palabra, y además hay una lista blanca explícita. La evasión con
+   separadores (p.u.t.a, p u t a, pu ta) se caza reconstruyendo solo
+   fragmentos cortos: la palabra reconstruida debe ser EXACTAMENTE
+   la prohibida como palabra independiente, nunca una subcadena de
+   otra palabra más larga (por eso «dis puta» junto = «disputa» no
+   cuenta, y «put a …» en inglés tampoco: los fragmentos de la
+   ventana miden máximo 2 letras).
+   Criterio de la lista: insultos FUERTES y sexo explícito en ES
+   (principal) + EN/PT/RU. Fuera a propósito las leves o ambiguas:
+   pinche, pito, perra (la perra que tuvo cachorros), concha (el pan
+   dulce), huevos, porra (la porra del equipo), follón, violar
+   (violar las reglas), sexo, pene/vagina (términos clínicos). */
+const BANNED_WORDS_ES = ('puta puto putas putos putada putadas putazo putazos putito putita putitos putitas puton putona putones putonas putero putera puteros puteras puteria putamadre reputa reputo mierda mierdas mierdero coño coños verga vergas vergazo vergazos vrga pija pijas polla pollas chingar chinga chingas chingo chingue chinguen chingando chingada chingado chingadas chingados chingazo chingazos chingadera chingaderas pendejo pendeja pendejos pendejas pendejada pendejadas culero culera culeros culeras ojete ojetes mamada mamadas follar folla follas follan follando follada follado folladas follados follador folladora coger cojer cogiendo cojiendo cogida cogido cogidas cogidos cojida cojido tetas teta tetona tetonas teton tetitas chichis masturbar masturba masturbas masturban masturbando masturbacion masturbaciones porno pornografia pornografias pornografico pornografica cabron cabrona cabrones cabronas bastardo bastarda bastardos bastardas zorra zorras ramera rameras marica maricas maricon maricones maricona joto jotos huevon huevona huevones huevonas pajero pajera pajeros pajeras pajear pajeando culiado culiada culiados culiadas culear culeando culeada culeado garcha garchar garchando pirobo piroba pirobos malparido malparida malparidos malparidas hijueputa hijueputas jueputa jueputas careverga carechimba conchatumadre conchetumadre carajo carajos cojones hdp').split(' ');
+const BANNED_WORDS_EN = ('fuck fucks fucked fucking fucker fuckers motherfucker motherfuckers motherfucking fck fuk shit shits shitty shitting bullshit bitch bitches bitchy bastard bastards whore whores slut sluts slutty skank hooker hookers dick dicks dickhead cock cocks pussy pussies cunt cunts twat twats asshole assholes arsehole piss porn boob boobs tits titty titties horny boner cum cums cumming jizz blowjob blowjobs handjob handjobs rimjob gangbang creampie deepthroat dildo dildos anal hentai milf nigger niggers nigga niggas faggot faggots spic spics wetback wetbacks beaner beaners wank wanker wankers jerkoff').split(' ');
+const BANNED_WORDS_PT = ('putaria putinha putinhas foda fodas foder fodendo fodase fodido fodida fodidos fodidas fode fodeu caralho caralhos merda merdas boceta bocetas buceta bucetas bucetao cona conas cu viado viados vadia vadias xoxota xoxotas piroca pirocas cabrao').split(' ');
+const BANNED_WORDS_RU = ('блядь блять бля бляди сука суки сучка сучки сукин хуй хуя хуе хуем хуи хуйня похуй пизда пизды пиздец пиздеца ебать ебал ебала ебали ебет ебут ебаный ебаная ебаные заебал заебала заебали заебать наебал наебала наебали наебать шлюха шлюхи шлюху мудак мудаки мудака пидор пидоры пидорас пидорасы гандон гандоны гандона залупа залупы дерьмо говно говна blyat blyad cyka suka pizda pizdec huy pidor shlyuha mudak gandon zalupa ebal ebat nahui nahuy').split(' ');
+const BANNED_WORDS = new Set([...BANNED_WORDS_ES, ...BANNED_WORDS_EN, ...BANNED_WORDS_PT, ...BANNED_WORDS_RU]);
+/* Nunca se bloquean aunque se parezcan (defensa extra Scunthorpe). */
+const BANNED_WHITELIST = new Set(('disputa disputas disputar disputado disputada computadora computadoras computador computadores imputado imputada imputados imputadas diputado diputada diputados diputadas reputacion reputaciones reputado reputada putativo putativa culebra culebras cono conos concha conchas esputo esputos scunthorpe pussycat').split(' '));
+const BANNED_TEXT_MSG = '🚫 No puedes publicar este texto: contiene palabras no permitidas.';
+const LEET_MAP = { '0':'o', '1':'i', '3':'e', '4':'a', '5':'s', '7':'t', '8':'b', '@':'a', '$':'s', '€':'e' };
+function normFilterText(s){
+  let out = String(s||'').toLowerCase().replace(/ё/g,'е');
+  out = out.replace(/[0134578@$€]/g, ch=>LEET_MAP[ch]||ch);
+  out = out.replace(/ñ/g,'\uE000'); // la ñ NO es «n con acento»: se protege
+  out = out.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  return out.replace(/\uE000/g,'ñ');
+}
+function collapseRepeats(s, keep){
+  return s.replace(/(.)\1+/g, (m,c)=>c.repeat(Math.min(m.length, keep)));
+}
+/* ¿Esta cadena de letras (ya normalizada) ES una palabra prohibida?
+   Solo igualdad exacta (o con letras repetidas colapsadas / dígitos
+   finales de adorno), nunca subcadena de otra palabra. */
+function bannedHit(str){
+  if(!str || str.length<2 || BANNED_WHITELIST.has(str)) return false;
+  const variants = [str, collapseRepeats(str,2), collapseRepeats(str,1)];
+  const noTrail = str.replace(/[0-9]+$/,'');
+  if(noTrail && noTrail!==str) variants.push(noTrail, collapseRepeats(noTrail,1));
+  if(variants.some(v=>BANNED_WHITELIST.has(v))) return false;
+  return variants.some(v=>BANNED_WORDS.has(v));
+}
+function textHasBannedWord(text){
+  const norm = normFilterText(text);
+  if(!norm.trim()) return false;
+  const LETTERS = /[^a-z0-9а-яñ]/g;
+  // Paso 1: palabras completas separadas por cualquier símbolo/espacio.
+  const tokens = norm.split(/[^a-z0-9а-яñ]+/).filter(Boolean);
+  for(const tk of tokens){ if(bannedHit(tk)) return true; }
+  // Paso 2: símbolos DENTRO de una palabra escrita (p.u.t.a, pu.ta):
+  // las letras de cada fragmento pegado deben formar exactamente la
+  // palabra prohibida («dis.puta» forma «disputa», que no lo es).
+  const chunks = norm.split(/\s+/).filter(Boolean)
+    .map(c=>c.replace(LETTERS,'')).filter(Boolean);
+  for(const c of chunks){ if(c.length>=3 && bannedHit(c)) return true; }
+  // Paso 3: espacios entre letras (p u t a, pu ta): ventanas de
+  // fragmentos de máximo 2 letras; la unión debe ser exactamente la
+  // palabra prohibida («put a…» no entra: «put» mide 3).
+  for(let i=0;i<chunks.length;i++){
+    let joined = '';
+    for(let j=i;j<chunks.length && j<i+6;j++){
+      if(chunks[j].length>2) break;
+      joined += chunks[j];
+      if(j>i && joined.length>=3 && bannedHit(joined)) return true;
+      if(joined.length>24) break;
+    }
+  }
+  return false;
+}
 async function compressImage(file, maxSize){
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, maxSize / Math.max(bmp.width, bmp.height));
@@ -2597,6 +2679,9 @@ function commentReplyBarHtml(postId){
 }
 async function addComment(postId, authorId){
   const body = document.getElementById('comment-'+postId).value.trim(); if(!body) return;
+  // Filtro de texto (mismo que en publicaciones): el comentario no se
+  // envía y el texto se queda en el campo para corregirlo.
+  if(textHasBannedWord(body)) return toast(BANNED_TEXT_MSG);
   const mentions = parseMentions(body);
   const reply = REPLY_COMMENT[postId] || null;
   const { error } = await sb.from('comments').insert({
@@ -2618,6 +2703,7 @@ async function addComment(postId, authorId){
 async function editComment(id){
   const { data:c } = await sb.from('comments').select('*').eq('id',id).single();
   const body = prompt(t('edit'), c.body); if(body===null) return;
+  if(textHasBannedWord(body)) return toast(BANNED_TEXT_MSG); // editar no salta el filtro
   await sb.from('comments').update({ body, edited_at:new Date().toISOString() }).eq('id',id);
   refreshView();
 }
@@ -2681,6 +2767,7 @@ function deleteComment(id){
 async function editPost(id){
   const { data:p } = await sb.from('posts').select('*').eq('id',id).single();
   const body = prompt(t('edit'), p.body); if(body===null) return;
+  if(textHasBannedWord(body)) return toast(BANNED_TEXT_MSG); // editar no salta el filtro
   await sb.from('posts').update({ body, edited_at:new Date().toISOString() }).eq('id',id);
   refreshView();
 }
@@ -2769,6 +2856,9 @@ async function publishPost(scope, clanId, clanNotice){
   const body = $('#composer-body').value.trim();
   const files = Array.from(($('#composer-file')||{}).files || []);
   if(!body && !files.length) return toast('Escribe algo o agrega una foto.');
+  // Filtro de texto: si trae palabras no permitidas no se sube nada y
+  // el texto se queda en el composer para corregirlo.
+  if(body && textHasBannedWord(body)) return toast(BANNED_TEXT_MSG);
   const photos = files.filter(f=>!f.type.startsWith('video/'));
   const videos = files.filter(f=>f.type.startsWith('video/'));
   if(photos.length > 10)
