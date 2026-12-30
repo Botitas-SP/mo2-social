@@ -192,6 +192,7 @@ img.postimg{cursor:zoom-in}
 .calltile.me video{transform:scaleX(-1)}
 .calltile>span{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;padding:3px 10px;border-radius:999px;font-size:.8rem}
 .calltile .callwait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem}
+.calltile .callava{position:absolute;inset:0;margin:auto;width:96px;height:96px;max-width:60%;aspect-ratio:1;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.25)}
 .callcontrols{display:flex;justify-content:center;gap:16px;padding:16px}
 .callbtn{width:58px;height:58px;border-radius:50%;font-size:1.5rem;padding:0;flex:0 0 auto}
 .callbtn.hangup{background:linear-gradient(135deg,#ff2b36,#e50914 50%,#7d030b);border:1px solid rgba(255,255,255,.35);color:#fff;transform:rotate(135deg)}
@@ -3111,7 +3112,7 @@ async function renderChat(convId, keepScroll){
   setViewHtml('<div class="themed chat-layout" id="chat-themed"'+themeStyle(ticket ? '#d4a017' : conv.theme_color)+'>' +
     '<div class="card"><div class="row"><button class="small" onclick="go(\'messages\')">←</button>' +
     '<div style="flex:1"><b>'+esc(title)+'</b><div class="themebar"></div></div>' +
-    (callEligible?'<button class="small" title="Videollamada" onclick="startCall(\''+conv.id+'\')">📹</button>':'') +
+    (callEligible?'<button class="small" title="Llamada de voz" onclick="startCall(\''+conv.id+'\',\'voice\')">📞</button><button class="small" title="Videollamada" onclick="startCall(\''+conv.id+'\',\'video\')">📹</button>':'') +
     (ticket?'':'<button class="small" onclick="chatSettingsForm(\''+conv.id+'\')">⚙️ Ajustes</button>') +
     '</div><div class="notice warn">⏳ '+esc(TXT.chatExpire)+'</div>' +
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
@@ -3298,7 +3299,12 @@ async function notifyChatRecipients(convId, preview, excludeIds){
     await notify(uid,'message',ME.username+' te envió un mensaje',preview||'','chat',convId);
   }
 }
-/* ===== VIDEOLLAMADAS (WebRTC en malla + señalización Realtime) =====
+/* ===== LLAMADAS Y VIDEOLLAMADAS (WebRTC en malla + señalización Realtime) =====
+   - Dos tipos: 'voice' (📞 solo voz, getUserMedia solo audio) y 'video'
+     (📹 voz + cámara). El tipo viaja en el ring y en presence (callType),
+     así quien recibe sabe cuál es y quien se une a una llamada en curso
+     entra respetando su tipo (si es de voz, sin cámara). En una llamada
+     de voz, el botón 📷 pide la cámara y pasa a video en vivo.
    - Solo en DMs entre amigos, grupos de amigos y chat de clan.
    - Canal por conversación: call-<conversation_id> (broadcast + presence).
      Eventos: ring / ring-end / reject / join / offer / answer / ice / leave.
@@ -3322,6 +3328,7 @@ let CALL = null;        // mi llamada activa (con medios)
 let CALL_CH = {};       // convId -> canal call-<convId>
 let CALL_ACTIVE = {};   // convId -> true si hay llamada en curso conocida
 let CALL_TITLES = {};   // convId -> título del chat (para la cabecera)
+let CALL_TYPES = {};    // convId -> 'voice' | 'video' de la llamada en curso
 let CALL_CONV = null;   // conversación abierta (para destinatarios clan)
 let INCOMING = null;    // llamada entrante por responder {convId,fromId,fromName,avatar}
 let CALL_INBOX = null;  // canal call-inbox-<mi_id>
@@ -3383,14 +3390,18 @@ function inCallUsers(convId){
   Object.keys(st).forEach(k=>{
     (st[k]||[]).forEach(p=>{
       const uid = p.user_id || k;
-      if(p.inCall && !seen[uid]){ seen[uid]=1; out.push({ user_id:uid, username:p.username||'' }); }
+      if(p.inCall && !seen[uid]){ seen[uid]=1; out.push({ user_id:uid, username:p.username||'',
+        callType:(p.callType==='voice'?'voice':'video'), camOn:p.camOn!==false }); }
     });
   });
   return out;
 }
 function onCallPresence(convId){
   const others = inCallUsers(convId).filter(u=>u.user_id!==ME.id);
-  if(others.length) CALL_ACTIVE[convId] = true; else delete CALL_ACTIVE[convId];
+  if(others.length){
+    CALL_ACTIVE[convId] = true;
+    CALL_TYPES[convId] = others[0].callType; // el tipo de la llamada en curso
+  } else { delete CALL_ACTIVE[convId]; delete CALL_TYPES[convId]; }
   if(CALL && CALL.convId===convId && CALL.inCall){
     if(others.length) CALL.hadPeers = true;
     if(CALL.hadPeers && others.length===0){
@@ -3405,10 +3416,11 @@ function onCallPresence(convId){
 function onCallRing(convId, payload){
   if(!payload || payload.from===ME.id) return;
   CALL_ACTIVE[convId] = true;
+  CALL_TYPES[convId] = payload.type==='voice' ? 'voice' : 'video';
   updateCallBanner();
   if(CALL) return; // ya estoy en una llamada
   if(INCOMING && INCOMING.convId===convId) return;
-  INCOMING = { convId, fromId:payload.from,
+  INCOMING = { convId, fromId:payload.from, type:CALL_TYPES[convId],
     fromName:payload.name||'Alguien', avatar:payload.avatar||null };
   renderIncoming();
 }
@@ -3450,7 +3462,7 @@ function renderIncoming(){
   box.innerHTML = '<div class="callincoming"><div class="callinc-card">' +
     '<img class="callinc-ava" src="'+esc(avatar)+'" alt="">' +
     '<div class="callinc-name">'+esc(name)+'</div>' +
-    '<div class="mut">📹 Videollamada entrante</div>' +
+    '<div class="mut">'+(INCOMING.type==='voice' ? '📞 Llamada de voz entrante' : '📹 Videollamada entrante')+'</div>' +
     '<div class="row" style="justify-content:center;gap:14px;margin-top:18px">' +
     '<button class="primary" onclick="acceptCall()">✅ Aceptar</button>' +
     '<button class="danger" onclick="rejectCall()">❌ Rechazar</button></div></div></div>';
@@ -3464,14 +3476,16 @@ function rejectCall(){
 }
 async function acceptCall(){
   if(!INCOMING) return;
-  const convId = INCOMING.convId;
+  const convId = INCOMING.convId, type = INCOMING.type;
   INCOMING = null; renderIncoming();
   if(!(VIEW==='chat' && VIEW_ARG===convId)) go('chat', convId);
-  await joinCallMedia(convId);
+  await joinCallMedia(convId, type);
 }
-function joinCallBtn(convId){ joinCallMedia(convId); }
-/* ===== Entrar a la llamada (medios) ===== */
-async function joinCallMedia(convId){
+function joinCallBtn(convId){ joinCallMedia(convId); } // respeta el tipo en curso
+/* ===== Entrar a la llamada (medios) =====
+   type: 'voice' = solo micrófono (📞); 'video' = cámara + micrófono (📹).
+   Sin type explícito se respeta el de la llamada en curso (presence). */
+async function joinCallMedia(convId, type){
   if(CALL){ toast('Ya estás en una llamada'); return false; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     toast('Este navegador no permite llamadas.'); return false;
@@ -3480,25 +3494,38 @@ async function joinCallMedia(convId){
   await waitCallSubscribed(ch);
   const others = inCallUsers(convId).filter(u=>u.user_id!==ME.id);
   if(others.length >= CALL_MAX){ toast(CALL_FULL_MSG); return false; }
+  if(type!=='voice' && type!=='video')
+    type = (others.length && others[0].callType) || CALL_TYPES[convId] || 'video';
   let stream = null, videoOk = true;
-  try{
-    stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:true });
-  }catch(e1){
+  if(type==='voice'){
+    videoOk = false; // llamada de voz: SOLO micrófono, nada de cámara
     try{
       stream = await navigator.mediaDevices.getUserMedia({ audio:true });
-      videoOk = false;
-      toast('📷 Sin cámara: entras solo con voz');
-    }catch(e2){
-      toast('🚫 No diste permiso de cámara/micrófono. Revisa los permisos del navegador.');
+    }catch(e){
+      toast('🚫 No diste permiso de micrófono. Revisa los permisos del navegador.');
       return false;
     }
+  } else {
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:true });
+    }catch(e1){
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+        videoOk = false;
+        toast('📷 Sin cámara: entras solo con voz');
+      }catch(e2){
+        toast('🚫 No diste permiso de cámara/micrófono. Revisa los permisos del navegador.');
+        return false;
+      }
+    }
   }
-  CALL = { convId, localStream:stream, peers:{}, streams:{}, pendingIce:{},
+  CALL = { convId, type, localStream:stream, peers:{}, streams:{}, pendingIce:{},
     inCall:true, isCaller:false, micOn:true, camOn:videoOk,
     hadPeers:others.length>0, ringTimer:null };
+  CALL_TYPES[convId] = type;
   try{
     await ch.track({ user_id:ME.id, username:ME.username,
-      avatar:ME.avatar_url||null, inCall:true });
+      avatar:ME.avatar_url||null, inCall:true, callType:type, camOn:videoOk });
   }catch(e){}
   CALL_ACTIVE[convId] = true;
   callSend(convId, 'join', { from:ME.id });
@@ -3507,21 +3534,22 @@ async function joinCallMedia(convId){
   updateCallBanner();
   return true;
 }
-/* ===== Botón 📹 de la cabecera: llama o se une si ya hay llamada ===== */
-async function startCall(convId){
+/* ===== Botones 📞/📹 de la cabecera: llama o se une si ya hay llamada ===== */
+async function startCall(convId, type){
   if(CALL){
     if(CALL.convId!==convId) toast('Ya estás en una llamada');
     return;
   }
-  if(CALL_ACTIVE[convId]){ joinCallMedia(convId); return; }
-  const ok = await joinCallMedia(convId);
+  if(CALL_ACTIVE[convId]){ joinCallMedia(convId); return; } // respeta el tipo en curso
+  const ok = await joinCallMedia(convId, type==='voice' ? 'voice' : 'video');
   if(!ok || !CALL) return;
   CALL.isCaller = true;
-  const payload = { convId, from:ME.id, name:ME.username, avatar:ME.avatar_url||null };
+  const payload = { convId, from:ME.id, name:ME.username,
+    avatar:ME.avatar_url||null, type:CALL.type };
   callSend(convId, 'ring', payload);
   for(const uid of callRecipients(convId)){
     inboxSend(uid, 'ring', payload);
-    notify(uid, 'call', '📹 Videollamada entrante',
+    notify(uid, 'call', CALL.type==='voice' ? '📞 Llamada de voz entrante' : '📹 Videollamada entrante',
       ME.username+' te está llamando', 'chat', convId);
   }
   CALL.ringTimer = setTimeout(()=>{
@@ -3635,24 +3663,41 @@ function renderCallUi(){
   if(!CALL){ box.innerHTML=''; return; }
   const users = inCallUsers(CALL.convId);
   const count = Math.max(users.length, 1);
-  let tiles = '<div class="calltile me"><video id="call-local" autoplay playsinline muted></video><span>Yo</span></div>';
+  const remoteCam = {}; // uid -> si ese participante tiene la cámara encendida
+  users.forEach(u=>{ remoteCam[u.user_id] = u.camOn; });
+  const myAvatar = ME.avatar_url || LOGO;
+  let tiles = '';
+  if(CALL.camOn && CALL.localStream && CALL.localStream.getVideoTracks().length){
+    tiles += '<div class="calltile me"><video id="call-local" autoplay playsinline muted></video><span>Yo</span></div>';
+  } else {
+    // Sin cámara (llamada de voz o cámara apagada): se ve mi foto.
+    tiles += '<div class="calltile me"><img class="callava" src="'+esc(myAvatar)+'" alt=""><span>Yo 🎤</span></div>';
+  }
   Object.keys(CALL.streams||{}).forEach(uid=>{
     const p = PROFILES[uid];
-    tiles += '<div class="calltile"><video id="call-v-'+uid+'" autoplay playsinline></video><span>'+
-      esc((p && p.username) || 'Usuario')+'</span></div>';
+    const name = esc((p && p.username) || 'Usuario');
+    if(remoteCam[uid]===false){
+      // Participante sin cámara: su foto + elemento de audio oculto.
+      tiles += '<div class="calltile"><img class="callava" src="'+
+        esc((p && p.avatar_url) || LOGO)+'" alt="">'+
+        '<audio id="call-v-'+uid+'" autoplay></audio><span>'+name+' 🎤</span></div>';
+    } else {
+      tiles += '<div class="calltile"><video id="call-v-'+uid+'" autoplay playsinline></video><span>'+
+        name+'</span></div>';
+    }
   });
   users.filter(u=>u.user_id!==ME.id && !(CALL.streams && CALL.streams[u.user_id]))
     .forEach(u=>{
       tiles += '<div class="calltile"><div class="callwait">⏳</div><span>'+
         esc(u.username || 'Usuario')+'</span></div>';
     });
-  box.innerHTML = '<div class="callui"><div class="callhead"><b>📹 '+
-    esc(CALL_TITLES[CALL.convId] || 'Videollamada')+'</b>'+
+  box.innerHTML = '<div class="callui"><div class="callhead"><b>'+(CALL.type==='voice'?'📞 ':'📹 ')+
+    esc(CALL_TITLES[CALL.convId] || (CALL.type==='voice' ? 'Llamada de voz' : 'Videollamada'))+'</b>'+
     '<span class="mut">'+count+'/'+CALL_MAX+' personas</span></div>'+
     '<div class="callgrid">'+tiles+'</div>'+
     '<div class="callcontrols">'+
     '<button class="callbtn" title="Micrófono" onclick="toggleCallMic()">'+(CALL.micOn?'🎤':'🔇')+'</button>'+
-    '<button class="callbtn" title="Cámara" onclick="toggleCallCam()">'+(CALL.camOn?'📷':'🚫')+'</button>'+
+    '<button class="callbtn" title="'+(CALL.camOn?'Apagar cámara':'Encender cámara')+'" onclick="toggleCallCam()">'+(CALL.camOn?'📷':'🚫')+'</button>'+
     '<button class="callbtn hangup" title="Colgar" onclick="endCall()">📞</button>'+
     '</div></div>';
   const lv = document.getElementById('call-local');
@@ -3662,16 +3707,58 @@ function renderCallUi(){
     if(v) v.srcObject = CALL.streams[uid];
   });
 }
+/* Republica mi estado en presence (tipo de llamada y cámara) */
+async function callTrackUpdate(){
+  if(!CALL) return;
+  const ch = CALL_CH[CALL.convId]; if(!ch) return;
+  try{
+    await ch.track({ user_id:ME.id, username:ME.username,
+      avatar:ME.avatar_url||null, inCall:true,
+      callType:CALL.type, camOn:CALL.camOn });
+  }catch(e){}
+}
 function toggleCallMic(){
   if(!CALL || !CALL.localStream) return;
   CALL.micOn = !CALL.micOn;
   CALL.localStream.getAudioTracks().forEach(t=>{ t.enabled = CALL.micOn; });
   renderCallUi();
 }
-function toggleCallCam(){
+async function toggleCallCam(){
   if(!CALL || !CALL.localStream) return;
-  CALL.camOn = !CALL.camOn;
-  CALL.localStream.getVideoTracks().forEach(t=>{ t.enabled = CALL.camOn; });
+  const hasVideo = CALL.localStream.getVideoTracks().length > 0;
+  if(CALL.camOn){
+    // Apagar cámara: se desactivan las pistas (los demás ven mi foto).
+    CALL.camOn = false;
+    CALL.localStream.getVideoTracks().forEach(t=>{ t.enabled = false; });
+    callTrackUpdate();
+    renderCallUi();
+    return;
+  }
+  if(hasVideo){
+    // La cámara ya existe (videollamada): solo se vuelve a encender.
+    CALL.camOn = true;
+    CALL.localStream.getVideoTracks().forEach(t=>{ t.enabled = true; });
+    callTrackUpdate();
+    renderCallUi();
+    return;
+  }
+  // Llamada de voz sin cámara: se pide la cámara y se pasa a video en vivo.
+  try{
+    const vs = await navigator.mediaDevices.getUserMedia({ video:true });
+    const track = vs.getVideoTracks()[0];
+    if(!track) throw new Error('sin cámara');
+    CALL.localStream.addTrack(track);
+    CALL.camOn = true;
+    // Se agrega la pista a cada conexión y se renegocia para que llegue.
+    for(const uid of Object.keys(CALL.peers||{})){
+      try{ CALL.peers[uid].addTrack(track, CALL.localStream); }catch(e){}
+      callOfferTo(uid);
+    }
+    callTrackUpdate();
+    toast('📷 Cámara encendida');
+  }catch(e){
+    toast('🚫 No diste permiso de cámara. Revisa los permisos del navegador.');
+  }
   renderCallUi();
 }
 /* ===== Aviso «hay llamada» dentro del chat + escucha al abrirlo ===== */
@@ -3680,9 +3767,10 @@ function updateCallBanner(){
   const convId = VIEW_ARG;
   if(VIEW==='chat' && convId && CALL_ACTIVE[convId] &&
      !(CALL && CALL.convId===convId)){
+    const voice = CALL_TYPES[convId]==='voice';
     b.innerHTML = '<div class="notice" style="display:flex;align-items:center;gap:10px;justify-content:space-between">'+
-      '<span>📹 Hay una videollamada en curso en este chat</span>'+
-      '<button class="small primary" onclick="joinCallBtn(\''+convId+'\')">📹 Unirse a la llamada</button></div>';
+      '<span>'+(voice ? '📞 Hay una llamada de voz en curso en este chat' : '📹 Hay una videollamada en curso en este chat')+'</span>'+
+      '<button class="small primary" onclick="joinCallBtn(\''+convId+'\')">'+(voice ? '📞' : '📹')+' Unirse a la llamada</button></div>';
   } else b.innerHTML = '';
 }
 function initChatCall(conv, eligible, title){
