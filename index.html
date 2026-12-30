@@ -144,7 +144,7 @@ nav.bottom button.navtap .navic::after{content:'';position:absolute;inset:-2px;b
 /* Foto propia en el botón Perfil de la barra inferior: llena el círculo
    .navic (redonda, con el mismo anillo 3D); si no hay foto queda el 👤. */
 nav.bottom .navic img.navavatar{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
-/* Fondos de chat personales: cuadrícula de miniaturas en Ajustes del chat */
+/* Fondo del chat compartido: cuadrícula de miniaturas en Ajustes del chat */
 .chatbggrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0}
 .chatbgthumb{position:relative;aspect-ratio:1/1;border-radius:12px;border:2px solid rgba(255,255,255,.18);cursor:pointer;background-color:#101014;box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 4px 10px rgba(0,0,0,.4);overflow:hidden}
 .chatbgthumb.on{border-color:#ff2b36;box-shadow:0 0 0 2px rgba(229,9,20,.55),0 0 14px rgba(229,9,20,.65)}
@@ -185,8 +185,25 @@ nav.bottom .nb{position:absolute;top:0;right:calc(50% - 27px);z-index:2;backgrou
 .ticketbanner{border:2px solid #d4a017;background:linear-gradient(145deg,rgba(84,62,8,.92),rgba(38,28,6,.92));border-radius:18px;padding:12px 14px;margin:10px 0;box-shadow:0 0 20px rgba(212,160,23,.35),inset 0 1px 0 rgba(255,225,150,.3)}
 .ticketclosed{text-align:center;font-weight:800;border:2px solid #d4a017!important;background:linear-gradient(160deg,rgba(84,62,8,.92),rgba(38,28,6,.94))!important}
 .chatsection{margin:18px 14px 2px;font-size:1.05rem}
-.clanline{color:#ff5961;font-size:.8rem;font-weight:700}
+.clanline{color:#ff5961;font-size:.64rem;font-weight:600;opacity:.88;letter-spacing:.02em}
 .flagmini{width:20px;height:20px;border-radius:7px;object-fit:cover;vertical-align:-4px;border:1px solid var(--silver)}
+/* Banderita rectangular del clan, justo antes del nombre del jugador (v45):
+   chica, no quita espacio ni visibilidad al nombre. Si el clan no tiene
+   imagen de bandera, sale una plaquita rectangular con su tag. */
+.clanflagbadge{display:inline-block;width:24px;height:16px;object-fit:cover;border-radius:3px;border:1px solid rgba(255,255,255,.45);vertical-align:-2px;margin-right:5px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.clanflagbadge.tag{width:auto;height:auto;padding:1px 5px;font-size:.56rem;font-weight:800;line-height:1.3;background:linear-gradient(145deg,#3d3d4e,#1d1d26);color:#ffd9dc;text-align:center;vertical-align:1px;letter-spacing:.04em}
+/* Mensajes y comentarios más finos (v45): los datos secundarios (fecha/hora,
+   nombre de quien manda y su clan, botón de reaccionar y conteos) se ven
+   MÁS CHICOS para que resalte el contenido del mensaje. No se quita nada. */
+.msg .name{font-size:.86rem}
+.msg .clanline{font-size:.6rem}
+.msg .msgdate{font-size:.66rem;opacity:.78}
+.msg .reactbar{margin-top:3px;gap:4px}
+.msg .reactbar button.small{padding:2px 8px;font-size:.68rem}
+.msg .reactbar .mut.small{font-size:.68rem}
+.commentrow .name{font-size:.88rem}
+.commentrow .clanline{font-size:.6rem}
+.commentrow .commentdate{font-size:.66rem;opacity:.78}
 .postimg{width:100%;max-height:520px;object-fit:cover;border-radius:20px;margin-top:10px;background:#000;box-shadow:0 12px 28px rgba(0,0,0,.55)}
 video.postimg{object-fit:contain}
 img.postimg{cursor:zoom-in}
@@ -753,120 +770,105 @@ function hideSplash(){
   sp.dataset.done = '1'; sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 650);
 }
-/* ===== FONDOS DE CHAT PERSONALES (solo para ti, en este dispositivo) =====
-   Además del fondo compartido del chat (conversations.bg_image_url, que
-   ven todos), cada usuario puede ponerse SU propio fondo en cada chat:
-   una imagen suya subida o uno de 10 mosaicos predeterminados hechos con
-   CSS/SVG (sin archivos externos). Se guarda SOLO en este dispositivo:
-   localStorage mo2_chatbg_<miId>_<convId> = {tipo:'preset'|'imagen', valor}.
-   Si hay fondo personal, en TU vista manda el tuyo sobre el compartido;
-   al quitarlo vuelve el compartido o el normal. Convive con el color de
-   tema del chat (--tc): no lo reemplaza. */
-function chatBgSvg(svg){ return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'; }
+/* ===== FONDO DEL CHAT COMPARTIDO (v45) =====
+   El fondo del chat vive en conversations.bg_image_url y lo ven TODOS
+   los del chat (ambos en un DM, todos en grupo y en clan). Su valor es:
+   una URL de imagen subida, el marcador 'preset:<id>' para uno de los
+   10 mosaicos predeterminados (CSS/SVG, sin archivos externos), o null
+   (sin fondo). CUALQUIER miembro del chat puede cambiar el fondo y el
+   color (theme_color) desde ⚙️ Ajustes del chat: la política RLS
+   conversations_update permite actualizar a cualquier miembro de la
+   conversación (ver fondos-compartidos-v45.sql). Antes (v43) existía un
+   fondo PERSONAL en localStorage: quedó eliminado para que no haya dos
+   sistemas peleando; las claves viejas mo2_chatbg_* simplemente ya no
+   se leen. El fondo convive con el color de tema (--tc): no lo reemplaza. */
+/* chatBgSvg: el data-URI va entre comillas SIMPLES y las comillas simples
+   del SVG se escapan como %27. Antes iba entre comillas DOBLES y las
+   miniaturas lo meten en un atributo style="..." de HTML: la comilla
+   interna cerraba el atributo y TODOS los presets SVG se veían negros
+   (solo se veían los de gradiente CSS, sin comillas). v45. */
+function chatBgSvg(svg){ return "url('data:image/svg+xml," + encodeURIComponent(svg).replace(/'/g,'%27') + "')"; }
 const CHAT_BG_PRESETS = [
-  { id:'carbono', name:'Carbono', size:'auto', img:'repeating-linear-gradient(45deg,#1d1d25 0 10px,#131318 10px 20px),repeating-linear-gradient(-45deg,#1d1d25 0 10px,#131318 10px 20px)' },
-  { id:'circuitos', name:'Circuitos neón', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#071018'/><path d='M10 10h40v30h50' fill='none' stroke='#22d3ee' stroke-width='2' opacity='.55'/><path d='M110 90H70V60H20' fill='none' stroke='#0ea5b7' stroke-width='2' opacity='.5'/><circle cx='10' cy='10' r='4' fill='#22d3ee'/><circle cx='100' cy='40' r='4' fill='#22d3ee'/><circle cx='20' cy='60' r='4' fill='#0ea5b7'/><circle cx='110' cy='90' r='4' fill='#0ea5b7'/></svg>") },
-  { id:'estrellas', name:'Estrellas', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#0a0f24'/><g fill='#e5e7eb'><circle cx='18' cy='22' r='1.8'/><circle cx='52' cy='10' r='1.2' opacity='.7'/><circle cx='86' cy='30' r='2'/><circle cx='108' cy='14' r='1.3' opacity='.8'/><circle cx='30' cy='58' r='1.4' opacity='.75'/><circle cx='70' cy='52' r='1.8'/><circle cx='100' cy='74' r='1.2' opacity='.7'/><circle cx='14' cy='92' r='1.6'/><circle cx='48' cy='88' r='1.2' opacity='.8'/><circle cx='88' cy='104' r='1.7'/><circle cx='64' cy='112' r='1.1' opacity='.7'/><circle cx='110' cy='52' r='1' opacity='.6'/></g></svg>") },
-  { id:'camuflaje', name:'Camuflaje', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#20261a'/><ellipse cx='28' cy='28' rx='27' ry='16' fill='#3a4a2a'/><ellipse cx='86' cy='54' rx='30' ry='18' fill='#4c5c33'/><ellipse cx='44' cy='96' rx='25' ry='14' fill='#2c3620'/><ellipse cx='106' cy='106' rx='19' ry='12' fill='#3a4a2a'/><ellipse cx='96' cy='8' rx='20' ry='10' fill='#2c3620'/></svg>") },
-  { id:'ondas', name:'Ondas', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#081426'/><path d='M0 28 Q30 8 60 28 T120 28' fill='none' stroke='#38bdf8' stroke-width='3' opacity='.6'/><path d='M0 72 Q30 52 60 72 T120 72' fill='none' stroke='#818cf8' stroke-width='3' opacity='.55'/><path d='M0 108 Q30 92 60 108 T120 108' fill='none' stroke='#22d3ee' stroke-width='2' opacity='.4'/></svg>") },
-  { id:'diamantes', name:'Diamantes', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#17101f'/><polygon points='60,14 92,60 60,106 28,60' fill='rgba(192,132,252,.13)' stroke='#c084fc' stroke-width='2'/><polygon points='60,36 76,60 60,84 44,60' fill='rgba(232,121,249,.12)' stroke='#e879f9' stroke-width='1.5'/></svg>") },
-  { id:'pixeles', name:'Píxeles gaming', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#101018'/><g opacity='.85'><rect x='8' y='8' width='12' height='12' fill='#e50914'/><rect x='34' y='20' width='12' height='12' fill='#22d3ee'/><rect x='62' y='8' width='12' height='12' fill='#facc15'/><rect x='92' y='26' width='12' height='12' fill='#a3e635'/><rect x='20' y='52' width='12' height='12' fill='#818cf8'/><rect x='52' y='66' width='12' height='12' fill='#e50914'/><rect x='84' y='58' width='12' height='12' fill='#22d3ee'/><rect x='102' y='88' width='12' height='12' fill='#f472b6'/><rect x='38' y='96' width='12' height='12' fill='#facc15'/><rect x='70' y='102' width='12' height='12' fill='#a3e635'/></g></svg>") },
-  { id:'hexagonos', name:'Hexágonos', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#121216'/><polygon points='60,24 91,42 91,78 60,96 29,78 29,42' fill='none' stroke='#8a8f98' stroke-width='2' opacity='.65'/><polygon points='0,0 18,0 0,14' fill='none' stroke='#e50914' stroke-width='2' opacity='.6'/><polygon points='120,120 102,120 120,106' fill='none' stroke='#e50914' stroke-width='2' opacity='.6'/></svg>") },
-  { id:'llamas', name:'Llamas suaves', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#170b06'/><path d='M60 110 C42 92 40 74 49 57 C51 68 56 73 60 73 C62 58 71 45 83 35 C81 53 93 63 93 82 C93 100 78 110 60 110 Z' fill='#f97316' opacity='.42'/><path d='M60 110 C50 100 48 90 54 80 C56 86 59 89 61 89 C63 79 68 71 75 65 C74 77 81 83 81 93 C81 103 72 110 60 110 Z' fill='#ef4444' opacity='.38'/></svg>") },
-  { id:'rejilla', name:'Rejilla retro', size:'auto', img:'repeating-linear-gradient(0deg,rgba(34,211,238,.30) 0 2px,transparent 2px 24px),repeating-linear-gradient(90deg,rgba(232,121,249,.26) 0 2px,transparent 2px 24px),linear-gradient(#0d0a1a,#0d0a1a)' }
+  { id:'carbono', name:'Carbono', size:'auto', img:'repeating-linear-gradient(45deg,#33333f 0 12px,#1b1b23 12px 24px),repeating-linear-gradient(-45deg,#2b2b36 0 12px,#17171e 12px 24px)' },
+  { id:'circuitos', name:'Circuitos neón', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#0a1c2c'/><path d='M8 12h42v30h58' fill='none' stroke='#22d3ee' stroke-width='3.5'/><path d='M112 92H72V58H18' fill='none' stroke='#e879f9' stroke-width='3.5'/><path d='M12 108V72h34' fill='none' stroke='#38bdf8' stroke-width='3'/><circle cx='8' cy='12' r='5.5' fill='#22d3ee'/><circle cx='108' cy='42' r='5.5' fill='#22d3ee'/><circle cx='18' cy='58' r='5.5' fill='#e879f9'/><circle cx='112' cy='92' r='5.5' fill='#e879f9'/><circle cx='46' cy='72' r='5' fill='#38bdf8'/></svg>") },
+  { id:'estrellas', name:'Estrellas', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#101a3d'/><g fill='#ffffff'><circle cx='18' cy='22' r='3'/><circle cx='52' cy='10' r='2.2'/><circle cx='86' cy='30' r='3.4'/><circle cx='108' cy='14' r='2.4'/><circle cx='30' cy='58' r='2.6'/><circle cx='70' cy='52' r='3.2'/><circle cx='100' cy='74' r='2.2'/><circle cx='14' cy='92' r='3'/><circle cx='48' cy='88' r='2.3'/><circle cx='88' cy='104' r='3.1'/><circle cx='64' cy='112' r='2'/></g><g fill='#facc15'><circle cx='40' cy='38' r='2.4'/><circle cx='96' cy='96' r='2.4'/></g><g fill='#22d3ee'><circle cx='110' cy='52' r='2.2'/><circle cx='24' cy='110' r='2.2'/></g><path d='M58 66l2.2 4.8 4.8 2.2-4.8 2.2L58 80l-2.2-4.8L51 73l4.8-2.2z' fill='#ffffff'/></svg>") },
+  { id:'camuflaje', name:'Camuflaje', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#39462c'/><ellipse cx='26' cy='26' rx='30' ry='18' fill='#5c7038'/><ellipse cx='88' cy='52' rx='33' ry='20' fill='#71894a'/><ellipse cx='42' cy='98' rx='28' ry='16' fill='#2c3a20'/><ellipse cx='108' cy='108' rx='21' ry='13' fill='#5c7038'/><ellipse cx='98' cy='6' rx='23' ry='11' fill='#7d9a55'/><ellipse cx='66' cy='80' rx='16' ry='10' fill='#86995c'/></svg>") },
+  { id:'ondas', name:'Ondas', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#0c2142'/><path d='M0 26 Q30 4 60 26 T120 26' fill='none' stroke='#38bdf8' stroke-width='5'/><path d='M0 62 Q30 40 60 62 T120 62' fill='none' stroke='#a78bfa' stroke-width='5'/><path d='M0 98 Q30 78 60 98 T120 98' fill='none' stroke='#f472b6' stroke-width='5'/></svg>") },
+  { id:'diamantes', name:'Diamantes', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#2a1845'/><polygon points='60,10 96,60 60,110 24,60' fill='rgba(192,132,252,.30)' stroke='#d8b4fe' stroke-width='3'/><polygon points='60,34 78,60 60,86 42,60' fill='rgba(232,121,249,.30)' stroke='#f0abfc' stroke-width='2'/><path d='M24 60h72M60 10l-14 50 14 50 14-50z' fill='none' stroke='#e9d5ff' stroke-width='1.4' opacity='.8'/></svg>") },
+  { id:'pixeles', name:'Píxeles gaming', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#16161f'/><rect x='6' y='6' width='17' height='17' fill='#ff2b36'/><rect x='36' y='18' width='17' height='17' fill='#22d3ee'/><rect x='66' y='6' width='17' height='17' fill='#facc15'/><rect x='94' y='24' width='17' height='17' fill='#a3e635'/><rect x='20' y='50' width='17' height='17' fill='#818cf8'/><rect x='52' y='64' width='17' height='17' fill='#ff2b36'/><rect x='84' y='56' width='17' height='17' fill='#22d3ee'/><rect x='100' y='88' width='17' height='17' fill='#f472b6'/><rect x='38' y='94' width='17' height='17' fill='#facc15'/><rect x='68' y='100' width='17' height='17' fill='#a3e635'/><rect x='6' y='84' width='17' height='17' fill='#e879f9'/></svg>") },
+  { id:'hexagonos', name:'Hexágonos', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#191c26'/><polygon points='60,18 96,39 96,81 60,102 24,81 24,39' fill='rgba(148,163,184,.10)' stroke='#d5dae3' stroke-width='3'/><polygon points='0,0 26,0 0,20' fill='none' stroke='#ff2b36' stroke-width='3'/><polygon points='120,120 94,120 120,100' fill='none' stroke='#ff2b36' stroke-width='3'/><polygon points='0,120 0,102 16,111' fill='none' stroke='#22d3ee' stroke-width='2.5'/><polygon points='120,0 120,18 104,9' fill='none' stroke='#22d3ee' stroke-width='2.5'/></svg>") },
+  { id:'llamas', name:'Llamas suaves', size:'120px', img:chatBgSvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='#260f04'/><path d='M60 112 C40 92 38 72 48 54 C51 66 56 72 60 72 C62 56 72 42 85 32 C82 52 95 62 95 83 C95 102 79 112 60 112 Z' fill='#f97316' opacity='.8'/><path d='M60 112 C49 101 47 89 54 78 C56 85 59 88 61 88 C63 77 69 68 77 62 C75 75 83 82 83 94 C83 105 72 112 60 112 Z' fill='#ef4444' opacity='.75'/><path d='M60 112 C54 105 53 98 57 91 C59 95 60 96 61 96 C62 89 66 84 70 80 C69 89 74 93 74 100 C74 107 68 112 60 112 Z' fill='#facc15' opacity='.85'/></svg>") },
+  { id:'rejilla', name:'Rejilla retro', size:'auto', img:'repeating-linear-gradient(0deg,rgba(34,211,238,.42) 0 2px,transparent 2px 24px),repeating-linear-gradient(90deg,rgba(232,121,249,.38) 0 2px,transparent 2px 24px),linear-gradient(#120c26,#120c26)' }
 ];
-function chatBgKey(convId){ return 'mo2_chatbg_' + (ME ? ME.id : 'anon') + '_' + convId; }
-function getMyChatBg(convId){
-  try{ const v = JSON.parse(localStorage.getItem(chatBgKey(convId)) || 'null');
-    return (v && v.tipo && v.valor) ? v : null; }catch(e){ return null; }
+/* CSS de fondo a partir del valor compartido: '' -> sin fondo,
+   'preset:<id>' -> mosaico, cualquier otra cosa -> URL de imagen. */
+function chatBgCssFromValue(v){
+  if(!v) return null;
+  if(String(v).indexOf('preset:') === 0){
+    const p = CHAT_BG_PRESETS.find(x=>x.id === String(v).slice(7));
+    if(!p) return null;
+    return { image:p.img, size:p.size || 'auto', repeat:'repeat', pos:'0 0' };
+  }
+  return { image:'url("' + String(v).replace(/"/g,'') + '")', size:'cover', repeat:'no-repeat', pos:'center' };
 }
-function chatBgCss(bg){
-  if(!bg) return null;
-  if(bg.tipo === 'imagen')
-    return { image:'url("' + String(bg.valor).replace(/"/g,'') + '")', size:'cover', repeat:'no-repeat', pos:'center' };
-  const p = CHAT_BG_PRESETS.find(x=>x.id === bg.valor);
-  if(!p) return null;
-  return { image:p.img, size:p.size || 'auto', repeat:'repeat', pos:'0 0' };
-}
-/* Aplica (o restaura) el fondo personal sobre el chat abierto. sharedUrl
-   es el fondo compartido del chat (conv.bg_image_url) para restaurarlo
-   al quitar el personal. La cabecera y las burbujas no se tocan. */
+/* Aplica el fondo COMPARTIDO (fondo principal del chat + área de
+   mensajes) con una capa oscura encima para que los mensajes se sigan
+   leyendo. sharedUrl = conv.bg_image_url (URL, 'preset:<id>' o null).
+   La cabecera y las burbujas no se tocan. */
 function applyChatBg(convId, sharedUrl){
   const layout = document.getElementById('chat-themed');
   const box = document.getElementById('chatbox');
   if(!layout || !box) return;
   if(sharedUrl !== undefined) box.dataset.sharedBg = sharedUrl || '';
-  const shared = box.dataset.sharedBg || '';
-  const mine = chatBgCss(getMyChatBg(convId));
+  const css = chatBgCssFromValue(box.dataset.sharedBg || '');
   [layout, box].forEach(el=>{
     el.style.backgroundImage = ''; el.style.backgroundSize = '';
     el.style.backgroundRepeat = ''; el.style.backgroundPosition = '';
   });
-  if(mine){
-    const overlay = 'linear-gradient(rgba(8,8,12,.62),rgba(8,8,12,.74))';
-    layout.style.backgroundImage = overlay + ',' + mine.image;
-    layout.style.backgroundSize = 'auto,' + mine.size;
-    layout.style.backgroundRepeat = 'repeat,' + mine.repeat;
-    layout.style.backgroundPosition = '0 0,' + mine.pos;
-    box.classList.remove('hasbg');
-    box.style.backgroundImage = overlay + ',' + mine.image;
-    box.style.backgroundSize = 'auto,' + mine.size;
-    box.style.backgroundRepeat = 'repeat,' + mine.repeat;
-    box.style.backgroundPosition = '0 0,' + mine.pos;
-  } else if(shared){
-    box.classList.add('hasbg');
-    box.style.backgroundImage = "linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.78)),url('" + shared + "')";
-  } else {
-    box.classList.remove('hasbg');
-  }
-}
-function markChatBgThumbs(convId){
-  const mine = getMyChatBg(convId);
-  document.querySelectorAll('#cs-chatbg-grid .chatbgthumb').forEach(el=>{
-    el.classList.toggle('on', !!mine && mine.tipo === 'preset' && mine.valor === el.dataset.preset);
+  box.classList.remove('hasbg');
+  if(!css) return;
+  const overlay = 'linear-gradient(rgba(8,8,12,.62),rgba(8,8,12,.74))';
+  [layout, box].forEach(el=>{
+    el.style.backgroundImage = overlay + ',' + css.image;
+    el.style.backgroundSize = 'auto,' + css.size;
+    el.style.backgroundRepeat = 'repeat,' + css.repeat;
+    el.style.backgroundPosition = '0 0,' + css.pos;
   });
-  const wrap = document.getElementById('cs-mychatbg-clear');
-  if(wrap) wrap.innerHTML = mine
-    ? '<button class="small" onclick="clearMyChatBg(\'' + convId + '\')">🗑️ Quitar mi fondo</button>' : '';
 }
-function setMyChatBg(convId, tipo, valor){
-  try{ localStorage.setItem(chatBgKey(convId), JSON.stringify({ tipo:tipo, valor:valor })); }catch(e){}
-  applyChatBg(convId);
-  markChatBgThumbs(convId);
-  toast('🎨 Fondo aplicado. Solo lo ves tú.');
+function markSharedBgThumbs(convId, value){
+  document.querySelectorAll('#cs-chatbg-grid .chatbgthumb').forEach(el=>{
+    el.classList.toggle('on', value === 'preset:' + el.dataset.preset);
+  });
+  const wrap = document.getElementById('cs-chatbg-clear');
+  if(wrap) wrap.innerHTML = value
+    ? '<button class="small" onclick="clearChatBg(\'' + convId + '\')">🗑️ Quitar fondo del chat</button>' : '';
 }
-async function uploadMyChatBg(convId, input){
-  const file = input.files && input.files[0];
-  input.value = '';
-  if(!file) return;
-  try{
-    const up = await uploadMedia(file, 1080);
-    setMyChatBg(convId, 'imagen', up.url);
-  }catch(e){ toast(e.message); }
+/* Elegir un mosaico: se guarda AL MOMENTO en la conversación y lo ven
+   todos los del chat (al entrar, recargar o refrescar su vista). */
+async function setSharedChatBgPreset(convId, presetId){
+  const value = 'preset:' + presetId;
+  const { error } = await sb.from('conversations').update({ bg_image_url:value }).eq('id', convId);
+  if(error) return toast(error.message);
+  applyChatBg(convId, value);
+  markSharedBgThumbs(convId, value);
+  toast('🎨 Fondo aplicado: lo ven todos los del chat.');
 }
-function clearMyChatBg(convId){
-  try{ localStorage.removeItem(chatBgKey(convId)); }catch(e){}
-  applyChatBg(convId);
-  markChatBgThumbs(convId);
-  toast('🖼️ Tu fondo se quitó.');
-}
-/* Sección «🎨 Fondo del chat» de Ajustes del chat: SOLO tu fondo personal
-   (el compartido de arriba es otra cosa y no se toca aquí). */
-function chatBgSectionHtml(convId){
-  const mine = getMyChatBg(convId);
+/* Sección «🎨 Fondo del chat» de Ajustes del chat: UNA sola, compartida.
+   Los mosaicos se aplican al tocarlos; la imagen se sube con el botón
+   «Subir imagen de fondo» de arriba y se guarda con Guardar. */
+function chatBgSectionHtml(conv){
+  const current = conv.bg_image_url || '';
   const thumbs = CHAT_BG_PRESETS.map(p=>
-    '<div class="chatbgthumb' + (mine && mine.tipo === 'preset' && mine.valor === p.id ? ' on' : '') +
+    '<div class="chatbgthumb' + (current === 'preset:' + p.id ? ' on' : '') +
     '" data-preset="' + p.id + '" title="' + esc(p.name) +
     '" style="background-image:' + p.img + ';background-size:' + (p.size === 'auto' ? 'cover' : '64px') +
-    ';background-repeat:repeat" onclick="setMyChatBg(\'' + convId + '\',\'preset\',\'' + p.id + '\')"><span>' +
+    ';background-repeat:repeat" onclick="setSharedChatBgPreset(\'' + conv.id + '\',\'' + p.id + '\')"><span>' +
     esc(p.name) + '</span></div>').join('');
-  return '<hr><label>🎨 Fondo del chat (solo para ti)</label>' +
-    '<p class="mut small" style="margin:2px 0">Este fondo solo lo ves tú, en este dispositivo; no cambia el de los demás. Puedes subir una imagen tuya o elegir un mosaico:</p>' +
+  return '<hr><label>🎨 Fondo del chat</label>' +
+    '<p class="mut small" style="margin:2px 0">Este fondo lo ven todos los del chat y cualquier miembro puede cambiarlo. Toca un mosaico para aplicarlo al momento, o sube una imagen con el botón de arriba y pulsa Guardar:</p>' +
     '<div class="chatbggrid" id="cs-chatbg-grid">' + thumbs + '</div>' +
-    '<label class="uploadbtn" for="cs-mychatbg">🖼️ Subir mi imagen de fondo</label>' +
-    '<input type="file" id="cs-mychatbg" class="hiddenfile" accept="image/*" onchange="uploadMyChatBg(\'' + convId + '\',this)">' +
-    ' <span id="cs-mychatbg-clear">' + (mine
-      ? '<button class="small" onclick="clearMyChatBg(\'' + convId + '\')">🗑️ Quitar mi fondo</button>' : '') + '</span>';
+    '<span id="cs-chatbg-clear">' + (current
+      ? '<button class="small" onclick="clearChatBg(\'' + conv.id + '\')">🗑️ Quitar fondo del chat</button>' : '') + '</span>';
 }
 function markRemoveBg(kind, btn){
   confirmAction('Se quitará esta imagen de fondo al guardar los cambios.', ()=>{
@@ -1411,14 +1413,24 @@ function clanOf(userId){
 function rankIcon(role){ return role==='leader'?'👑 ':role==='subchief'?'⭐ ':role==='member'?'🛡️ ':''; }
 function adminBadge(p){ return p&&p.is_super_admin?'<div><span class="adminbadge">💎 Administrador</span></div>':''; }
 function adminInsignia(p){ return p&&p.is_super_admin?'<span class="admin-insignia" title="Administrador">💎</span>':''; }
+/* Banderita RECTANGULAR chica del clan, justo antes del nombre del
+   jugador: la imagen de bandera del clan si tiene una registrada; si
+   no, una plaquita rectangular con su tag. Sin clan no sale nada. */
+function clanBadgeHtml(userId){
+  const co = clanOf(userId);
+  if(!co || !co.clan) return '';
+  const c = co.clan;
+  if(c.flag_url)
+    return '<img class="clanflagbadge" src="'+esc(c.flag_url)+'" alt="" title="'+esc(c.name)+' ['+esc(c.tag)+']">';
+  return '<span class="clanflagbadge tag" title="'+esc(c.name)+'">'+esc(c.tag)+'</span>';
+}
 function nameHtml(userId){
   const p = PROFILES[userId]; if(!p) return '<span class="name">Jugador</span>';
   const co = clanOf(userId);
   let h = adminBadge(p) + '<span class="name" onclick="openUser(\''+p.id+'\')">' +
-    adminInsignia(p) + (co?rankIcon(co.role):'') + esc(p.username) + '</span>';
+    adminInsignia(p) + (co?rankIcon(co.role):'') + clanBadgeHtml(userId) + esc(p.username) + '</span>';
   if(co && co.clan){
-    h += '<div class="clanline">' + (co.clan.flag_url?'<img class="flagmini" src="'+esc(co.clan.flag_url)+'"> ':'') +
-      esc(co.clan.name) + ' ['+esc(co.clan.tag)+']</div>';
+    h += '<div class="clanline">' + esc(co.clan.name) + ' ['+esc(co.clan.tag)+']</div>';
   }
   return h;
 }
@@ -2308,11 +2320,11 @@ function postHtml(post, reactions, comments, themeColor, commentReactions){
     '</div><div id="comments-'+post.id+'" class="hidden">' +
       comments.map(c=>{ CURRENT_COMMENTS[c.id]=c;
         const orig = c.reply_to_id ? comments.find(x=>x.id===c.reply_to_id) : null;
-        return '<div class="row" style="align-items:flex-start;margin-top:10px">'+avatarHtml(c.author_id)+
+        return '<div class="row commentrow" style="align-items:flex-start;margin-top:10px">'+avatarHtml(c.author_id)+
         '<div style="flex:1;min-width:0"><div>'+nameHtml(c.author_id)+'</div>' +
         (c.reply_to_id ? replyQuoteHtml(orig, orig&&orig.author_id, orig&&orig.body, null) : '') +
         '<div>'+linkify(c.body, c.mentions)+
-        ' <span class="mut small">'+fmtDate(c.created_at)+(c.edited_at?' '+t('edited'):'')+'</span></div>' +
+        ' <span class="mut small commentdate">'+fmtDate(c.created_at)+(c.edited_at?' '+t('edited'):'')+'</span></div>' +
         commentActionsHtml(post, c, (commentReactions||[]).filter(r=>r.comment_id===c.id)) +
         '</div></div>'; }).join('') +
       '<div id="reply-comment-'+post.id+'"></div>' +
@@ -3312,7 +3324,7 @@ function messageHtml(m, members, reactions){
           (CURRENT_MESSAGES[m.reply_to_id]||{}).body,
           CURRENT_MESSAGES[m.reply_to_id]) : '') +
         ((m.body && m.media_type!=='audio')?'<div>'+linkify(m.body, m.mentions)+'</div>':'') + mediaHtml(m) +
-        '<div class="mut small">'+fmtDate(m.created_at)+(m.edited_at?' '+t('edited'):'')+'</div>' +
+        '<div class="mut small msgdate">'+fmtDate(m.created_at)+(m.edited_at?' '+t('edited'):'')+'</div>' +
         reactionSummary(reactions.filter(r=>r.message_id===m.id),'message',m.id) +
         seenHtml +
         '</div>';
@@ -3401,7 +3413,7 @@ async function renderChat(convId, keepScroll){
     (ME.is_super_admin?'':'<div class="notice">📷 '+esc(TXT.videoOnly)+'</div>') +
     (mutedNote?'<div class="notice">🔇 '+esc(mutedNote)+'</div>':'') + ticketBanner + '</div>' +
     '<div id="call-banner"></div>' +
-    '<div class="chatbox'+(conv.bg_image_url?' hasbg':'')+'" id="chatbox" style="'+bgStyle(conv.bg_image_url)+'">' +
+    '<div class="chatbox'+(conv.bg_image_url && conv.bg_image_url.indexOf('preset:')!==0?' hasbg':'')+'" id="chatbox" style="'+(conv.bg_image_url && conv.bg_image_url.indexOf('preset:')===0 ? '' : bgStyle(conv.bg_image_url))+'">' +
     (messages||[]).map(m=>messageHtml(m, members, reactions)).join('') + '</div>' +
     '<div id="typing-ind" class="typingind hidden"></div>' +
     '<div id="rec-panel" class="recpanel hidden"><span class="recdot"></span>' +
@@ -3430,7 +3442,7 @@ async function renderChat(convId, keepScroll){
   if(prevDraft){ const cb=document.getElementById('chat-body'); if(cb) cb.value = prevDraft; }
   setupTyping(convId, conv.type);
   initChatCall(conv, callEligible, title);
-  applyChatBg(conv.id, conv.bg_image_url); // fondo personal (si tengo) o el compartido
+  applyChatBg(conv.id, conv.bg_image_url); // fondo compartido del chat (imagen o mosaico)
   const box = document.getElementById('chatbox');
   const stickBottom = !keepScroll || wasNearBottom;
   const scrollChat = ()=>{
@@ -3525,8 +3537,7 @@ async function chatSettingsForm(convId){
       : '') +
     '<label>Color del chat</label><input type="color" id="cs-color" value="'+esc(safeColor(conv.theme_color))+'" oninput="previewTheme(this,\'#cs-themed\');previewTheme(this,\'#chat-themed\')">' +
     '<label>Imagen de fondo del chat</label>' + uploadBtn('cs-bg','image/*','🖼️ Subir imagen de fondo') +
-    (conv.bg_image_url?'<button class="small" onclick="clearChatBg(\''+conv.id+'\')">🗑️ Quitar fondo del chat</button>':'') +
-    chatBgSectionHtml(conv.id) +
+    chatBgSectionHtml(conv) +
     (conv.type==='clan' && clanStaff
       ? '<hr><button style="width:100%" onclick="clanAdminForm(\''+conv.clan_id+'\')">⚙️ Ajustes del clan'+(clan?' '+esc(clan.name):'')+'</button>'
       : '') +
@@ -5248,9 +5259,8 @@ async function renderProfile(userId){
   let html = '<div class="themed"'+themeStyle(p.theme_color)+'>' +
     '<div class="card'+(p.bg_image_url?' hasbg':'')+'" style="position:relative;z-index:40;'+bgStyle(p.bg_image_url)+'"><div class="themebar"></div>' +
     '<div class="row" style="margin-top:12px">'+avatarHtml(p.id,true)+'<div>' +
-    adminBadge(p) + '<h2>'+adminInsignia(p)+(co?rankIcon(co.role):'')+esc(p.username)+'</h2>' +
-    (co&&co.clan?'<div class="clanline">'+(co.clan.flag_url?'<img class="flagmini" src="'+esc(co.clan.flag_url)+'"> ':'')+
-      esc(co.clan.name)+' ['+esc(co.clan.tag)+'] · '+co.role+'</div>':'') +
+    adminBadge(p) + '<h2>'+adminInsignia(p)+(co?rankIcon(co.role):'')+clanBadgeHtml(userId)+esc(p.username)+'</h2>' +
+    (co&&co.clan?'<div class="clanline">'+esc(co.clan.name)+' ['+esc(co.clan.tag)+'] · '+co.role+'</div>':'') +
     '<div class="mut">ID: '+esc(p.player_id)+' · '+esc(p.country)+'</div>' +
     '<div class="mut">🎮 '+esc(p.activity_status)+'</div>' + presenceLineHtml(p) +
     (p.status_text?'<p>'+esc(p.status_text)+'</p>':'') +
