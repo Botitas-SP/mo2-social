@@ -657,6 +657,12 @@ let VIEW_ARG = null;
 let UNREAD_MSGS = 0, UNREAD_NOTIFS = 0;
 let realtimeStarted = false;
 let presenceStarted = false, lastPresenceWrite = 0;
+/* v60: presencia a los 15 s. LAST_ACTIVITY_AT = último toque/clic/
+   deslizar/tecla (reloj local). PRESENCE_INACTIVE evita reescribir la
+   desconexión en cada ciclo. PRESENCE_TOKEN: access token en memoria
+   para poder escribir last_seen_at con fetch keepalive en pagehide
+   (al cerrar la app el cliente de Supabase ya no alcanza a responder). */
+let LAST_ACTIVITY_AT = Date.now(), PRESENCE_INACTIVE = false, PRESENCE_TOKEN = null;
 let PRESENCE_TOTAL = null, PRESENCE_ONLINE_IDS = null; // de la última consulta ligera
 let AUTH_ONLINE = null, authOnlineTimer = null; // contador antes de entrar (RPC pública)
 let CACHE_AT = 0, CACHE_PROMISE = null; // perfiles/clanes/amistades: TTL corto
@@ -1342,6 +1348,7 @@ async function logout(){
   }catch(e){}
   await unregisterPushRowOnly();
   try{ if(CALL) await endCall(true); }catch(e){}
+  clearSavedView(); // v60: al cerrar sesión no se restaura ninguna vista
   await sb.auth.signOut(); ME=null; PRESENCE_ONLINE_IDS=null; PRESENCE_TOTAL=null; UNREAD_NOTIFS=0; UNREAD_MSGS=0; updateAppBadge(0); renderAuth();
 }
 
@@ -1505,6 +1512,69 @@ async function finishSwitch(save){
   location.reload();
 }
 
+/* ===== RESTAURAR LA VISTA AL REFRESCAR (v60) =====
+   Antes, al actualizar/recargar la página la app siempre regresaba
+   al muro. Ahora cada cambio de pantalla (go() y el botón atrás
+   interno pasan por applyScreen) guarda {cuenta, vista, argumento}
+   en sessionStorage, y al arrancar con sesión válida se restaura
+   esa misma ventana: el chat abierto, Clanes, Ajustes, un perfil…
+   - sessionStorage (no localStorage): sobrevive al refresco de la
+     misma pestaña/app, pero no queda pegado al cerrar el navegador.
+   - Se guarda el id de la CUENTA: si en el mismo dispositivo se
+     cambia de cuenta (eso recarga la página), lo guardado de la
+     otra cuenta NO se restaura.
+   - Al cerrar sesión se borra (logout y evento SIGNED_OUT).
+   - Prioridad: el enlace de una notificación push (push_view /
+     push_target) se procesa DESPUÉS del arranque (handlePushDeepLink
+     en boot) y manda sobre la vista restaurada.
+   - Si lo guardado ya no existe o ya no se puede abrir (chat
+     borrado, ya no soy miembro, clan/perfil inexistente, vista de
+     admin sin ser admin), se cae al muro sin error. */
+const SAVED_VIEW_KEY = 'mo2_saved_view';
+const RESTORABLE_VIEWS = ['wall','messages','clans','friends','profile',
+  'settings','admin','chat','clan','user'];
+function saveCurrentView(){
+  if(!ME) return;
+  try{ sessionStorage.setItem(SAVED_VIEW_KEY, JSON.stringify(
+    { u:ME.id, view:VIEW, arg:VIEW_ARG || null })); }catch(e){}
+}
+function clearSavedView(){
+  try{ sessionStorage.removeItem(SAVED_VIEW_KEY); }catch(e){}
+}
+/* Deja VIEW/VIEW_ARG/NAV_STACK en la vista guardada si sigue siendo
+   abrible; si no, no toca nada (queda el muro por defecto). */
+async function restoreSavedView(){
+  let s = null;
+  try{ s = JSON.parse(sessionStorage.getItem(SAVED_VIEW_KEY) || 'null'); }catch(e){}
+  if(!s || s.u !== ME.id || RESTORABLE_VIEWS.indexOf(s.view) < 0) return false;
+  const view = s.view, arg = s.arg || null;
+  try{
+    if(view === 'admin' && !ME.is_super_admin) return false;
+    if(view === 'user' && (!arg || arg === ME.id || !PROFILES[arg])) return false;
+    if(view === 'clan' && (!arg || !CLANS[arg])) return false;
+    if(view === 'chat'){
+      if(!arg) return false;
+      const { data:conv } = await sb.from('conversations')
+        .select('id,type,clan_id').eq('id', arg).maybeSingle();
+      if(!conv) return false; // chat borrado (ej. ticket concluido)
+      let canOpen = !!ME.is_super_admin;
+      if(!canOpen && conv.type === 'clan' && conv.clan_id)
+        canOpen = (window.CLAN_MEMBERS || [])
+          .some(m => m.user_id === ME.id && m.clan_id === conv.clan_id);
+      if(!canOpen){
+        const { data:mem } = await sb.from('conversation_members')
+          .select('user_id').eq('conversation_id', arg).eq('user_id', ME.id)
+          .maybeSingle();
+        canOpen = !!mem;
+      }
+      if(!canOpen) return false;
+    }
+  }catch(e){ return false; }
+  VIEW = view; VIEW_ARG = arg;
+  NAV_STACK = [{ view, arg }]; // la restaurada es la raíz del botón atrás
+  return true;
+}
+
 /* ===== CARGA DE DATOS ===== */
 async function boot(){
   const { data:{ session } } = await sb.auth.getSession();
@@ -1516,6 +1586,7 @@ async function boot(){
     return toast('Tu cuenta está suspendida. Contacta al administrador @botitasof.');
   }
   ME = profile;
+  PRESENCE_TOKEN = session.access_token || null; // para el pagehide (v60)
   startPresence(); touchPresence(true);
   LANG = profile.language || LANG; localStorage.setItem('mo2_lang', LANG);
   sb.rpc('cleanup_expired').then(()=>{}, ()=>{}); // limpieza al entrar
@@ -1524,7 +1595,13 @@ async function boot(){
   refreshPresence();
   startRealtime();
   startCallInbox();
-  VIEW='wall'; renderApp();
+  /* v60: al refrescar la página se queda donde estaba (chat, Clanes,
+     Ajustes…), no regresa al muro. Si lo guardado ya no se puede
+     abrir, queda el muro. El deep link de push se procesa después
+     (handlePushDeepLink) y tiene prioridad sobre lo restaurado. */
+  VIEW = 'wall'; VIEW_ARG = null;
+  await restoreSavedView();
+  renderApp();
   syncPushSubscription();
   loadPushPrefs();
   handlePushDeepLink();
@@ -1597,21 +1674,43 @@ function nameHtml(userId){
   }
   return h;
 }
-/* ===== PRESENCIA EN LÍNEA =====
-   En línea = last_seen_at dentro del último minuto. Se actualiza al entrar,
-   al tocar/dar clic en la página (máx. 1 vez cada 25 s), con latido cada
-   30 s si la pestaña está visible y al volver a la pestaña. Si el usuario
-   sale, en 1 minuto se ve desconectado solo, sin cerrar sesión. */
-const ONLINE_WINDOW_MS = 60 * 1000;
+/* ===== PRESENCIA EN LÍNEA (regla v60: 15 segundos) =====
+   UNA sola regla para todo (punto de presencia, «En línea /
+   Desconectado hace…» en perfil, amigos y chats, y contadores):
+   - profiles.last_seen_at guarda el instante de la ÚLTIMA ACTIVIDAD
+     real del usuario (tocar, dar clic, deslizar o teclear).
+   - EN LÍNEA ⇔ la última actividad fue hace ≤ 15 s.
+   - DESCONECTADO: el «hace…» se cuenta desde esa última actividad,
+     así que al cumplirse los 15 s de inactividad ya aparece
+     «Desconectado · hace 15 s» y el contador sigue corriendo desde
+     ahí: los 15 s del margen YA van sumados, como pidió Miguel.
+   Cómo se mantiene last_seen_at al día:
+   - Latido cada 5 s SOLO si la pestaña está visible y hubo actividad
+     en los últimos 15 s (escribir en BD máx. 1 vez cada 5 s).
+   - Cada actividad (pointerdown/keydown/wheel/touchmove/scroll) mueve
+     LAST_ACTIVITY_AT y, si el usuario estaba marcado inactivo, lo
+     reactiva al instante.
+   - Vigilante cada 1 s: si pasan 15 s sin actividad, escribe la
+     desconexión UNA vez con last_seen_at = última actividad (no
+     «ahora»: el «hace» nace contando desde la actividad real).
+   - Al ocultar la pestaña o cerrar la app (visibilitychange a hidden
+     y pagehide) se escribe la misma desconexión de inmediato (en
+     pagehide con fetch keepalive, porque el cliente ya se va). */
+const ONLINE_WINDOW_MS = 15 * 1000;
+function selfIsActive(){
+  return document.visibilityState==='visible' &&
+    (Date.now() - LAST_ACTIVITY_AT) <= ONLINE_WINDOW_MS;
+}
 function isOnline(p){
   if(!p) return false;
-  if(ME && p.id===ME.id) return document.visibilityState==='visible';
-  if(PRESENCE_ONLINE_IDS) return PRESENCE_ONLINE_IDS.has(p.id);
+  if(ME && p.id===ME.id) return selfIsActive();
   if(!p.last_seen_at) return false;
   return (Date.now() - new Date(p.last_seen_at).getTime()) <= ONLINE_WINDOW_MS;
 }
 function agoText(d){
-  const mins = Math.max(1, Math.round((Date.now() - new Date(d).getTime()) / 60000));
+  const secs = Math.max(1, Math.floor((Date.now() - new Date(d).getTime()) / 1000));
+  if(secs < 60) return 'hace '+secs+' s';
+  const mins = Math.round(secs / 60);
   if(mins < 60) return 'hace '+mins+' min';
   const hrs = Math.round(mins/60);
   if(hrs < 24) return 'hace '+hrs+' h';
@@ -1631,12 +1730,20 @@ function onlineCounts(){
   let online, total;
   if(PRESENCE_ONLINE_IDS && PRESENCE_TOTAL!==null){
     total = PRESENCE_TOTAL;
-    online = PRESENCE_ONLINE_IDS.size;
+    /* El set trae los last_seen recientes de la última consulta, pero
+       la regla manda la hora: se recontabiliza con isOnline para que
+       quien cumplió los 15 s salga del contador sin esperar al
+       siguiente refresco de presencia. */
+    online = 0;
+    PRESENCE_ONLINE_IDS.forEach(id=>{
+      const p = PROFILES[id];
+      if(p ? isOnline(p) : id===ME.id ? selfIsActive() : true) online++;
+    });
   } else {
     total = all.length;
     online = all.filter(p=>isOnline(p)).length;
   }
-  if(ME && document.visibilityState==='visible' && online<1) online = 1;
+  if(ME && selfIsActive() && online<1) online = 1;
   if(total<online) total = online;
   return { online, total };
 }
@@ -1663,18 +1770,63 @@ function updatePresenceUI(){
     el.title = on ? 'En línea' : 'Desconectado';
   });
 }
-async function touchPresence(force){
-  if(!ME || document.visibilityState!=='visible') return;
-  const now = Date.now();
-  if(now - lastPresenceWrite < (force ? 5000 : 25000)) return;
-  lastPresenceWrite = now;
-  const iso = new Date(now).toISOString();
+/* Escribe last_seen_at = instante dado (ms). Devuelve true si la BD
+   aceptó la escritura; actualiza las copias locales. */
+async function writeLastSeen(ms){
+  if(!ME) return false;
+  const iso = new Date(ms).toISOString();
   const { error } = await sb.from('profiles').update({ last_seen_at:iso }).eq('id', ME.id);
-  if(error) return; // BD aún sin la columna: no romper nada
+  if(error) return false; // BD aún sin la columna: no romper nada
   ME.last_seen_at = iso;
   if(PROFILES[ME.id]) PROFILES[ME.id].last_seen_at = iso;
-  if(PRESENCE_ONLINE_IDS) PRESENCE_ONLINE_IDS.add(ME.id);
+  return true;
+}
+/* Latido de actividad: solo con la pestaña visible y actividad dentro
+   de los últimos 15 s; escribe máx. 1 vez cada 5 s (3 s si es forzado). */
+async function touchPresence(force){
+  if(!ME || !selfIsActive()) return;
+  const now = Date.now();
+  if(now - lastPresenceWrite < (force ? 3000 : 5000)) return;
+  lastPresenceWrite = now;
+  if(await writeLastSeen(now) && PRESENCE_ONLINE_IDS) PRESENCE_ONLINE_IDS.add(ME.id);
   updatePresenceUI();
+}
+/* Marca la desconexión UNA vez por periodo de inactividad/cierre:
+   last_seen_at queda en la ÚLTIMA ACTIVIDAD (no en «ahora»), para que
+   el «desconectado hace…» de los demás nazca en 15 s y corra desde la
+   actividad real. */
+async function writeDisconnect(){
+  if(!ME || PRESENCE_INACTIVE) return;
+  PRESENCE_INACTIVE = true;
+  await writeLastSeen(LAST_ACTIVITY_AT);
+  if(PRESENCE_ONLINE_IDS) PRESENCE_ONLINE_IDS.delete(ME.id);
+  updatePresenceUI();
+}
+/* Desconexión al cerrar la app: fetch con keepalive (sobrevive al
+   cierre de la pestaña/app, a diferencia de una llamada normal del
+   cliente). Si no hay token en memoria, cae al update normal. */
+function beaconDisconnect(){
+  if(!ME || PRESENCE_INACTIVE) return;
+  if(!PRESENCE_TOKEN){ writeDisconnect(); return; }
+  PRESENCE_INACTIVE = true;
+  try{
+    fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + ME.id, {
+      method: 'PATCH', keepalive: true,
+      headers: { 'apikey': SUPABASE_ANON_KEY,
+                 'Authorization': 'Bearer ' + PRESENCE_TOKEN,
+                 'Content-Type': 'application/json',
+                 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ last_seen_at: new Date(LAST_ACTIVITY_AT).toISOString() })
+    }).catch(()=>{});
+  }catch(e){}
+  if(PRESENCE_ONLINE_IDS) PRESENCE_ONLINE_IDS.delete(ME.id);
+  updatePresenceUI();
+}
+/* Toda actividad del usuario pasa por aquí: mueve la marca de última
+   actividad y, si estaba marcado desconectado, lo reactiva al momento. */
+function noteActivity(){
+  LAST_ACTIVITY_AT = Date.now();
+  if(PRESENCE_INACTIVE){ PRESENCE_INACTIVE = false; touchPresence(true); }
 }
 async function refreshPresence(){
   if(!ME) return;
@@ -1691,20 +1843,41 @@ async function refreshPresence(){
   });
   const row = stats.data && stats.data[0];
   PRESENCE_TOTAL = row ? row.total : Math.max(Object.keys(PROFILES).length, PRESENCE_ONLINE_IDS.size);
-  if(document.visibilityState==='visible') PRESENCE_ONLINE_IDS.add(ME.id);
+  if(selfIsActive()) PRESENCE_ONLINE_IDS.add(ME.id);
+  else PRESENCE_ONLINE_IDS.delete(ME.id);
   updatePresenceUI();
 }
 function startPresence(){
   if(presenceStarted) return;
   presenceStarted = true;
-  document.addEventListener('pointerdown', ()=>touchPresence(false), { passive:true });
-  document.addEventListener('keydown', ()=>touchPresence(false));
+  LAST_ACTIVITY_AT = Date.now();
+  /* Actividad real: tocar, dar clic, deslizar (touchmove/scroll/wheel)
+     o teclear. Todo mueve LAST_ACTIVITY_AT vía noteActivity(). */
+  ['pointerdown','keydown','wheel','touchmove'].forEach(ev=>
+    document.addEventListener(ev, ()=>{ noteActivity(); touchPresence(false); }, { passive:true }));
+  window.addEventListener('scroll', ()=>{ noteActivity(); touchPresence(false); }, { passive:true });
   document.addEventListener('visibilitychange', ()=>{
-    if(document.visibilityState==='visible'){ touchPresence(true); refreshPresence(); }
-    else updatePresenceUI();
+    if(document.visibilityState==='visible'){
+      LAST_ACTIVITY_AT = Date.now(); // volver a la app = estar presente
+      PRESENCE_INACTIVE = false;
+      touchPresence(true); refreshPresence();
+    } else beaconDisconnect(); // app en segundo plano/cerrada: desconexión escrita ya
   });
-  setInterval(()=>{ if(document.visibilityState==='visible') touchPresence(false); }, 30000);
-  setInterval(()=>refreshPresence(), 30000);
+  window.addEventListener('pagehide', beaconDisconnect);
+  /* Latido cada 5 s: solo escribe si sigo activo (visible + actividad
+     dentro de los 15 s); si no, no escribe nada. */
+  setInterval(()=>touchPresence(false), 5000);
+  /* Vigilante de inactividad (1 s): a los 15 s sin actividad escribe
+     la desconexión una sola vez. */
+  setInterval(()=>{
+    if(ME && !PRESENCE_INACTIVE && document.visibilityState==='visible' &&
+       Date.now() - LAST_ACTIVITY_AT > ONLINE_WINDOW_MS) writeDisconnect();
+  }, 1000);
+  /* La UI de presencia se reevalúa cada 5 s para que el «desconectado
+     hace…» y los puntos cambien solos al cumplirse los 15 s, sin
+     esperar al siguiente refresco de datos. */
+  setInterval(()=>{ if(ME) updatePresenceUI(); }, 5000);
+  setInterval(()=>refreshPresence(), 15000);
 }
 function avatarHtml(userId, big){
   const p = PROFILES[userId];
@@ -2225,7 +2398,7 @@ function renderNav(){
 function go(view, arg){ NAV_TAP_VIEW=view; NAV_TAP_AT=Date.now(); NAV_TAP_USED=false; navPushScreen(view, arg||null); applyScreen(view, arg||null); }
 /* Aplica una pantalla SIN tocar la pila de navegación interna: lo usa
    go() (que sí registra) y el botón atrás (que ya desapiló). */
-function applyScreen(view, arg){ if(view!=='chat') teardownTyping(); VIEW=view; VIEW_ARG=arg||null; renderApp(); window.scrollTo(0,0); }
+function applyScreen(view, arg){ if(view!=='chat') teardownTyping(); VIEW=view; VIEW_ARG=arg||null; saveCurrentView(); renderApp(); window.scrollTo(0,0); }
 /* ===== BOTÓN ATRÁS DEL CELULAR (historial interno) =====
    Problema: la app es una sola página; sin historial propio, el botón
    atrás de Android salía de la app aunque hubiera un chat, un perfil o
@@ -6954,7 +7127,10 @@ function setSnowEnabled(on){
 if(snowEnabled()) Snow.start();
 
 /* ===== ARRANQUE ===== */
-sb.auth.onAuthStateChange((event)=>{ if(event==='SIGNED_OUT'){ ME=null; } });
+sb.auth.onAuthStateChange((event, session)=>{
+  if(session && session.access_token) PRESENCE_TOKEN = session.access_token;
+  if(event==='SIGNED_OUT'){ ME=null; PRESENCE_TOKEN=null; clearSavedView(); }
+});
 setTimeout(hideSplash, 12000); // respaldo: el splash nunca se queda pegado
 boot();
 </script>
