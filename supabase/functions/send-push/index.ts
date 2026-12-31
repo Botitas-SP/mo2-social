@@ -13,6 +13,9 @@
 //
 // Despliegue: supabase functions deploy send-push --no-verify-jwt
 // (la autenticación es el header x-push-secret, no un JWT de usuario).
+// v61: sin SQL nuevo — la foto de chat se resuelve aquí con service
+// role desde public.messages; el trigger trg_notify_push no cambia.
+// Hay que publicar también el sw.js nuevo (sin image de respaldo).
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -21,6 +24,44 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+// v61: ¿cuál foto de chat corresponde a este aviso de mensaje?
+// Recibe las últimas fotos (messages.media_url) de ESA conversación
+// mandadas por el actor y devuelve la URL de la que corresponde al
+// mensaje que originó la notificación, o null si ninguna calza:
+//  - ventana de tiempo: el frontend inserta el mensaje y enseguida la
+//    notificación, así que la foto debe ser de ese momento (de 3 min
+//    antes a 10 s después de la fecha del aviso);
+//  - el texto debe coincidir: el cuerpo del aviso es la vista previa
+//    del mensaje (sus primeros 120 caracteres; '' si la foto no lleva
+//    texto). En 'message_reply' el aviso de una foto sin texto puede
+//    venir como '' o como la etiqueta '📷 Foto'.
+// Así un mensaje de SOLO TEXTO nunca arrastra una foto anterior del
+// mismo chat, y una foto sin texto sí se encuentra.
+function pickChatPhotoImage(
+  rows: Array<Record<string, unknown>>,
+  notifBody: string,
+  notifType: string,
+  notifAtMs: number,
+): string | null {
+  for (const r of rows) {
+    const url = typeof r.media_url === "string" ? r.media_url : "";
+    if (!url.startsWith("https://")) continue;
+    const msgAt = typeof r.created_at === "string"
+      ? Date.parse(r.created_at)
+      : NaN;
+    if (Number.isFinite(notifAtMs) && Number.isFinite(msgAt)) {
+      if (msgAt < notifAtMs - 180_000 || msgAt > notifAtMs + 10_000) continue;
+    }
+    const preview = (typeof r.body === "string" ? r.body : "").slice(0, 120);
+    const matches = notifType === "message_reply"
+      ? (preview === notifBody ||
+        (notifBody === "📷 Foto" && preview === ""))
+      : preview === notifBody;
+    if (matches) return url;
+  }
+  return null;
+}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -78,14 +119,55 @@ Deno.serve(async (req) => {
   // de tipos conserva su tag único por notificación.
   const isMsg = (n.type === "message" || n.type === "message_reply") &&
     typeof n.target_id === "string" && n.target_id !== "";
+  const rawBody = typeof n.body === "string" ? n.body : "";
+  let bodyText = rawBody.slice(0, 180);
+
+  // v61: imagen grande SOLO cuando el aviso es de un mensaje de chat
+  // CON FOTO: se busca esa foto en public.messages (service role) y se
+  // manda como `image`. En todos los demás casos NO se manda `image`:
+  // al desplegar la notificación en Android se ve solo el texto del
+  // mensaje, sin la imagen grande del logo (eso era el diseño v59).
+  // El icono pequeño (logo) se queda como está. Cualquier fallo de la
+  // búsqueda se traga: el push sale igual, solo que sin imagen.
+  // No hace falta SQL nuevo: el trigger ya manda la fila completa de
+  // notifications (type, actor_id, target_view, target_id=conversación,
+  // body, created_at) y la foto se resuelve aquí.
+  let image: string | undefined;
+  if (isMsg && view === "chat" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+        .test(target) &&
+      typeof n.actor_id === "string" && n.actor_id) {
+    try {
+      const { data: rows } = await supabase
+        .from("messages")
+        .select("body, media_url, created_at")
+        .eq("conversation_id", target)
+        .eq("sender_id", n.actor_id)
+        .eq("media_type", "image")
+        .not("media_url", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(5);
+      const found = pickChatPhotoImage(
+        (rows ?? []) as Array<Record<string, unknown>>,
+        rawBody,
+        String(n.type),
+        typeof n.created_at === "string" ? Date.parse(n.created_at) : NaN,
+      );
+      if (found) {
+        image = found;
+        // Foto sin texto: que el aviso diga algo junto a la imagen.
+        if (!bodyText) bodyText = "📷 Foto";
+      }
+    } catch { /* sin imagen: el push sale solo con texto */ }
+  }
+
   const body = JSON.stringify({
     title: typeof n.title === "string" && n.title ? n.title : "MO2 Social",
-    body: typeof n.body === "string" ? n.body.slice(0, 180) : "",
-    // v59: diseño con logo — el SW los usa como icono de la
-    // notificación e imagen grande al desplegarla en Android.
-    // Si el SW no los recibiera, usa las mismas URL como respaldo.
+    body: bodyText,
     icon: appUrl + "icon-192.png",
-    image: appUrl + "icon-512.png",
+    // Solo presente si es foto de chat (ver arriba); si no, la llave
+    // ni siquiera va en el payload y el SW no pone imagen grande.
+    ...(image ? { image } : {}),
     url,
     view,
     target,

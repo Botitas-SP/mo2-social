@@ -1,7 +1,7 @@
 /* MO2 Social — service worker básico (PWA instalable).
    HTML: network-first para no quedarse con una versión vieja.
    Estáticos propios: cache-first. Supabase/externos: solo red. */
-const CACHE = 'mo2-social-v4';
+const CACHE = 'mo2-social-v5';
 const PRECACHE = [
   './',
   'index.html',
@@ -111,11 +111,13 @@ async function swBadgeBump(){
   return total;
 }
 
-/* Diseño de la notificación (v59): logo de la app como icono e imagen
-   grande de marca. send-push manda icon/image en el payload; si no
-   vinieran, se usan estas URL absolutas del sitio publicado. */
+/* Diseño de la notificación: logo de la app como icono pequeño.
+   Imagen grande (v61): SOLO si send-push la manda en el payload, y eso
+   solo pasa cuando el aviso es de un mensaje de chat con foto (manda
+   la URL de ESA foto). Sin image en el payload NO se pone ninguna:
+   al desplegar la notificación se ve solo el texto del mensaje, sin
+   la imagen grande del logo que ponía v59 como respaldo. */
 const PUSH_ICON = 'https://botitas-sp.github.io/mo2-social/icon-192.png';
-const PUSH_IMAGE = 'https://botitas-sp.github.io/mo2-social/icon-512.png';
 
 self.addEventListener('push', event => {
   let data = {};
@@ -126,7 +128,6 @@ self.addEventListener('push', event => {
     body: data.body || '',
     icon: data.icon || PUSH_ICON,
     badge: PUSH_ICON,
-    image: data.image || PUSH_IMAGE,
     tag: data.tag || 'mo2-social',
     renotify: true,
     vibrate: [120, 60, 120],
@@ -136,6 +137,9 @@ self.addEventListener('push', event => {
       target: data.target || ''
     }
   };
+  // Imagen grande solo si el payload trae una URL válida (foto de chat)
+  if (typeof data.image === 'string' && data.image.startsWith('https://'))
+    options.image = data.image;
   event.waitUntil((async () => {
     await swBadgeBump(); // +1 en el icono instalado antes de mostrar el aviso
     await self.registration.showNotification(title, options);
