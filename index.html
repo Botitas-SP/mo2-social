@@ -4056,11 +4056,16 @@ async function renderMessages(){
   // borrado; si llega uno nuevo, reaparece (y al abrirlo solo veo lo nuevo).
   await loadClearedForConversations(convIds);
   let lastMsgAt = {};
-  if(convIds.some(id=>CLEARED_CHATS[id])){
+  {
     const { data:lms } = await sb.from('messages').select('conversation_id,created_at')
-      .in('conversation_id', convIds).order('created_at',{ascending:false}).limit(2000);
+      .in('conversation_id', convIds).order('created_at',{ascending:false}).limit(3000);
     (lms||[]).forEach(r=>{ if(!lastMsgAt[r.conversation_id]) lastMsgAt[r.conversation_id] = r.created_at; });
   }
+  /* v71 (pedido de Miguel): en Mensajes, hasta arriba queda el chat
+     con el mensaje MÁS reciente (la persona que te escribió último),
+     como en WhatsApp; el resto baja en ese mismo orden. */
+  convs.sort((a,b)=> String(lastMsgAt[b.id]||b.created_at||'')
+    .localeCompare(String(lastMsgAt[a.id]||a.created_at||'')));
   // En lote (sin consultas por chat): miembros de todos + no leídos por chat.
   const [allMembersRes, unreadRes] = await Promise.all([
     convIds.length
