@@ -20,6 +20,15 @@ create table if not exists public.clans (
   created_at timestamptz not null default now()
 );
 create unique index if not exists clans_tag_unique on public.clans (lower(tag)) where status <> 'rejected';
+-- v54: nombre de clan único normalizado (sin mayúsculas/acentos/espacios extra),
+-- igual que normClanName() en el frontend. Ver clanes-nombre-unico-v54.sql.
+create unique index if not exists clans_name_norm_unique on public.clans (
+  btrim(regexp_replace(
+    translate(lower(name),
+      'áàâäãåéèêëíìîïóòôöõúùûüýÿñç',
+      'aaaaaaeeeeiiiiooooouuuuyync'),
+    '\s+', ' ', 'g'))
+) where status <> 'rejected';
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -34,6 +43,7 @@ create table if not exists public.profiles (
   bg_image_url text,
   page_bg_image_url text,
   story_privacy text not null default 'public' check (story_privacy in ('public','friends','clan')),
+  posts_privacy text not null default 'public' check (posts_privacy in ('public','friends')),
   last_seen_at timestamptz,
   profile_likes_count bigint not null default 0,
   is_super_admin boolean not null default false,
@@ -82,6 +92,8 @@ create table if not exists public.posts (
   vis_clan boolean not null default false,
   pinned boolean not null default false,
   is_notice boolean not null default false,
+  -- v50: desaparición programada (1–24 h); null = limpieza normal
+  timer_hours int check (timer_hours is null or (timer_hours >= 1 and timer_hours <= 24)),
   edited_at timestamptz,
   expires_at timestamptz,
   created_at timestamptz not null default now()
@@ -346,13 +358,13 @@ grant execute on function public.player_id_exists(text) to anon, authenticated;
 
 -- Contador público de usuarios en línea / registrados (pantalla de
 -- inicio de sesión y registro, antes de entrar): solo números, sin datos
--- personales. En línea = actividad en el último minuto.
+-- personales. En línea = actividad en los últimos 15 segundos (v60).
 create or replace function public.online_stats()
 returns table (en_linea integer, total integer)
 language sql stable security definer set search_path = public as $$
   select
     (select count(*)::integer from public.profiles
-      where last_seen_at > now() - interval '1 minute'),
+      where last_seen_at > now() - interval '15 seconds'),
     (select count(*)::integer from public.profiles);
 $$;
 grant execute on function public.online_stats() to anon, authenticated;
@@ -504,7 +516,11 @@ create trigger on_auth_user_created after insert on auth.users
 create or replace function public.set_post_expiry()
 returns trigger language plpgsql as $$
 begin
-  if new.is_notice or new.pinned then
+  if new.timer_hours is not null then
+    -- v50: con temporizador manda el temporizador, aunque sea aviso/fijada
+    new.expires_at := coalesce(new.expires_at,
+                               now() + make_interval(hours => new.timer_hours));
+  elsif new.is_notice or new.pinned then
     new.expires_at := null;
   elsif new.expires_at is null then
     if new.scope = 'profile' then new.expires_at := now() + interval '14 days';
@@ -837,6 +853,11 @@ create policy conversations_insert on public.conversations for insert to authent
 drop policy if exists conversations_update on public.conversations;
 create policy conversations_update on public.conversations for update to authenticated
   using (public.is_super_admin() or public.is_conv_member(id));
+-- v44: borrar conversaciones (flujo de tickets: rechazar/concluir borra
+-- el chat para ambos; mensajes y miembros caen en cascada). Solo admin.
+drop policy if exists conversations_delete on public.conversations;
+create policy conversations_delete on public.conversations for delete to authenticated
+  using (public.is_super_admin());
 
 drop policy if exists conv_members_read on public.conversation_members;
 create policy conv_members_read on public.conversation_members for select to authenticated
@@ -1642,3 +1663,348 @@ begin
   return query select true, v_total, 0;
 end $$;
 grant execute on function public.like_profile(uuid) to authenticated;
+
+-- ===== v48: «Eliminar para mí» en los mensajes (ver ocultar-mensajes-v48.sql) =====
+-- Borrado estilo WhatsApp: además de «Eliminar para todos» (el delete de
+-- siempre), cada usuario puede OCULTAR un mensaje solo para sí mismo.
+-- El mensaje no se borra: se guarda una fila aquí y la app deja de
+-- mostrárselo a ese usuario. Los demás lo siguen viendo normal.
+create table if not exists public.message_hidden (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  message_id uuid not null references public.messages(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, message_id)
+);
+create index if not exists message_hidden_msg_idx
+  on public.message_hidden (message_id);
+alter table public.message_hidden enable row level security;
+-- RLS: cada quien solo ve / crea / borra SUS propias filas.
+drop policy if exists message_hidden_read_own on public.message_hidden;
+create policy message_hidden_read_own on public.message_hidden
+  for select to authenticated
+  using (user_id = auth.uid());
+drop policy if exists message_hidden_insert_own on public.message_hidden;
+create policy message_hidden_insert_own on public.message_hidden
+  for insert to authenticated
+  with check (user_id = auth.uid());
+drop policy if exists message_hidden_delete_own on public.message_hidden;
+create policy message_hidden_delete_own on public.message_hidden
+  for delete to authenticated
+  using (user_id = auth.uid());
+grant select, insert, delete on public.message_hidden to authenticated;
+
+-- ===== v52: «Borrar chat completo» solo para mí (ver borrar-chat-v52.sql) =====
+-- No borra ningún mensaje: guarda el momento en que YO borré el chat
+-- (cleared_at) y la app deja de mostrarme los mensajes anteriores o
+-- iguales a ese momento. Los demás siguen viendo el chat completo, y
+-- si llega un mensaje nuevo el chat reaparece para mí solo con lo nuevo.
+create table if not exists public.conversation_cleared (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  cleared_at timestamptz not null default now(),
+  primary key (user_id, conversation_id)
+);
+create index if not exists conversation_cleared_conv_idx
+  on public.conversation_cleared (conversation_id);
+alter table public.conversation_cleared enable row level security;
+-- RLS: cada quien solo ve / crea / actualiza / borra SUS propias filas.
+drop policy if exists conversation_cleared_read_own on public.conversation_cleared;
+create policy conversation_cleared_read_own on public.conversation_cleared
+  for select to authenticated
+  using (user_id = auth.uid());
+drop policy if exists conversation_cleared_insert_own on public.conversation_cleared;
+create policy conversation_cleared_insert_own on public.conversation_cleared
+  for insert to authenticated
+  with check (user_id = auth.uid());
+drop policy if exists conversation_cleared_update_own on public.conversation_cleared;
+create policy conversation_cleared_update_own on public.conversation_cleared
+  for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+drop policy if exists conversation_cleared_delete_own on public.conversation_cleared;
+create policy conversation_cleared_delete_own on public.conversation_cleared
+  for delete to authenticated
+  using (user_id = auth.uid());
+grant select, insert, update, delete on public.conversation_cleared to authenticated;
+
+-- ============================================================
+-- v57: notificaciones de mensajes sin duplicar (ver
+-- notificaciones-sin-duplicar-v57.sql para la explicación
+-- completa). Al insertar una notificación de mensaje se borran
+-- las anteriores NO LEÍDAS del mismo destinatario, tipo y
+-- conversación: queda solo la última. SECURITY DEFINER porque
+-- quien inserta es el remitente y las filas a borrar son del
+-- destinatario (la RLS de borrado solo permite las propias).
+-- ============================================================
+create or replace function public.dedupe_message_notifications()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.type in ('message','message_reply') and new.target_id is not null then
+    delete from public.notifications n
+     where n.user_id = new.user_id
+       and n.type = new.type
+       and n.target_id = new.target_id
+       and n.is_read = false;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists trg_dedupe_message_notifications on public.notifications;
+create trigger trg_dedupe_message_notifications
+  before insert on public.notifications
+  for each row execute function public.dedupe_message_notifications();
+create index if not exists notifications_msg_dedupe_idx
+  on public.notifications (user_id, type, target_id)
+  where is_read = false;
+
+
+-- ============================================================
+-- v66: invitar integrantes al clan (solo líder/subjefes).
+-- Contenido idéntico a clan-invitar-v66.sql (archivo suelto).
+-- ============================================================
+-- MO2 Social — Clan v66: INVITAR integrantes al clan, solo líder y
+-- sublíderes de ESE clan. Idempotente. No borra datos.
+--
+-- Diseño (consistente con alianzas v27):
+--  * Ni siquiera el Super Admin puede invitar si no es líder/subjefe
+--    de ese clan: la validación de staff se hace EN EL SERVIDOR con
+--    public.is_clan_staff() dentro de la RPC (no solo en el frontend).
+--  * Tabla propia public.clan_invites (no se reutiliza clan_members
+--    'pending', que es para SOLICITUDES de ingreso del propio jugador;
+--    una invitación es al revés: la manda el staff y la responde el
+--    invitado).
+--  * Sin duplicadas: índice único parcial (clan_id, invited_id)
+--    donde status='pending' + chequeo previo en la RPC.
+--  * Todo el flujo va por RPCs SECURITY DEFINER; la tabla no tiene
+--    políticas de INSERT/UPDATE/DELETE para clientes.
+--  * Notificaciones: al invitar -> al invitado, tipo 'clan_invite'
+--    (target_view='clan_invite', target_id = id de la invitación),
+--    creada DENTRO de la RPC para que salga también el push
+--    (trg_notify_push) con categoría 'clan'. Al aceptar -> al staff
+--    del clan, tipo 'clan_invite_accepted'. Al rechazar -> a quien
+--    invitó, tipo 'clan_invite_rejected'.
+-- Orden: ejecutar este SQL y DESPUÉS publicar el frontend v66.
+-- Sin este SQL el frontend degrada: el botón «Invitar» avisa que la
+-- función aún no está disponible y no rompe nada.
+
+-- ===== Tabla de invitaciones =====
+create table if not exists public.clan_invites (
+  id uuid primary key default gen_random_uuid(),
+  clan_id uuid not null references public.clans(id) on delete cascade,
+  invited_id uuid not null references public.profiles(id) on delete cascade,
+  invited_by uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending'
+    check (status in ('pending','accepted','rejected')),
+  created_at timestamptz not null default now(),
+  responded_at timestamptz,
+  check (invited_id <> invited_by)
+);
+create index if not exists clan_invites_invited_idx
+  on public.clan_invites (invited_id, status, created_at desc);
+create index if not exists clan_invites_clan_idx
+  on public.clan_invites (clan_id, status, created_at desc);
+-- Una sola invitación pendiente por jugador y clan.
+create unique index if not exists clan_invites_one_pending
+  on public.clan_invites (clan_id, invited_id) where status = 'pending';
+
+alter table public.clan_invites enable row level security;
+-- Lectura: el invitado ve las suyas; quien invitó ve las que mandó;
+-- el staff del clan ve las de su clan. Sin políticas de escritura:
+-- todo pasa por las RPCs SECURITY DEFINER de abajo.
+drop policy if exists clan_invites_read on public.clan_invites;
+create policy clan_invites_read on public.clan_invites
+  for select to authenticated
+  using (invited_id = auth.uid()
+         or invited_by = auth.uid()
+         or public.is_clan_staff(clan_id));
+
+-- Tiempo real (guardado, como en v63): por si el cliente la escucha.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+                      where pubname = 'supabase_realtime'
+                        and schemaname = 'public'
+                        and tablename = 'clan_invites') then
+    alter publication supabase_realtime add table public.clan_invites;
+  end if;
+end $$;
+
+-- ===== Invitar (solo staff del clan, validado en servidor) =====
+create or replace function public.invite_to_clan(p_clan uuid, p_user uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_me uuid := auth.uid();
+  v_clan public.clans%rowtype;
+  v_target public.profiles%rowtype;
+  v_invite uuid;
+begin
+  if v_me is null then raise exception 'Inicia sesión.'; end if;
+  -- SOLO líder/subjefes de ESE clan (is_clan_staff NO incluye al
+  -- Super Admin por ser admin: igual que las alianzas en v27).
+  if not public.is_clan_staff(p_clan) then
+    raise exception 'No puedes invitar a este clan. Solo el líder y los subjefes de este clan pueden hacerlo.';
+  end if;
+  select * into v_clan from public.clans where id = p_clan;
+  if v_clan.id is null or v_clan.status <> 'approved' then
+    raise exception 'Este clan no está disponible.';
+  end if;
+  if p_user = v_me then
+    raise exception 'No puedes invitarte a ti mismo.';
+  end if;
+  select * into v_target from public.profiles where id = p_user;
+  if v_target.id is null then raise exception 'Ese jugador no existe.'; end if;
+
+  if exists (select 1 from public.clan_members
+              where clan_id = p_clan and user_id = p_user
+                and status = 'accepted') then
+    raise exception 'Ese jugador ya es miembro de este clan.';
+  end if;
+  if exists (select 1 from public.clan_members
+              where clan_id = p_clan and user_id = p_user
+                and status = 'pending') then
+    raise exception 'Ese jugador ya pidió unirse a este clan. Revisa las solicitudes de ingreso en los ajustes del clan.';
+  end if;
+
+  -- Sin duplicadas: si ya hay una pendiente, se devuelve tal cual.
+  select id into v_invite from public.clan_invites
+   where clan_id = p_clan and invited_id = p_user and status = 'pending';
+  if v_invite is not null then
+    return jsonb_build_object('ok', true, 'already', true,
+                              'invite_id', v_invite);
+  end if;
+
+  insert into public.clan_invites (clan_id, invited_id, invited_by)
+  values (p_clan, p_user, v_me)
+  returning id into v_invite;
+
+  -- Aviso al invitado (dentro de la RPC: también dispara el push).
+  insert into public.notifications
+    (user_id, actor_id, type, title, body, target_view, target_id)
+  values
+    (p_user, v_me, 'clan_invite',
+     (select username from public.profiles where id = v_me)
+       || ' te invitó a su clan ' || v_clan.name || ' [' || v_clan.tag || ']',
+     'Toca «Aceptar» para unirte al clan o «Rechazar» si no quieres entrar.',
+     'clan_invite', v_invite::text);
+
+  return jsonb_build_object('ok', true, 'invited', true,
+                            'invite_id', v_invite);
+end $$;
+revoke all on function public.invite_to_clan(uuid, uuid) from public, anon;
+grant execute on function public.invite_to_clan(uuid, uuid) to authenticated;
+
+-- ===== Responder una invitación (solo el invitado) =====
+create or replace function public.answer_clan_invite(p_invite uuid,
+                                                     p_accept boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_me uuid := auth.uid();
+  v_inv public.clan_invites%rowtype;
+  v_clan public.clans%rowtype;
+  v_my_name text;
+  s record;
+begin
+  if v_me is null then raise exception 'Inicia sesión.'; end if;
+  select * into v_inv from public.clan_invites
+   where id = p_invite for update;
+  if v_inv.id is null then raise exception 'Esta invitación ya no existe.'; end if;
+  if v_inv.invited_id <> v_me then
+    raise exception 'Esta invitación no es para ti.';
+  end if;
+  if v_inv.status <> 'pending' then
+    raise exception 'Esta invitación ya fue respondida.';
+  end if;
+  select * into v_clan from public.clans where id = v_inv.clan_id;
+  select username into v_my_name from public.profiles where id = v_me;
+
+  if p_accept then
+    if v_clan.id is null or v_clan.status <> 'approved' then
+      raise exception 'Este clan ya no está disponible.';
+    end if;
+    -- Entra como miembro aceptado. Si tenía fila (p. ej. solicitud
+    -- pendiente creada después de la invitación), se acepta esa fila
+    -- sin tocar un rol de staff que ya tuviera.
+    insert into public.clan_members (clan_id, user_id, role, status)
+    values (v_inv.clan_id, v_me, 'member', 'accepted')
+    on conflict (clan_id, user_id)
+      do update set status = 'accepted';
+    update public.clan_invites
+       set status = 'accepted', responded_at = now()
+     where id = p_invite;
+    -- Aviso al staff del clan (líder y subjefes, menos yo).
+    for s in
+      select user_id from public.clan_members
+       where clan_id = v_inv.clan_id and status = 'accepted'
+         and role in ('leader','subchief') and user_id <> v_me
+    loop
+      insert into public.notifications
+        (user_id, actor_id, type, title, body, target_view, target_id)
+      values
+        (s.user_id, v_me, 'clan_invite_accepted',
+         v_my_name || ' aceptó la invitación y se unió al clan '
+           || v_clan.name || ' [' || v_clan.tag || ']',
+         '', 'clan', v_inv.clan_id::text);
+    end loop;
+    return jsonb_build_object('ok', true, 'accepted', true,
+                              'clan_id', v_inv.clan_id);
+  end if;
+
+  update public.clan_invites
+     set status = 'rejected', responded_at = now()
+   where id = p_invite;
+  -- Aviso solo a quien lo había invitado.
+  insert into public.notifications
+    (user_id, actor_id, type, title, body, target_view, target_id)
+  values
+    (v_inv.invited_by, v_me, 'clan_invite_rejected',
+     v_my_name || ' rechazó la invitación al clan '
+       || v_clan.name || ' [' || v_clan.tag || ']',
+     '', 'clan', v_inv.clan_id::text);
+  return jsonb_build_object('ok', true, 'accepted', false,
+                            'clan_id', v_inv.clan_id);
+end $$;
+revoke all on function public.answer_clan_invite(uuid, boolean)
+  from public, anon;
+grant execute on function public.answer_clan_invite(uuid, boolean)
+  to authenticated;
+
+-- ===== Categoría push/sonido: los tipos nuevos son de 'clan' =====
+-- Misma definición vigente (v28/schema) + clan_invite,
+-- clan_invite_accepted y clan_invite_rejected en la lista de clan.
+create or replace function public.notif_category(p_type text,
+    p_target_view text, p_target_id text)
+returns text language sql stable set search_path = public as $$
+  select case
+    when p_type in ('message','message_reply') then
+      case when p_target_view = 'chat' and p_target_id is not null
+            and exists (select 1 from public.conversations c
+                         where c.id::text = p_target_id
+                           and c.type = 'clan')
+           then 'clan' else 'messages' end
+    when p_type in ('comment','comment_reply','reaction') then 'comments'
+    when p_type = 'mention' then 'mentions'
+    when p_type in ('friend_request','friend_accepted','group_invite')
+      then 'friends'
+    when p_type in ('clan_request','clan_join','clan_accepted',
+                    'clan_expelled','clan_approved','clan_rejected',
+                    'clan_leader','alliance_request',
+                    'clan_invite','clan_invite_accepted',
+                    'clan_invite_rejected') then 'clan'
+    when p_type in ('new_story','story_reaction','story_comment')
+      then 'stories'
+    when p_type in ('clan_notice','new_post') then 'notices'
+    when p_type in ('ticket','ticket_approved','ticket_rejected')
+      then 'tickets'
+    when p_type = 'profile_like' then 'profile_likes'
+    else 'system'
+  end;
+$$;
+revoke all on function public.notif_category(text,text,text)
+  from public, anon;
+grant execute on function public.notif_category(text,text,text)
+  to authenticated;
