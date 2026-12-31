@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar MO2 Social — by botitasof</title>
+<meta name="description" content="Descarga e instala MO2 Social, la red social de la comunidad MadOut 2. Sin Play Store: se instala directo desde aquí.">
+<meta property="og:title" content="MO2 Social — Instalar la app">
+<meta property="og:description" content="La red social de la comunidad MadOut 2: amigos, clanes, chats e historias. Instálala en tu celular en segundos.">
+<meta property="og:image" content="https://botitas-sp.github.io/mo2-social/logo.jpg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0b0d12;color:#f2f4f8;text-align:center;padding:24px 16px}
+  img.logo{width:120px;height:120px;border-radius:28px;box-shadow:0 10px 30px rgba(229,9,20,.45)}
+  h1{font-size:26px;margin:14px 0 4px} .mut{color:#9aa3b2}
+  .btn{display:block;margin:18px auto 10px;max-width:340px;background:linear-gradient(135deg,#ff2438,#c00d18);color:#fff;font-weight:800;font-size:18px;padding:15px;border:none;border-radius:14px;cursor:pointer;width:100%}
+  .btn2{display:block;margin:0 auto;max-width:340px;background:#171b24;color:#f2f4f8;font-weight:700;font-size:15px;padding:12px;border:1px solid #2a2f3a;border-radius:14px;cursor:pointer;width:100%}
+  .card{max-width:380px;margin:18px auto;background:#12151d;border:1px solid #232833;border-radius:16px;padding:14px;text-align:left;font-size:14px;line-height:1.55}
+</style>
+</head>
+<body>
+  <img class="logo" src="logo.jpg" alt="MO2 Social">
+  <h1>MO2 Social</h1>
+  <p class="mut">La red social de la comunidad MadOut 2 · by botitasof</p>
+  <button class="btn" id="installBtn">📲 Instalar la app</button>
+  <button class="btn2" onclick="location.href='https://botitas-sp.github.io/mo2-social/'">🌐 Abrir sin instalar</button>
+  <div class="card">
+    <b>¿Cómo se instala?</b><br>
+    📱 <b>Android:</b> toca «Instalar la app» y acepta. Si no aparece, abre el menú ⋮ de Chrome y elige «Instalar app» o «Agregar a pantalla principal».<br><br>
+    🍎 <b>iPhone:</b> toca Compartir ⬆️ y luego «Agregar a pantalla de inicio».<br><br>
+    La app queda en tu pantalla como cualquier otra, con su ícono y notificaciones. No ocupa casi nada y no necesitas Play Store.
+  </div>
+<script>
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+  document.getElementById('installBtn').addEventListener('click', async () => {
+    if(deferred){ deferred.prompt(); await deferred.userChoice; deferred = null; }
+    else location.href = 'https://botitas-sp.github.io/mo2-social/';
+  });
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
