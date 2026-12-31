@@ -17,6 +17,13 @@
 // role desde public.messages; el trigger trg_notify_push no cambia.
 // Hay que publicar también el sw.js nuevo (sin image de respaldo).
 //
+// v69 (pedido de Miguel): push al celular SOLO de mensajes (types
+// message / message_reply); cualquier otra notificación se ignora
+// aquí (200 sin enviar) y queda solo dentro de la app. El título se
+// resuelve aquí: DM = nombre de quien manda; grupo/clan = nombre de
+// la conversación (o del clan). El payload lleva badge_count con los
+// mensajes no leídos del destinatario para el contador del icono.
+//
 // ⚠️ v62 (2026-12-30): NO cambiar esta librería. La versión que SÍ
 // funciona en producción (v26→v61) es `npm:web-push@3.6.7` con
 // setVapidDetails()/sendNotification() y los secrets VAPID en
@@ -71,6 +78,108 @@ function pickChatPhotoImage(
   return null;
 }
 
+// v69: título de la notificación. El título guardado en la fila es
+// siempre «<usuario> te envió un mensaje», así que se resuelve aquí:
+//  - DM: nombre de quien manda (profiles.username del actor).
+//  - Grupo: nombre de la conversación.
+//  - Clan: nombre del clan (conversations.name o clans.name).
+// Cualquier fallo cae al título guardado / nombre del actor.
+// deno-lint-ignore no-explicit-any
+type SbClient = any;
+
+async function resolvePushTitle(
+  supabase: SbClient,
+  n: Record<string, unknown>,
+  fallbackTitle: string,
+): Promise<string> {
+  const actorId = typeof n.actor_id === "string" ? n.actor_id : "";
+  const target = typeof n.target_id === "string" ? n.target_id : "";
+  const view = typeof n.target_view === "string" ? n.target_view : "";
+  let senderName = "";
+  try {
+    if (actorId) {
+      const { data: prof } = await supabase
+        .from("profiles").select("username").eq("id", actorId).maybeSingle();
+      if (prof && typeof prof.username === "string") senderName = prof.username;
+    }
+    if (view === "chat" && target) {
+      const { data: conv } = await supabase
+        .from("conversations").select("type, name, clan_id")
+        .eq("id", target).maybeSingle();
+      if (conv) {
+        if (conv.type === "dm") {
+          if (senderName) return senderName;
+        } else {
+          let name = typeof conv.name === "string" ? conv.name.trim() : "";
+          if (conv.type === "clan" && conv.clan_id) {
+            const { data: clan } = await supabase
+              .from("clans").select("name").eq("id", conv.clan_id).maybeSingle();
+            if (clan && typeof clan.name === "string" && clan.name.trim()) {
+              name = clan.name.trim();
+            }
+          }
+          if (name) return name;
+        }
+      }
+    }
+  } catch { /* cae a los respaldos de abajo */ }
+  return senderName || fallbackTitle;
+}
+
+// v69: mensajes NO leídos del destinatario, con la misma regla que
+// unread_by_conversation() del SQL: mensajes de otros posteriores a
+// mi last_read_at en cada conversación aceptada, más los chats de
+// clan de mis clanes aunque no tenga fila de miembro (epoch), y
+// todos los de clan si es Super Admin. Es el número del contador
+// rojo sobre el icono de la app instalada (badge_count del payload).
+async function countUnreadMessages(
+  supabase: SbClient,
+  userId: string,
+): Promise<number> {
+  const since = new Map<string, number>(); // conversation_id -> last_read ms
+  const { data: mems } = await supabase
+    .from("conversation_members")
+    .select("conversation_id, last_read_at")
+    .eq("user_id", userId).eq("status", "accepted");
+  for (const m of (mems ?? []) as Array<Record<string, unknown>>) {
+    const cid = String(m.conversation_id);
+    const t = typeof m.last_read_at === "string"
+      ? Date.parse(m.last_read_at) : 0;
+    since.set(cid, Number.isFinite(t) ? t : 0);
+  }
+  // Chats de clan sin fila de miembro: cuentan desde epoch.
+  const { data: prof } = await supabase
+    .from("profiles").select("is_super_admin").eq("id", userId).maybeSingle();
+  let clanQuery = supabase.from("conversations").select("id").eq("type", "clan");
+  if (!prof?.is_super_admin) {
+    const { data: myClans } = await supabase
+      .from("clan_members").select("clan_id")
+      .eq("user_id", userId).eq("status", "accepted");
+    const clanIds = ((myClans ?? []) as Array<Record<string, unknown>>)
+      .map((r) => String(r.clan_id));
+    if (clanIds.length) clanQuery = clanQuery.in("clan_id", clanIds);
+    else clanQuery = null;
+  }
+  if (clanQuery) {
+    const { data: clanConvs } = await clanQuery;
+    for (const c of (clanConvs ?? []) as Array<Record<string, unknown>>) {
+      const cid = String(c.id);
+      if (!since.has(cid)) since.set(cid, 0);
+    }
+  }
+  let total = 0;
+  await Promise.all([...since.entries()].map(async ([cid, ms]) => {
+    const { count } = await supabase
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("conversation_id", cid)
+      .neq("sender_id", userId)
+      .gt("created_at", new Date(ms).toISOString());
+    if (typeof count === "number") total += count;
+  }));
+  return total;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
@@ -99,6 +208,14 @@ Deno.serve(async (req) => {
   const userId = typeof n.user_id === "string" ? n.user_id : null;
   if (!userId) return json({ error: "missing_user" }, 400);
   if (n.actor_id && n.actor_id === userId) return json({ sent: 0, skipped: "self" });
+
+  // v69: al celular SOLO llegan mensajes. Todo lo demás (likes,
+  // amistad, clan, historias, tickets, etc.) se queda dentro de la
+  // app: se responde 200 sin enviar nada, para que el trigger no
+  // registre errores ni reintente.
+  if (n.type !== "message" && n.type !== "message_reply") {
+    return json({ sent: 0, skipped: "not_message" });
+  }
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -169,9 +286,19 @@ Deno.serve(async (req) => {
     } catch { /* sin imagen: el push sale solo con texto */ }
   }
 
+  // v69: título real (quien manda, o el grupo/clan) y contador de
+  // mensajes no leídos para la insignia del icono de la app.
+  const storedTitle = typeof n.title === "string" && n.title
+    ? n.title : "MO2 Social";
+  let pushTitle = storedTitle;
+  let badgeCount = 0;
+  try { pushTitle = await resolvePushTitle(supabase, n, storedTitle); } catch { /* título guardado */ }
+  try { badgeCount = await countUnreadMessages(supabase, userId); } catch { /* sin contador */ }
+
   const body = JSON.stringify({
-    title: typeof n.title === "string" && n.title ? n.title : "MO2 Social",
+    title: pushTitle,
     body: bodyText,
+    badge_count: badgeCount,
     icon: appUrl + "icon-192.png",
     // Solo presente si es foto de chat (ver arriba); si no, la llave
     // ni siquiera va en el payload y el SW no pone imagen grande.
@@ -189,7 +316,7 @@ Deno.serve(async (req) => {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
         body,
-        { TTL: 86400, urgency: n.type === "message" ? "high" : "normal" },
+        { TTL: 86400, urgency: "high" },
       );
       sent++;
     } catch (e) {
