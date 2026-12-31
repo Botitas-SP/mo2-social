@@ -6299,7 +6299,8 @@ function searchClans(q){
 function registerClanForm(){
   openModal('<div class="themed" id="cl-themed"'+themeStyle('#e50914')+'><h2>🛡️ '+t('registerClan')+'</h2>' +
     '<label>Nombre del clan</label><input id="cl-name">' +
-    '<label>Iniciales / Tag</label><input id="cl-tag" maxlength="8">' +
+    '<label>Iniciales / Tag (opcional)</label><input id="cl-tag" maxlength="8">' +
+    '<p class="mut small">Si dejas las iniciales vacías, se generan solas desde el nombre de tu clan.</p>' +
     '<label>Bandera / Foto</label>' + uploadBtn('cl-flag','image/*') +
     '<label>Descripción</label><textarea id="cl-desc" rows="3"></textarea>' +
     '<label>Color del clan</label><input type="color" id="cl-color" value="#e50914" oninput="previewTheme(this,\'#cl-themed\')">' +
@@ -6325,24 +6326,70 @@ async function findClanNameClash(name, excludeId, approvedOnly){
   return rows.find(c=>c.id!==excludeId && (!approvedOnly || c.status==='approved')
     && normClanName(c.name)===target) || null;
 }
+/* Tag de clan OPCIONAL (pedido de Miguel): en la solicitud solo son
+   obligatorios el NOMBRE y la DESCRIPCIÓN. Pero clans.tag es NOT NULL
+   y único (índice clans_tag_unique sobre lower(tag), sin contar
+   rechazados), así que un tag vacío NO se puede guardar tal cual:
+   se AUTO-GENERA desde el nombre — iniciales de cada palabra, o las
+   primeras 4 letras si el nombre es una sola palabra, en mayúsculas
+   y máx. 8 — y si choca con el tag de otro clan se le agrega un
+   número (2, 3…) recortando la base para seguir en 8 caracteres.
+   El clan queda con ese tag generado y así se muestra en su placa
+   (la banderita usa el tag cuando el clan no tiene bandera). */
+function clanTagBase(name){
+  const words = String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  if(!words.length) return 'CLAN';
+  let base = words.length>1 ? words.map(w=>w[0]).join('') : words[0].slice(0,4);
+  if(base.length<2) base = (words.join('')+'XX').slice(0,2);
+  return base.slice(0,8);
+}
+async function resolveClanTag(name, rawTag){
+  const given = String(rawTag||'').trim();
+  if(given) return given;
+  let tags = Object.values(CLANS).filter(c=>c.status!=='rejected')
+    .map(c=>String(c.tag||'').toLowerCase());
+  try{
+    const res = await sb.from('clans').select('tag').neq('status','rejected');
+    if(!res.error && res.data) tags = res.data.map(r=>String(r.tag||'').toLowerCase());
+  }catch(e){ /* sin red/BD: se usa la caché local de clanes */ }
+  const used = new Set(tags);
+  const base = clanTagBase(name);
+  if(!used.has(base.toLowerCase())) return base;
+  for(let n=2; n<1000; n++){
+    const suf = String(n);
+    const cand = base.slice(0, 8 - suf.length) + suf;
+    if(!used.has(cand.toLowerCase())) return cand;
+  }
+  return (base.slice(0,4) + String(Date.now()%10000)).slice(0,8);
+}
 async function submitClan(){
-  const name=$('#cl-name').value.trim(), tag=$('#cl-tag').value.trim();
-  if(!name||!tag) return toast('Escribe nombre e iniciales del clan.');
+  const name=$('#cl-name').value.trim(), desc=$('#cl-desc').value.trim();
+  let tag=$('#cl-tag').value.trim();
+  // Obligatorios: SOLO nombre y descripción. Tag, bandera y fondo son
+  // opcionales (la bandera ya lo era: solo se sube si eligen archivo).
+  if(!name||!desc) return toast('Escribe el nombre y la descripción del clan.');
   // Sin nombres repetidos: ni contra clanes existentes ni contra peticiones pendientes.
   const clash = await findClanNameClash(name);
   if(clash) return toast('Ya existe un clan con un nombre similar: «'+clash.name+'». Elige otro nombre para tu clan.');
+  tag = await resolveClanTag(name, tag); // vacío → generado desde el nombre
   try{
     let flag=null, bg=null; const file=$('#cl-flag').files[0];
     if(file) flag=(await uploadMedia(file,400)).url;
     const bgFile=$('#cl-bg').files[0];
     if(bgFile) bg=(await uploadMedia(bgFile,1080)).url;
     const { data:newClan, error } = await sb.from('clans').insert({
-      name, tag, flag_url:flag, description:$('#cl-desc').value.trim(),
+      name, tag, flag_url:flag, description:desc,
       theme_color:$('#cl-color').value, bg_image_url:bg, leader_id:ME.id, status:'pending'
     }).select().single();
     if(error){
-      if(/clans_name_norm_unique|duplicate key/i.test(error.message||''))
+      const em = error.message||'';
+      if(/clans_name_norm_unique/i.test(em))
         return toast('Ya existe un clan con un nombre similar: «'+name+'». Elige otro nombre para tu clan.');
+      if(/clans_tag_unique/i.test(em))
+        return toast('Ya existe un clan con esas iniciales: «'+tag+'». Escribe otras iniciales o deja el campo vacío.');
+      if(/duplicate key/i.test(em))
+        return toast('Ya existe un clan con un nombre o iniciales similares. Cambia el nombre o las iniciales.');
       throw error;
     }
     const admin = Object.values(PROFILES).find(p=>p.is_super_admin);
