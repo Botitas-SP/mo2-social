@@ -651,6 +651,10 @@ input,textarea,select{padding:9px 11px;border-radius:11px}
 #bottomnav .navlab{font-size:10.5px}
 .post{margin:10px 0}
 .row{gap:9px}
+.composerbar{display:flex;align-items:center;gap:10px;margin:12px;cursor:pointer}
+.composerbar .cb-fake{flex:1;background:var(--field,#10131a);border:1px solid var(--line,#2a2f3a);border-radius:999px;padding:10px 14px;color:var(--mut,#9aa3b2);font-size:14px}
+.composerbar .cb-photo{font-size:20px}
+.composerbar .avatar{width:38px;height:38px}
 </style>
 </head>
 <body>
@@ -3452,6 +3456,23 @@ function composerHtml(scope, clanId, themeColor, clanNotice){
     '</select>' +
     '<button class="primary" id="composer-publish" style="width:100%" onclick="publishPost(\''+scope+'\',\''+(clanId||'')+'\','+(clanNotice?'true':'false')+')">'+t('publish')+'</button></div>';
 }
+/* v84 (pedido de Miguel): el composer inline ocupaba mucho espacio
+   con avisos y ajustes. Ahora en el muro, el perfil y el clan se ve
+   solo una barra compacta tipo «Publicar un estado…» y al tocarla se
+   abre la ventana con TODO el composer de siempre. */
+function composerBarHtml(scope, clanId, themeColor, clanNotice){
+  return '<div class="card composerbar" onclick="openComposerModal(\''+scope+'\',\''+(clanId||'')+'\','+(clanNotice?'true':'false')+')">' +
+    '<img class="avatar" src="'+esc(ME.avatar_url||LOGO)+'" alt="">' +
+    '<span class="cb-fake">'+t('whatsUp')+'</span>' +
+    '<span class="cb-photo">📷</span></div>';
+}
+function openComposerModal(scope, clanId, clanNotice){
+  const theme = scope==='clan' ? (CLANS[clanId]||{}).theme_color
+    : scope==='profile' ? ME.theme_color : null;
+  openModal('<h2>'+(clanNotice?'📢 '+t('clanNotices'):'📝 '+t('publish'))+'</h2>' +
+    composerHtml(scope, clanId || null, theme, clanNotice));
+  setTimeout(()=>{ const ta = $('#composer-body'); if(ta) ta.focus(); }, 80);
+}
 let PUBLISHING_POST = false; // v67: candado anti doble envío
 async function publishPost(scope, clanId, clanNotice){
   const body = $('#composer-body').value.trim();
@@ -3559,7 +3580,7 @@ async function publishPost(scope, clanId, clanNotice){
     const cf2 = $('#composer-file'); if(cf2) cf2.value = '';
     const fn2 = document.getElementById('composer-file-name'); if(fn2) fn2.textContent = '';
     if(prog) prog.textContent = '';
-    toast(timerH ? '✅ Publicado. ⏳ Desaparece en '+timerH+' hora'+(timerH===1?'':'s')+'.' : '✅ Publicado.'); refreshView();
+    toast(timerH ? '✅ Publicado. ⏳ Desaparece en '+timerH+' hora'+(timerH===1?'':'s')+'.' : '✅ Publicado.'); closeModal(); refreshView();
     PUBLISHING_POST = false;
     thumbUrls.forEach(u=>{ try{ URL.revokeObjectURL(u); }catch(e2){} });
   }catch(e){
@@ -3622,7 +3643,7 @@ async function renderWall(){
   const shell = storiesHtml => '<h2 style="margin:14px">🏠 '+t('community')+'</h2>' +
     shareBannerHtml() +
     onlineCounterHtml() + editProfileHintHtml() +
-    '<div id="stories-slot">'+(storiesHtml||'')+'</div>' + composerHtml('wall');
+    '<div id="stories-slot">'+(storiesHtml||'')+'</div>' + composerBarHtml('wall');
   if(SOFT_RENDER>0){
     // Fondo: primero datos, luego un solo parcheo. Sin esqueleto vacío.
     const [, noticesHtml, postsHtml] = await Promise.all([
@@ -6793,9 +6814,9 @@ async function renderClanSpace(clanId){
       '<h3 style="margin:14px">'+(notices?'📢 '+t('clanNotices'):'📸 '+t('clanPosts'))+'</h3>';
     if(notices){
       // Avisos del clan: los publica el líder/subjefes (y moderación admin).
-      if(myStaff || ME.is_super_admin) html += composerHtml('clan', clanId, clan.theme_color, true);
+      if(myStaff || ME.is_super_admin) html += composerBarHtml('clan', clanId, clan.theme_color, true);
       else html += '<div class="card mut">Aquí ves los avisos de tu clan.</div>';
-    } else if(my || ME.is_super_admin) html += composerHtml('clan', clanId, clan.theme_color);
+    } else if(my || ME.is_super_admin) html += composerBarHtml('clan', clanId, clan.theme_color);
     html += '<div id="clan-posts">…</div></div>';
     const load = ()=>loadPosts(q=>q.eq('scope','clan').eq('clan_id',clanId).eq('is_notice',notices),
       clan.theme_color,
@@ -7141,7 +7162,7 @@ async function renderProfile(userId){
   if(mine){
     html += '<div class="row" style="margin:14px 12px 0;gap:8px;flex-wrap:wrap">' +
       '<button class="primary" onclick="openStoryUpload()">➕ Subir historia</button></div>';
-    html += '<h3 style="margin:14px">📸 '+t('photos')+'</h3>' + composerHtml('profile', null, p.theme_color);
+    html += '<h3 style="margin:14px">📸 '+t('photos')+'</h3>' + composerBarHtml('profile', null, p.theme_color);
   }
   html += '<div id="profile-posts">…</div></div>';
   const postsLockHtml = (!mine && postsPrivacyOf(p)==='friends' && !ME.is_super_admin && !isFriend(userId))
