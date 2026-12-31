@@ -6338,9 +6338,11 @@ function clanCard(c){
   const lider = c.leader_id ? PROFILES[c.leader_id] : null;
   const liderHtml = '<div class="mut small" style="margin-top:4px">👑 '+t('clanLeader')+': ' +
     (lider ? '<b>'+esc(lider.username)+'</b>' : '—') + '</div>';
+  const numMiembros = (window.CLAN_MEMBERS||[]).filter(m=>m.clan_id===c.id && m.status==='accepted').length;
+  const miembrosHtml = '<div class="mut small" style="margin-top:2px">👥 '+numMiembros+' '+t('members')+'</div>';
   return '<div class="card '+themedClass(c.bg_image_url)+'" style="margin:10px 0;--tc:'+safeColor(c.theme_color)+';'+bgStyle(c.bg_image_url)+'"><div class="themebar"></div>' +
     '<div class="row" style="margin-top:10px"><img class="avatar" src="'+esc(c.flag_url||LOGO)+'">' +
-    '<div style="flex:1"><b>'+esc(c.name)+'</b>'+clanTagSuffix(c)+'<div class="mut small">'+esc(c.description||'')+'</div>' + liderHtml + '</div></div>' +
+    '<div style="flex:1"><b>'+esc(c.name)+'</b>'+clanTagSuffix(c)+'<div class="mut small">'+esc(c.description||'')+'</div>' + liderHtml + miembrosHtml + '</div></div>' +
     '<div style="margin-top:10px">' + (member || ME.is_super_admin
       ? '<button class="small primary" onclick="go(\'clan\',\''+c.id+'\')">Entrar</button>'
       : '<button class="small primary" onclick="requestJoinClan(\''+c.id+'\')">'+t('requestJoin')+'</button>') +
@@ -6363,8 +6365,8 @@ function registerClanForm(){
     '<label>Descripción</label><textarea id="cl-desc" rows="3"></textarea>' +
     '<label>Color del clan</label><input type="color" id="cl-color" value="#e50914" oninput="previewTheme(this,\'#cl-themed\')">' +
     '<label>Imagen de fondo del clan (opcional)</label>' + uploadBtn('cl-bg','image/*','🖼️ Subir imagen de fondo') +
-    '<p class="mut small">Tu petición será revisada para aprobación.</p>' +
-    '<div class="row"><button class="primary" onclick="submitClan()">Enviar petición</button>' +
+    '<p class="mut small">Tu clan se crea al momento, sin esperar aprobación. No puede repetirse el nombre de otro clan.</p>' +
+    '<div class="row"><button class="primary" onclick="submitClan()">Crear clan</button>' +
     '<button onclick="closeModal()">'+t('cancel')+'</button></div></div>');
 }
 /* Nombre de clan normalizado para comparar duplicados:
@@ -6407,7 +6409,7 @@ async function submitClan(){
     if(bgFile) bg=(await uploadMedia(bgFile,1080)).url;
     const { data:newClan, error } = await sb.from('clans').insert({
       name, tag: tag || null, flag_url:flag, description:desc,
-      theme_color:$('#cl-color').value, bg_image_url:bg, leader_id:ME.id, status:'pending'
+      theme_color:$('#cl-color').value, bg_image_url:bg, leader_id:ME.id, status:'approved'
     }).select().single();
     if(error){
       const em = error.message||'';
@@ -6419,9 +6421,20 @@ async function submitClan(){
         return toast('Ya existe un clan con un nombre o iniciales similares. Cambia el nombre o las iniciales.');
       throw error;
     }
-    const admin = Object.values(PROFILES).find(p=>p.is_super_admin);
-    if(admin) await notify(admin.id,'clan_request','Nueva petición de clan: '+name+(tag?' ['+tag+']':''),'De '+ME.username,'admin',newClan.id);
-    closeModal(); toast('✅ Petición enviada al administrador.');
+    // v77 (pedido de Miguel): el clan nace APROBADO, sin pasar por el
+    // administrador: el creador queda como líder aceptado, su perfil
+    // se enlaza y se crea el chat del clan, igual que hacía la
+    // aprobación manual. El nombre duplicado lo frena la revisión
+    // previa y el índice único normalizado de la base.
+    await sb.from('clan_members').upsert(
+      { clan_id:newClan.id, user_id:ME.id, role:'leader', status:'accepted' },
+      { onConflict:'clan_id,user_id' });
+    await sb.from('profiles').update({ clan_id:newClan.id, clan_role:'leader' }).eq('id',ME.id);
+    ME.clan_id = newClan.id; ME.clan_role = 'leader';
+    CLANS[newClan.id] = newClan;
+    await ensureClanChat(newClan.id);
+    closeModal(); toast('🎉 ¡Tu clan '+name+' ya está creado! Eres su líder 👑');
+    go('clan', newClan.id);
   }catch(e){ toast(e.message); }
 }
 async function requestJoinClan(clanId){
