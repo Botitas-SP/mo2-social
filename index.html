@@ -605,6 +605,25 @@ header.top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellip
 #seo-landing ul{color:var(--mut);margin:8px 0;padding-left:22px}
 #seo-landing li{margin:5px 0}
 #seo-landing .seo-by{text-align:center;color:var(--txt);font-weight:700;margin-top:16px}
+/* v79: PODIO del Salón de la fama — oro/plata/bronce con brillo
+   animado y el #1 con corona y pedestal más alto. */
+.famepodio{display:flex;align-items:flex-end;gap:10px;margin:16px 12px 6px}
+.famepod{flex:1;text-align:center;border-radius:16px;padding:12px 6px 10px;position:relative;overflow:hidden;color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.famepod .avatar{width:56px;height:56px;border-radius:50%;border:3px solid rgba(255,255,255,.85);object-fit:cover}
+.famepod.p1{background:linear-gradient(160deg,#8a6a00,#ffc400 45%,#ffdf6b 60%,#b8860b);min-height:178px;animation:famePulse 2.2s ease-in-out infinite}
+.famepod.p2{background:linear-gradient(160deg,#5b6470,#c0c6ce 50%,#e8ecf1 62%,#7d8590);min-height:146px}
+.famepod.p3{background:linear-gradient(160deg,#6e3b12,#cd7f32 50%,#eda75c 62%,#8c5420);min-height:132px}
+.famepod .fmedal{font-size:30px;line-height:1}
+.famepod .fname{font-weight:800;margin-top:4px;text-shadow:0 1px 3px rgba(0,0,0,.5);word-break:break-word}
+.famepod .fcount{font-weight:800;font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.famepod .frank{font-size:12px;opacity:.95}
+.famepod .fcrown{position:absolute;top:2px;left:50%;transform:translateX(-50%) rotate(-8deg);font-size:24px;animation:fameBob 1.8s ease-in-out infinite}
+.famepod::after{content:'';position:absolute;top:-60%;left:-80%;width:55%;height:230%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);transform:rotate(18deg);animation:fameShine 3.2s ease-in-out infinite}
+.famepod.p2::after{animation-delay:1s}.famepod.p3::after{animation-delay:2s}
+@keyframes fameShine{0%,55%{left:-80%}85%,100%{left:130%}}
+@keyframes famePulse{0%,100%{box-shadow:0 8px 22px rgba(255,196,0,.35)}50%{box-shadow:0 8px 34px rgba(255,196,0,.75)}}
+@keyframes fameBob{0%,100%{transform:translateX(-50%) rotate(-8deg) translateY(0)}50%{transform:translateX(-50%) rotate(-8deg) translateY(-4px)}}
+.famerow1{border:1px solid rgba(255,196,0,.55)}
 </style>
 </head>
 <body>
@@ -3790,21 +3809,40 @@ async function renderFame(){
     top.forEach(p=>{ PROFILES[p.id] = p; });
   }catch(e){ top = Object.values(PROFILES); }
   top.sort((a,b)=> (Number(b.profile_likes_count)||0) - (Number(a.profile_likes_count)||0));
-  const medal = i => i===0 ? '🥇' : i===1 ? '🥈' : i===2 ? '🥉' : ('#'+(i+1));
-  const rows = top.map((p,i)=>{
+  const pod = (p, cls, medal, crown) => {
+    if(!p) return '<div class="famepod '+cls+'" style="visibility:hidden"></div>';
+    const count = Number(p.profile_likes_count)||0;
+    const { rank } = likeRank(count);
+    return '<div class="famepod '+cls+'" onclick="go(\'user\',\''+p.id+'\')" style="cursor:pointer">' +
+      (crown ? '<span class="fcrown">👑</span>' : '') +
+      '<div class="fmedal">'+medal+'</div>' +
+      '<img class="avatar" src="'+esc(p.avatar_url||LOGO)+'" alt="">' +
+      '<div class="fname">'+esc(p.username)+'</div>' +
+      '<div class="fcount">'+rank.emoji+' '+count.toLocaleString('es')+' likes</div>' +
+      '<div class="frank">'+rank.name+'</div></div>';
+  };
+  let html = '<h2 style="margin:14px">🏆 '+t('fameTitle')+'</h2>' +
+    '<div class="mut" style="margin:0 14px">'+t('fameSub')+'</div>';
+  if(top.length){
+    html += '<div class="famepodio">' +
+      pod(top[1], 'p2', '🥈', false) + pod(top[0], 'p1', '🥇', true) + pod(top[2], 'p3', '🥉', false) +
+      '</div>';
+  }
+  const medal = i => '#'+(i+1);
+  const rows = top.slice(3).map((p, j) => {
+    const i = j + 3;
     const count = Number(p.profile_likes_count)||0;
     const { rank } = likeRank(count);
     return '<div class="card" style="margin:10px 0"><div class="row">' +
-      '<span style="font-size:'+(i<3?'26':'17')+'px;min-width:44px;text-align:center;font-weight:800">'+medal(i)+'</span>' +
+      '<span style="font-size:17px;min-width:44px;text-align:center;font-weight:800">'+medal(i)+'</span>' +
       avatarHtml(p.id) +
       '<div style="flex:1;min-width:120px">' + nameHtml(p.id) +
       '<div class="mut small">'+rank.emoji+' '+count.toLocaleString('es')+' likes · '+rank.name+'</div></div>' +
       '<button class="small primary" onclick="go(\'user\',\''+p.id+'\')">'+t('profile')+'</button>' +
       '</div></div>';
   }).join('');
-  setViewHtml('<h2 style="margin:14px">🏆 '+t('fameTitle')+'</h2>' +
-    '<div class="mut" style="margin:0 14px">'+t('fameSub')+'</div>' +
-    '<div style="margin:4px 0">' + (rows || '<div class="card mut">—</div>') + '</div>');
+  html += '<div style="margin:4px 0">' + (rows || '') + '</div>';
+  setViewHtml(html);
 }
 async function renderFriends(){
   const incoming = FRIENDSHIPS.filter(f=>f.addressee_id===ME.id && f.status==='pending');
