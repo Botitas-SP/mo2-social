@@ -1437,13 +1437,7 @@ async function submitAuth(){
       const { error } = await sb.auth.signInWithPassword({ email: emailForId(playerId), password });
       if(error) return toast('ID o contraseña incorrectos. Revisa que el ID sea exacto.');
     }
-    await setInterval(()=>{ document.querySelectorAll('.rotbanner').forEach(b=>{
-  const slides = b.querySelectorAll('.rotslide'); if(slides.length<2) return;
-  let cur = 0; slides.forEach((sl,i)=>{ if(sl.classList.contains('on')) cur = i; });
-  slides[cur].classList.remove('on');
-  slides[(cur+1)%slides.length].classList.add('on');
-}); }, 4000);
-boot();
+    await boot();
   }catch(e){ toast(e.message || 'Algo salió mal.'); }
 }
 async function logout(){
@@ -8301,6 +8295,16 @@ sb.auth.onAuthStateChange((event, session)=>{
   if(event==='SIGNED_OUT'){ ME=null; PRESENCE_TOKEN=null; clearSavedView(); }
 });
 setTimeout(hideSplash, 12000); // respaldo: el splash nunca se queda pegado
+/* v85: rotación del banner — temporizador global al cargar la app
+   (antes quedó dentro de la función de login y solo corría si se
+   iniciaba sesión en ese momento; por eso no cambiaba). */
+setInterval(()=>{ document.querySelectorAll('.rotbanner').forEach(b=>{
+  const slides = b.querySelectorAll('.rotslide'); if(slides.length<2) return;
+  let cur = 0; slides.forEach((sl,i)=>{ if(sl.classList.contains('on')) cur = i; });
+  slides[cur].classList.remove('on');
+  slides[(cur+1)%slides.length].classList.add('on');
+}); }, 4000);
+
 boot();
 </script>
 </body>
