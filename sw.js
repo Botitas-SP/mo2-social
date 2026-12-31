@@ -1,7 +1,7 @@
 /* MO2 Social — service worker básico (PWA instalable).
    HTML: network-first para no quedarse con una versión vieja.
    Estáticos propios: cache-first. Supabase/externos: solo red. */
-const CACHE = 'mo2-social-v3';
+const CACHE = 'mo2-social-v4';
 const PRECACHE = [
   './',
   'index.html',
@@ -111,6 +111,12 @@ async function swBadgeBump(){
   return total;
 }
 
+/* Diseño de la notificación (v59): logo de la app como icono e imagen
+   grande de marca. send-push manda icon/image en el payload; si no
+   vinieran, se usan estas URL absolutas del sitio publicado. */
+const PUSH_ICON = 'https://botitas-sp.github.io/mo2-social/icon-192.png';
+const PUSH_IMAGE = 'https://botitas-sp.github.io/mo2-social/icon-512.png';
+
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; }
@@ -118,8 +124,9 @@ self.addEventListener('push', event => {
   const title = data.title || 'MO2 Social';
   const options = {
     body: data.body || '',
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
+    icon: data.icon || PUSH_ICON,
+    badge: PUSH_ICON,
+    image: data.image || PUSH_IMAGE,
     tag: data.tag || 'mo2-social',
     renotify: true,
     vibrate: [120, 60, 120],
