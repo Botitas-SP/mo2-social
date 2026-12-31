@@ -413,6 +413,24 @@ h2{margin:8px 0}.center{text-align:center}
 .themebar{height:11px;border-radius:999px;background:var(--accent);box-shadow:0 6px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.5)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .check{display:flex;gap:8px;align-items:center;margin:6px 0}.check input{width:auto;margin:0;accent-color:var(--red)}
+/* ===== SELECTOR DE AMIGOS AL CREAR GRUPO (v65, pedido de Miguel) =====
+   Cada amigo es una tarjeta tocable completa: foto con punto de
+   presencia, nombre con insignias (💎/👑/⭐/🛡️ y banderita del clan),
+   bandera del país + país · ID, y círculo de selección que se llena
+   en rojo con ✓ al elegirlo. La fila entera es un <label>: tocarla
+   marca/desmarca el checkbox .g-member (createGroup no cambia). */
+.gpick-list{display:flex;flex-direction:column;gap:9px;max-height:44vh;overflow-y:auto;overflow-x:hidden;padding:3px 2px;margin-top:4px;-webkit-overflow-scrolling:touch}
+.gpick{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:68px;border-radius:18px;cursor:pointer;background:linear-gradient(150deg,rgba(52,52,66,.92),rgba(18,18,24,.94) 65%);border:1.5px solid rgba(215,217,224,.22);box-shadow:0 6px 16px rgba(0,0,0,.4);transition:border-color .15s,background .15s,box-shadow .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+.gpick:active{transform:scale(.985)}
+.gpick input.g-member{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.gpick .avatar{width:50px;height:50px}
+.gpick-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gpick-name{font-weight:800;font-size:1rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpick-sub{font-size:.8rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpick-check{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid rgba(232,234,240,.5);display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:900;color:transparent;background:rgba(255,255,255,.05);transition:all .15s}
+.gpick.sel,.gpick:has(>input.g-member:checked){border-color:var(--red);background:linear-gradient(150deg,rgba(229,9,20,.28),rgba(24,10,14,.95) 65%);box-shadow:0 0 0 1px rgba(229,9,20,.45),0 8px 20px rgba(0,0,0,.5)}
+.gpick.sel .gpick-check,.gpick:has(>input.g-member:checked) .gpick-check{background:linear-gradient(180deg,var(--red2),var(--red));border-color:#ffb3b8;color:#fff;box-shadow:0 0 12px rgba(229,9,20,.75)}
+.gpick-count{font-size:.82rem;color:var(--mut);margin-top:8px}.gpick-count b{color:#fff}
 .hidden{display:none!important}
 .hiddenfile{display:none!important}
 .uploadbtn{display:inline-flex;align-items:center;gap:8px;margin:8px 0;padding:12px 22px;border-radius:999px;cursor:pointer;font-weight:800;color:#fff;background:linear-gradient(135deg,#ff2b36 0%,#e50914 42%,#2a2a35 115%);border:1px solid rgba(255,255,255,.45);box-shadow:0 12px 26px rgba(229,9,20,.45),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .15s ease,filter .15s ease}
@@ -624,6 +642,14 @@ const VAPID_PUBLIC_KEY = 'BMPjJ2-Y6gMinXZvVPIM9q6UtqNfn8jRHjYi189QaS1ESR-BZZ7uJB
 const LANGS = {es:'Español',en:'English',pt:'Português',ru:'Русский'};
 const COUNTRY_LANG = {'México':'es','España':'es','Colombia':'es','Argentina':'es','Chile':'es','Perú':'es','Venezuela':'es','Ecuador':'es','Guatemala':'es','Bolivia':'es','Cuba':'es','República Dominicana':'es','Honduras':'es','Paraguay':'es','El Salvador':'es','Nicaragua':'es','Costa Rica':'es','Panamá':'es','Uruguay':'es','Estados Unidos':'en','Reino Unido':'en','Canadá':'en','Australia':'en','Brasil':'pt','Portugal':'pt','Rusia':'ru','Ucrania':'ru','Bielorrusia':'ru','Kazajistán':'ru'};
 const COUNTRIES = Object.keys(COUNTRY_LANG).concat(['Otro']);
+/* v65: código ISO por nombre de país (el perfil guarda el NOMBRE en
+   español en profiles.country) para pintar su bandera emoji. */
+const COUNTRY_ISO = {'México':'MX','España':'ES','Colombia':'CO','Argentina':'AR','Chile':'CL','Perú':'PE','Venezuela':'VE','Ecuador':'EC','Guatemala':'GT','Bolivia':'BO','Cuba':'CU','República Dominicana':'DO','Honduras':'HN','Paraguay':'PY','El Salvador':'SV','Nicaragua':'NI','Costa Rica':'CR','Panamá':'PA','Uruguay':'UY','Estados Unidos':'US','Reino Unido':'GB','Canadá':'CA','Australia':'AU','Brasil':'BR','Portugal':'PT','Rusia':'RU','Ucrania':'UA','Bielorrusia':'BY','Kazajistán':'KZ'};
+function countryFlag(country){
+  const iso = COUNTRY_ISO[country];
+  if(!iso) return country ? '🌐' : '';
+  return String.fromCodePoint(...[...iso].map(ch=>127397+ch.charCodeAt(0)));
+}
 const I18N = {
 es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores',reply:'Responder',deleteComment:'Borrar comentario',deleteCommentQ:'¿Borrar este comentario? No se puede deshacer.',commentDeleted:'🗑️ Comentario borrado.',pushTitle:'Notificaciones al celular',pushDesc:'Recibe avisos en tu celular aunque no estés dentro de la app. Solo si tú das «Permitir».',pushEnable:'🔔 Activar notificaciones',pushDisable:'Desactivar',pushOn:'✅ Activadas en este celular',pushOff:'Están desactivadas en este celular',pushDenied:'🚫 Bloqueadas en el navegador. Actívalas en los ajustes del navegador para este sitio.',pushUnsupported:'Este navegador no soporta notificaciones push.',pushNotConfigured:'🔔 Muy pronto: las notificaciones al celular se están activando.',pushIos:'En iPhone primero instala la app: Compartir → «Añadir a pantalla de inicio», ábrela desde ahí y activa las notificaciones.',pushEnabledToast:'🔔 Notificaciones activadas en este celular.',pushDisabledToast:'🔕 Notificaciones desactivadas en este celular.',pushError:'No se pudieron activar. Inténtalo de nuevo.',notifAutoDelete:'Las notificaciones se borran solas cada semana (7 días).',clanPosts:'Publicaciones del clan',clanNotices:'Avisos del clan',leaveClan:'Dejar clan',backToClan:'Volver al perfil del clan',unreadMsgs:'sin leer',allianceNoPerm:'No puedes enviar ni responder alianzas. Solo el líder y los subjefes de este clan pueden hacerlo.',clanProfile:'Perfil del clan',sndTitle:'Sonido de avisos (dentro de la app)',sndListen:'▶ Escuchar',sndNone:'🔇 Sin sonido',snd_classic:'Clásico',snd_bell:'Campana',snd_arcade:'Arcade',snd_bubble:'Burbuja',snd_crystal:'Cristal',snd_wood:'Madera',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Qué avisos quieres recibir',prefsNote:'Aplica al push del celular y al sonido dentro de la app. Dentro de la app las notificaciones siempre quedan guardadas.',prefsSaved:'✅ Gustos guardados.',muteTitle:'Silenciar personas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Activar',mutedTag:'sin push ni sonido',noMutePeople:'Todavía no tienes amigos agregados.',cat_messages:'Mensajes',cat_comments:'Comentarios y reacciones',cat_mentions:'Etiquetas',cat_friends:'Solicitudes de amistad',cat_clan:'Clan (invitaciones, alianzas y chat)',cat_stories:'Historias',cat_notices:'Avisos y publicaciones',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'No puedes publicar esta imagen: contenido +18 detectado.',policies:'Políticas de uso',notOfficial:'MO2 Social no es una página oficial de MadOut 2',acceptPolicies:'Al registrarte aceptas las',switchAccount:'Cambiar de cuenta',seenLabel:'Visto',seenByTitle:'Visto por',agoNow:'ahora mismo',agoSec:'hace {n} s',agoMin:'hace {n} min',agoHour:'hace {n} h',agoDay:'hace {n} día',agoDays:'hace {n} días',editProfile:'Editar perfil',pwRuleMin:'La contraseña debe tener al menos 6 caracteres.',pwRuleMinNew:'La contraseña nueva debe tener al menos 6 caracteres.'},
 en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players',reply:'Reply',deleteComment:'Delete comment',deleteCommentQ:'Delete this comment? This cannot be undone.',commentDeleted:'🗑️ Comment deleted.',pushTitle:'Phone notifications',pushDesc:'Get alerts on your phone even when you are not in the app. Only if you tap «Allow».',pushEnable:'🔔 Turn on notifications',pushDisable:'Turn off',pushOn:'✅ On for this phone',pushOff:'They are off on this phone',pushDenied:'🚫 Blocked in the browser. Allow them in the browser settings for this site.',pushUnsupported:'This browser does not support push notifications.',pushNotConfigured:'🔔 Coming soon: phone notifications are being set up.',pushIos:'On iPhone, first install the app: Share → «Add to Home Screen», open it from there and turn notifications on.',pushEnabledToast:'🔔 Notifications on for this phone.',pushDisabledToast:'🔕 Notifications off for this phone.',pushError:'Could not turn them on. Try again.',notifAutoDelete:'Notifications delete themselves every week (7 days).',clanPosts:'Clan posts',clanNotices:'Clan notices',leaveClan:'Leave clan',backToClan:'Back to clan profile',unreadMsgs:'unread',allianceNoPerm:'You cannot send or answer alliances. Only the leader and subchiefs of this clan can do that.',clanProfile:'Clan profile',sndTitle:'Alert sound (inside the app)',sndListen:'▶ Listen',sndNone:'🔇 No sound',snd_classic:'Classic',snd_bell:'Bell',snd_arcade:'Arcade',snd_bubble:'Bubble',snd_crystal:'Crystal',snd_wood:'Wood',snd_digital:'Digital',snd_soft:'Soft',snd_alert:'Alert',snd_madout:'MadOut',prefsTitle:'Which alerts do you want',prefsNote:'Applies to phone push and the in-app sound. Inside the app, notifications are always kept.',prefsSaved:'✅ Preferences saved.',muteTitle:'Mute people',muteBtn:'🔇 Mute',unmuteBtn:'🔊 Unmute',mutedTag:'no push or sound',noMutePeople:'You have no added friends yet.',cat_messages:'Messages',cat_comments:'Comments and reactions',cat_mentions:'Mentions',cat_friends:'Friend requests',cat_clan:'Clan (invites, alliances and chat)',cat_stories:'Stories',cat_notices:'Notices and posts',cat_tickets:'Tickets',cat_profile_likes:'Profile likes',cat_system:'System',adultBlocked:'You cannot post this image: +18 content detected.',policies:'Terms of use',notOfficial:'MO2 Social is not an official MadOut 2 page',acceptPolicies:'By registering you accept the',switchAccount:'Switch account',seenLabel:'Seen',seenByTitle:'Seen by',agoNow:'just now',agoSec:'{n}s ago',agoMin:'{n} min ago',agoHour:'{n} h ago',agoDay:'{n} day ago',agoDays:'{n} days ago',editProfile:'Edit profile',pwRuleMin:'The password must be at least 6 characters.',pwRuleMinNew:'The new password must be at least 6 characters.'},
@@ -3992,6 +4018,39 @@ async function answerGroupInvite(convId, join){
     });
   }
 }
+/* ===== TARJETA DE AMIGO EN EL SELECTOR DE GRUPO (v65) =====
+   Fila-tarjeta moderna: foto (con punto de presencia, SIN onclick
+   para que tocarla marque la casilla en vez de abrir el perfil),
+   nombre con las mismas insignias de nameHtml (💎 admin, 👑/⭐/🛡️
+   de clan y banderita del clan), y debajo bandera del país + país ·
+   ID de jugador. El checkbox .g-member va oculto dentro del <label>:
+   createGroup() sigue leyendo '.g-member:checked' igual que antes. */
+function groupPickRowHtml(p){
+  const co = clanOf(p.id);
+  const flag = countryFlag(p.country);
+  const sub = (flag ? flag+' ' : '') + esc(p.country||'') +
+    (p.country ? ' · ' : '') + 'ID ' + esc(p.player_id||'');
+  return '<label class="gpick" data-key="gpick-'+p.id+'" data-search="'+esc((p.username+' '+(p.player_id||'')+' '+(p.country||'')).toLowerCase())+'">' +
+    '<input type="checkbox" class="g-member" value="'+p.id+'" onchange="groupPickChanged(this)">' +
+    '<span class="avatarwrap"><img class="avatar" src="'+esc(p.avatar_url||LOGO)+'" alt="">' +
+    '<span class="presencedot'+(isOnline(p)?' on':'')+'" data-presence-dot="'+p.id+'" title="'+(isOnline(p)?'En línea':'Desconectado')+'"></span></span>' +
+    '<span class="gpick-info"><span class="gpick-name">' +
+      adminInsignia(p) + (co?rankIcon(co.role):'') + clanBadgeHtml(p.id) + esc(p.username) + '</span>' +
+    '<span class="gpick-sub">'+sub+'</span></span>' +
+    '<span class="gpick-check">✓</span></label>';
+}
+function groupPickChanged(input){
+  const row = input.closest('.gpick');
+  if(row) row.classList.toggle('sel', input.checked);
+  const n = document.querySelectorAll('.g-member:checked').length;
+  const c = $('#g-count-num'); if(c) c.textContent = n;
+}
+function filterGroupPicks(q){
+  q = (q||'').trim().toLowerCase();
+  document.querySelectorAll('.gpick').forEach(r=>{
+    r.style.display = !q || (r.dataset.search||'').includes(q) ? '' : 'none';
+  });
+}
 function newGroupForm(){
   const friends = FRIENDSHIPS.filter(f=>f.status==='accepted')
     .map(f=>PROFILES[f.requester_id===ME.id?f.addressee_id:f.requester_id]).filter(Boolean);
@@ -4001,7 +4060,11 @@ function newGroupForm(){
     '<label>Color del grupo</label><input type="color" id="g-color" value="#e50914" oninput="previewTheme(this,\'#g-themed\')">' +
     '<label>Imagen de fondo del chat (opcional)</label>' + uploadBtn('g-bg','image/*','🖼️ Subir imagen de fondo') +
     '<p class="mut small">Solo puedes invitar a tus amigos.</p>' +
-    friends.map(p=>'<div class="check"><input type="checkbox" class="g-member" value="'+p.id+'"><label>'+esc(p.username)+'</label></div>').join('') +
+    (friends.length
+      ? '<input id="g-search" placeholder="🔎 Buscar amigo por nombre o ID…" oninput="filterGroupPicks(this.value)">' +
+        '<div class="gpick-list">' + friends.map(p=>groupPickRowHtml(p)).join('') + '</div>' +
+        '<div class="gpick-count">✅ <b id="g-count-num">0</b> seleccionados</div>'
+      : '<p class="mut small">Todavía no tienes amigos agregados.</p>') +
     '<div class="row" style="margin-top:12px"><button class="primary" onclick="createGroup()">'+t('newGroup')+'</button>' +
     '<button onclick="closeModal()">'+t('cancel')+'</button></div></div>');
 }
