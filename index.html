@@ -450,6 +450,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .seenrow{display:flex;align-items:center;gap:0;margin-top:4px;cursor:pointer;width:fit-content;margin-left:auto}
 .seenava{width:17px;height:17px;border-radius:50%;object-fit:cover;border:2px solid rgba(232,234,240,.85);margin-left:-5px;box-shadow:0 2px 6px rgba(0,0,0,.6);background:#222}
 .seenava:first-child{margin-left:0}
+.seentext{font-size:.68rem;color:var(--mut);margin-left:7px;white-space:nowrap;align-self:center}
 .seenmore{width:17px;height:17px;border-radius:50%;margin-left:-5px;background:linear-gradient(145deg,#3a3a48,#1c1c26);border:2px solid rgba(232,234,240,.85);color:#fff;font-size:.48rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .typingind{margin:2px 16px 0;color:var(--mut);font-size:.85rem;font-style:italic;min-height:1.1em}
 .typingind .tdots span{display:inline-block;animation:tblink 1.2s infinite}
@@ -622,10 +623,10 @@ const LANGS = {es:'Español',en:'English',pt:'Português',ru:'Русский'};
 const COUNTRY_LANG = {'México':'es','España':'es','Colombia':'es','Argentina':'es','Chile':'es','Perú':'es','Venezuela':'es','Ecuador':'es','Guatemala':'es','Bolivia':'es','Cuba':'es','República Dominicana':'es','Honduras':'es','Paraguay':'es','El Salvador':'es','Nicaragua':'es','Costa Rica':'es','Panamá':'es','Uruguay':'es','Estados Unidos':'en','Reino Unido':'en','Canadá':'en','Australia':'en','Brasil':'pt','Portugal':'pt','Rusia':'ru','Ucrania':'ru','Bielorrusia':'ru','Kazajistán':'ru'};
 const COUNTRIES = Object.keys(COUNTRY_LANG).concat(['Otro']);
 const I18N = {
-es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores',reply:'Responder',deleteComment:'Borrar comentario',deleteCommentQ:'¿Borrar este comentario? No se puede deshacer.',commentDeleted:'🗑️ Comentario borrado.',pushTitle:'Notificaciones al celular',pushDesc:'Recibe avisos en tu celular aunque no estés dentro de la app. Solo si tú das «Permitir».',pushEnable:'🔔 Activar notificaciones',pushDisable:'Desactivar',pushOn:'✅ Activadas en este celular',pushOff:'Están desactivadas en este celular',pushDenied:'🚫 Bloqueadas en el navegador. Actívalas en los ajustes del navegador para este sitio.',pushUnsupported:'Este navegador no soporta notificaciones push.',pushNotConfigured:'🔔 Muy pronto: las notificaciones al celular se están activando.',pushIos:'En iPhone primero instala la app: Compartir → «Añadir a pantalla de inicio», ábrela desde ahí y activa las notificaciones.',pushEnabledToast:'🔔 Notificaciones activadas en este celular.',pushDisabledToast:'🔕 Notificaciones desactivadas en este celular.',pushError:'No se pudieron activar. Inténtalo de nuevo.',notifAutoDelete:'Las notificaciones se borran solas cada semana (7 días).',clanPosts:'Publicaciones del clan',clanNotices:'Avisos del clan',leaveClan:'Dejar clan',backToClan:'Volver al perfil del clan',unreadMsgs:'sin leer',allianceNoPerm:'No puedes enviar ni responder alianzas. Solo el líder y los subjefes de este clan pueden hacerlo.',clanProfile:'Perfil del clan',sndTitle:'Sonido de avisos (dentro de la app)',sndListen:'▶ Escuchar',sndNone:'🔇 Sin sonido',snd_classic:'Clásico',snd_bell:'Campana',snd_arcade:'Arcade',snd_bubble:'Burbuja',snd_crystal:'Cristal',snd_wood:'Madera',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Qué avisos quieres recibir',prefsNote:'Aplica al push del celular y al sonido dentro de la app. Dentro de la app las notificaciones siempre quedan guardadas.',prefsSaved:'✅ Gustos guardados.',muteTitle:'Silenciar personas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Activar',mutedTag:'sin push ni sonido',noMutePeople:'Todavía no tienes amigos agregados.',cat_messages:'Mensajes',cat_comments:'Comentarios y reacciones',cat_mentions:'Etiquetas',cat_friends:'Solicitudes de amistad',cat_clan:'Clan (invitaciones, alianzas y chat)',cat_stories:'Historias',cat_notices:'Avisos y publicaciones',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'No puedes publicar esta imagen: contenido +18 detectado.',policies:'Políticas de uso',notOfficial:'MO2 Social no es una página oficial de MadOut 2',acceptPolicies:'Al registrarte aceptas las',switchAccount:'Cambiar de cuenta'},
-en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players',reply:'Reply',deleteComment:'Delete comment',deleteCommentQ:'Delete this comment? This cannot be undone.',commentDeleted:'🗑️ Comment deleted.',pushTitle:'Phone notifications',pushDesc:'Get alerts on your phone even when you are not in the app. Only if you tap «Allow».',pushEnable:'🔔 Turn on notifications',pushDisable:'Turn off',pushOn:'✅ On for this phone',pushOff:'They are off on this phone',pushDenied:'🚫 Blocked in the browser. Allow them in the browser settings for this site.',pushUnsupported:'This browser does not support push notifications.',pushNotConfigured:'🔔 Coming soon: phone notifications are being set up.',pushIos:'On iPhone, first install the app: Share → «Add to Home Screen», open it from there and turn notifications on.',pushEnabledToast:'🔔 Notifications on for this phone.',pushDisabledToast:'🔕 Notifications off for this phone.',pushError:'Could not turn them on. Try again.',notifAutoDelete:'Notifications delete themselves every week (7 days).',clanPosts:'Clan posts',clanNotices:'Clan notices',leaveClan:'Leave clan',backToClan:'Back to clan profile',unreadMsgs:'unread',allianceNoPerm:'You cannot send or answer alliances. Only the leader and subchiefs of this clan can do that.',clanProfile:'Clan profile',sndTitle:'Alert sound (inside the app)',sndListen:'▶ Listen',sndNone:'🔇 No sound',snd_classic:'Classic',snd_bell:'Bell',snd_arcade:'Arcade',snd_bubble:'Bubble',snd_crystal:'Crystal',snd_wood:'Wood',snd_digital:'Digital',snd_soft:'Soft',snd_alert:'Alert',snd_madout:'MadOut',prefsTitle:'Which alerts do you want',prefsNote:'Applies to phone push and the in-app sound. Inside the app, notifications are always kept.',prefsSaved:'✅ Preferences saved.',muteTitle:'Mute people',muteBtn:'🔇 Mute',unmuteBtn:'🔊 Unmute',mutedTag:'no push or sound',noMutePeople:'You have no added friends yet.',cat_messages:'Messages',cat_comments:'Comments and reactions',cat_mentions:'Mentions',cat_friends:'Friend requests',cat_clan:'Clan (invites, alliances and chat)',cat_stories:'Stories',cat_notices:'Notices and posts',cat_tickets:'Tickets',cat_profile_likes:'Profile likes',cat_system:'System',adultBlocked:'You cannot post this image: +18 content detected.',policies:'Terms of use',notOfficial:'MO2 Social is not an official MadOut 2 page',acceptPolicies:'By registering you accept the',switchAccount:'Switch account'},
-pt:{wall:'Mural',messages:'Mensagens',clans:'Clãs',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Criar conta',logout:'Encerrar sessão',publish:'Publicar',comment:'Comentar',comments:'Comentários',like:'Reagir',report:'Denunciar',edit:'Editar',edited:'(editado)',save:'Salvar',cancel:'Cancelar',send:'Enviar',search:'Buscar jogadores por nome ou ID…',addFriend:'Adicionar amigo',pending:'Solicitação pendente',accept:'Aceitar',reject:'Recusar',removeFriend:'Remover amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuários bloqueados',settings:'Configurações',language:'Idioma',changePassword:'Alterar senha',notifications:'Notificações',community:'Comunidade',whatsUp:'O que você quer compartilhar?',myProfile:'Meu perfil',admin:'Painel Admin',groups:'Grupos',newGroup:'Novo grupo',join:'Entrar',leave:'Sair do grupo',members:'Membros',alliances:'Alianças',manageClan:'Gerenciar clã',registerClan:'É líder? Registrar meu clã',requestJoin:'Solicitar entrada',clanChat:'Chat do clã',notices:'Avisos',photos:'Fotos / Publicações',status:'Status / frase',activity:'Atividade',theme:'Cor do meu perfil',country:'País',username:'Nome de usuário no jogo',password:'Senha',currentPassword:'Senha atual',newPassword:'Nova senha',noPosts:'Ainda não há publicações.',noChats:'Ainda sem conversas. Adicione amigos.',friendsList:'Meus amigos',requests:'Solicitações',discover:'Buscar jogadores',reply:'Responder',deleteComment:'Excluir comentário',deleteCommentQ:'Excluir este comentário? Não dá para desfazer.',commentDeleted:'🗑️ Comentário excluído.',pushTitle:'Notificações no celular',pushDesc:'Receba avisos no celular mesmo fora do app. Só se você tocar em «Permitir».',pushEnable:'🔔 Ativar notificações',pushDisable:'Desativar',pushOn:'✅ Ativadas neste celular',pushOff:'Estão desativadas neste celular',pushDenied:'🚫 Bloqueadas no navegador. Permita nas configurações do navegador para este site.',pushUnsupported:'Este navegador não suporta notificações push.',pushNotConfigured:'🔔 Em breve: as notificações no celular estão sendo ativadas.',pushIos:'No iPhone, primeiro instale o app: Compartilhar → «Adicionar à Tela de Início», abra por lá e ative as notificações.',pushEnabledToast:'🔔 Notificações ativadas neste celular.',pushDisabledToast:'🔕 Notificações desativadas neste celular.',pushError:'Não foi possível ativar. Tente de novo.',notifAutoDelete:'As notificações se apagam sozinhas toda semana (7 dias).',clanPosts:'Publicações do clã',clanNotices:'Avisos do clã',leaveClan:'Sair do clã',backToClan:'Voltar ao perfil do clã',unreadMsgs:'não lidas',allianceNoPerm:'Você não pode enviar nem responder alianças. Só o líder e os subchefes deste clã podem fazer isso.',clanProfile:'Perfil do clã',sndTitle:'Som dos avisos (dentro do app)',sndListen:'▶ Ouvir',sndNone:'🔇 Sem som',snd_classic:'Clássico',snd_bell:'Sino',snd_arcade:'Arcade',snd_bubble:'Bolha',snd_crystal:'Cristal',snd_wood:'Madeira',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Quais avisos você quer receber',prefsNote:'Vale para o push no celular e o som dentro do app. Dentro do app as notificações sempre ficam salvas.',prefsSaved:'✅ Preferências salvas.',muteTitle:'Silenciar pessoas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Ativar',mutedTag:'sem push nem som',noMutePeople:'Você ainda não tem amigos adicionados.',cat_messages:'Mensagens',cat_comments:'Comentários e reações',cat_mentions:'Marcações',cat_friends:'Solicitações de amizade',cat_clan:'Clã (convites, alianças e chat)',cat_stories:'Histórias',cat_notices:'Avisos e publicações',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'Você não pode publicar esta imagem: conteúdo +18 detectado.',policies:'Políticas de uso',notOfficial:'O MO2 Social não é uma página oficial do MadOut 2',acceptPolicies:'Ao se registrar você aceita as',switchAccount:'Trocar de conta'},
-ru:{wall:'Лента',messages:'Сообщения',clans:'Кланы',friends:'Друзья',profile:'Профиль',login:'Войти',register:'Создать аккаунт',logout:'Выйти из аккаунта',publish:'Опубликовать',comment:'Комментировать',comments:'Комментарии',like:'Реакция',report:'Пожаловаться',edit:'Изменить',edited:'(изменено)',save:'Сохранить',cancel:'Отмена',send:'Отправить',search:'Поиск игроков по имени или ID…',addFriend:'Добавить в друзья',pending:'Заявка отправлена',accept:'Принять',reject:'Отклонить',removeFriend:'Удалить из друзей',block:'Заблокировать',unblock:'Разблокировать',blocked:'Заблокированные',settings:'Настройки',language:'Язык',changePassword:'Сменить пароль',notifications:'Уведомления',community:'Сообщество',whatsUp:'Чем хочешь поделиться?',myProfile:'Мой профиль',admin:'Панель админа',groups:'Группы',newGroup:'Новая группа',join:'Вступить',leave:'Покинуть группу',members:'Участники',alliances:'Альянсы',manageClan:'Управление кланом',registerClan:'Ты лидер? Зарегистрировать клан',requestJoin:'Подать заявку',clanChat:'Чат клана',notices:'Объявления',photos:'Фото / Публикации',status:'Статус / фраза',activity:'Активность',theme:'Цвет профиля',country:'Страна',username:'Имя в игре',password:'Пароль',currentPassword:'Текущий пароль',newPassword:'Новый пароль',noPosts:'Пока нет публикаций.',noChats:'Пока нет чатов. Добавь друзей.',friendsList:'Мои друзья',requests:'Заявки',discover:'Найти игроков',reply:'Ответить',deleteComment:'Удалить комментарий',deleteCommentQ:'Удалить этот комментарий? Это нельзя отменить.',commentDeleted:'🗑️ Комментарий удалён.',pushTitle:'Уведомления на телефон',pushDesc:'Получай оповещения на телефон, даже когда ты не в приложении. Только если нажмёшь «Разрешить».',pushEnable:'🔔 Включить уведомления',pushDisable:'Выключить',pushOn:'✅ Включены на этом телефоне',pushOff:'Выключены на этом телефоне',pushDenied:'🚫 Заблокированы в браузере. Разреши их в настройках браузера для этого сайта.',pushUnsupported:'Этот браузер не поддерживает push-уведомления.',pushNotConfigured:'🔔 Скоро: уведомления на телефон настраиваются.',pushIos:'На iPhone сначала установи приложение: Поделиться → «На экран Домой», открой его оттуда и включи уведомления.',pushEnabledToast:'🔔 Уведомления включены на этом телефоне.',pushDisabledToast:'🔕 Уведомления выключены на этом телефоне.',pushError:'Не удалось включить. Попробуй ещё раз.',notifAutoDelete:'Уведомления удаляются сами каждую неделю (7 дней).',clanPosts:'Публикации клана',clanNotices:'Объявления клана',leaveClan:'Покинуть клан',backToClan:'Назад к профилю клана',unreadMsgs:'непрочитано',allianceNoPerm:'Ты не можешь отправлять или отвечать на альянсы. Это могут только лидер и заместители этого клана.',clanProfile:'Профиль клана',sndTitle:'Звук оповещений (в приложении)',sndListen:'▶ Слушать',sndNone:'🔇 Без звука',snd_classic:'Классика',snd_bell:'Колокол',snd_arcade:'Аркада',snd_bubble:'Пузырь',snd_crystal:'Хрусталь',snd_wood:'Дерево',snd_digital:'Цифровой',snd_soft:'Мягкий',snd_alert:'Тревога',snd_madout:'MadOut',prefsTitle:'Какие оповещения получать',prefsNote:'Действует на push на телефон и звук в приложении. Внутри приложения уведомления всегда сохраняются.',prefsSaved:'✅ Настройки сохранены.',muteTitle:'Заглушить людей',muteBtn:'🔇 Заглушить',unmuteBtn:'🔊 Включить',mutedTag:'без push и звука',noMutePeople:'У тебя пока нет добавленных друзей.',cat_messages:'Сообщения',cat_comments:'Комментарии и реакции',cat_mentions:'Отметки',cat_friends:'Заявки в друзья',cat_clan:'Клан (приглашения, альянсы и чат)',cat_stories:'Истории',cat_notices:'Объявления и публикации',cat_tickets:'Тикеты',cat_profile_likes:'Лайки профиля',cat_system:'Система',adultBlocked:'Нельзя опубликовать это изображение: обнаружен контент +18.',policies:'Правила использования',notOfficial:'MO2 Social — не официальная страница MadOut 2',acceptPolicies:'Регистрируясь, вы принимаете',switchAccount:'Сменить аккаунт'},
+es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores',reply:'Responder',deleteComment:'Borrar comentario',deleteCommentQ:'¿Borrar este comentario? No se puede deshacer.',commentDeleted:'🗑️ Comentario borrado.',pushTitle:'Notificaciones al celular',pushDesc:'Recibe avisos en tu celular aunque no estés dentro de la app. Solo si tú das «Permitir».',pushEnable:'🔔 Activar notificaciones',pushDisable:'Desactivar',pushOn:'✅ Activadas en este celular',pushOff:'Están desactivadas en este celular',pushDenied:'🚫 Bloqueadas en el navegador. Actívalas en los ajustes del navegador para este sitio.',pushUnsupported:'Este navegador no soporta notificaciones push.',pushNotConfigured:'🔔 Muy pronto: las notificaciones al celular se están activando.',pushIos:'En iPhone primero instala la app: Compartir → «Añadir a pantalla de inicio», ábrela desde ahí y activa las notificaciones.',pushEnabledToast:'🔔 Notificaciones activadas en este celular.',pushDisabledToast:'🔕 Notificaciones desactivadas en este celular.',pushError:'No se pudieron activar. Inténtalo de nuevo.',notifAutoDelete:'Las notificaciones se borran solas cada semana (7 días).',clanPosts:'Publicaciones del clan',clanNotices:'Avisos del clan',leaveClan:'Dejar clan',backToClan:'Volver al perfil del clan',unreadMsgs:'sin leer',allianceNoPerm:'No puedes enviar ni responder alianzas. Solo el líder y los subjefes de este clan pueden hacerlo.',clanProfile:'Perfil del clan',sndTitle:'Sonido de avisos (dentro de la app)',sndListen:'▶ Escuchar',sndNone:'🔇 Sin sonido',snd_classic:'Clásico',snd_bell:'Campana',snd_arcade:'Arcade',snd_bubble:'Burbuja',snd_crystal:'Cristal',snd_wood:'Madera',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Qué avisos quieres recibir',prefsNote:'Aplica al push del celular y al sonido dentro de la app. Dentro de la app las notificaciones siempre quedan guardadas.',prefsSaved:'✅ Gustos guardados.',muteTitle:'Silenciar personas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Activar',mutedTag:'sin push ni sonido',noMutePeople:'Todavía no tienes amigos agregados.',cat_messages:'Mensajes',cat_comments:'Comentarios y reacciones',cat_mentions:'Etiquetas',cat_friends:'Solicitudes de amistad',cat_clan:'Clan (invitaciones, alianzas y chat)',cat_stories:'Historias',cat_notices:'Avisos y publicaciones',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'No puedes publicar esta imagen: contenido +18 detectado.',policies:'Políticas de uso',notOfficial:'MO2 Social no es una página oficial de MadOut 2',acceptPolicies:'Al registrarte aceptas las',switchAccount:'Cambiar de cuenta',seenLabel:'Visto',seenByTitle:'Visto por',agoNow:'ahora mismo',agoSec:'hace {n} s',agoMin:'hace {n} min',agoHour:'hace {n} h',agoDay:'hace {n} día',agoDays:'hace {n} días'},
+en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players',reply:'Reply',deleteComment:'Delete comment',deleteCommentQ:'Delete this comment? This cannot be undone.',commentDeleted:'🗑️ Comment deleted.',pushTitle:'Phone notifications',pushDesc:'Get alerts on your phone even when you are not in the app. Only if you tap «Allow».',pushEnable:'🔔 Turn on notifications',pushDisable:'Turn off',pushOn:'✅ On for this phone',pushOff:'They are off on this phone',pushDenied:'🚫 Blocked in the browser. Allow them in the browser settings for this site.',pushUnsupported:'This browser does not support push notifications.',pushNotConfigured:'🔔 Coming soon: phone notifications are being set up.',pushIos:'On iPhone, first install the app: Share → «Add to Home Screen», open it from there and turn notifications on.',pushEnabledToast:'🔔 Notifications on for this phone.',pushDisabledToast:'🔕 Notifications off for this phone.',pushError:'Could not turn them on. Try again.',notifAutoDelete:'Notifications delete themselves every week (7 days).',clanPosts:'Clan posts',clanNotices:'Clan notices',leaveClan:'Leave clan',backToClan:'Back to clan profile',unreadMsgs:'unread',allianceNoPerm:'You cannot send or answer alliances. Only the leader and subchiefs of this clan can do that.',clanProfile:'Clan profile',sndTitle:'Alert sound (inside the app)',sndListen:'▶ Listen',sndNone:'🔇 No sound',snd_classic:'Classic',snd_bell:'Bell',snd_arcade:'Arcade',snd_bubble:'Bubble',snd_crystal:'Crystal',snd_wood:'Wood',snd_digital:'Digital',snd_soft:'Soft',snd_alert:'Alert',snd_madout:'MadOut',prefsTitle:'Which alerts do you want',prefsNote:'Applies to phone push and the in-app sound. Inside the app, notifications are always kept.',prefsSaved:'✅ Preferences saved.',muteTitle:'Mute people',muteBtn:'🔇 Mute',unmuteBtn:'🔊 Unmute',mutedTag:'no push or sound',noMutePeople:'You have no added friends yet.',cat_messages:'Messages',cat_comments:'Comments and reactions',cat_mentions:'Mentions',cat_friends:'Friend requests',cat_clan:'Clan (invites, alliances and chat)',cat_stories:'Stories',cat_notices:'Notices and posts',cat_tickets:'Tickets',cat_profile_likes:'Profile likes',cat_system:'System',adultBlocked:'You cannot post this image: +18 content detected.',policies:'Terms of use',notOfficial:'MO2 Social is not an official MadOut 2 page',acceptPolicies:'By registering you accept the',switchAccount:'Switch account',seenLabel:'Seen',seenByTitle:'Seen by',agoNow:'just now',agoSec:'{n}s ago',agoMin:'{n} min ago',agoHour:'{n} h ago',agoDay:'{n} day ago',agoDays:'{n} days ago'},
+pt:{wall:'Mural',messages:'Mensagens',clans:'Clãs',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Criar conta',logout:'Encerrar sessão',publish:'Publicar',comment:'Comentar',comments:'Comentários',like:'Reagir',report:'Denunciar',edit:'Editar',edited:'(editado)',save:'Salvar',cancel:'Cancelar',send:'Enviar',search:'Buscar jogadores por nome ou ID…',addFriend:'Adicionar amigo',pending:'Solicitação pendente',accept:'Aceitar',reject:'Recusar',removeFriend:'Remover amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuários bloqueados',settings:'Configurações',language:'Idioma',changePassword:'Alterar senha',notifications:'Notificações',community:'Comunidade',whatsUp:'O que você quer compartilhar?',myProfile:'Meu perfil',admin:'Painel Admin',groups:'Grupos',newGroup:'Novo grupo',join:'Entrar',leave:'Sair do grupo',members:'Membros',alliances:'Alianças',manageClan:'Gerenciar clã',registerClan:'É líder? Registrar meu clã',requestJoin:'Solicitar entrada',clanChat:'Chat do clã',notices:'Avisos',photos:'Fotos / Publicações',status:'Status / frase',activity:'Atividade',theme:'Cor do meu perfil',country:'País',username:'Nome de usuário no jogo',password:'Senha',currentPassword:'Senha atual',newPassword:'Nova senha',noPosts:'Ainda não há publicações.',noChats:'Ainda sem conversas. Adicione amigos.',friendsList:'Meus amigos',requests:'Solicitações',discover:'Buscar jogadores',reply:'Responder',deleteComment:'Excluir comentário',deleteCommentQ:'Excluir este comentário? Não dá para desfazer.',commentDeleted:'🗑️ Comentário excluído.',pushTitle:'Notificações no celular',pushDesc:'Receba avisos no celular mesmo fora do app. Só se você tocar em «Permitir».',pushEnable:'🔔 Ativar notificações',pushDisable:'Desativar',pushOn:'✅ Ativadas neste celular',pushOff:'Estão desativadas neste celular',pushDenied:'🚫 Bloqueadas no navegador. Permita nas configurações do navegador para este site.',pushUnsupported:'Este navegador não suporta notificações push.',pushNotConfigured:'🔔 Em breve: as notificações no celular estão sendo ativadas.',pushIos:'No iPhone, primeiro instale o app: Compartilhar → «Adicionar à Tela de Início», abra por lá e ative as notificações.',pushEnabledToast:'🔔 Notificações ativadas neste celular.',pushDisabledToast:'🔕 Notificações desativadas neste celular.',pushError:'Não foi possível ativar. Tente de novo.',notifAutoDelete:'As notificações se apagam sozinhas toda semana (7 dias).',clanPosts:'Publicações do clã',clanNotices:'Avisos do clã',leaveClan:'Sair do clã',backToClan:'Voltar ao perfil do clã',unreadMsgs:'não lidas',allianceNoPerm:'Você não pode enviar nem responder alianças. Só o líder e os subchefes deste clã podem fazer isso.',clanProfile:'Perfil do clã',sndTitle:'Som dos avisos (dentro do app)',sndListen:'▶ Ouvir',sndNone:'🔇 Sem som',snd_classic:'Clássico',snd_bell:'Sino',snd_arcade:'Arcade',snd_bubble:'Bolha',snd_crystal:'Cristal',snd_wood:'Madeira',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Quais avisos você quer receber',prefsNote:'Vale para o push no celular e o som dentro do app. Dentro do app as notificações sempre ficam salvas.',prefsSaved:'✅ Preferências salvas.',muteTitle:'Silenciar pessoas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Ativar',mutedTag:'sem push nem som',noMutePeople:'Você ainda não tem amigos adicionados.',cat_messages:'Mensagens',cat_comments:'Comentários e reações',cat_mentions:'Marcações',cat_friends:'Solicitações de amizade',cat_clan:'Clã (convites, alianças e chat)',cat_stories:'Histórias',cat_notices:'Avisos e publicações',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'Você não pode publicar esta imagem: conteúdo +18 detectado.',policies:'Políticas de uso',notOfficial:'O MO2 Social não é uma página oficial do MadOut 2',acceptPolicies:'Ao se registrar você aceita as',switchAccount:'Trocar de conta',seenLabel:'Visto',seenByTitle:'Visto por',agoNow:'agora mesmo',agoSec:'há {n} s',agoMin:'há {n} min',agoHour:'há {n} h',agoDay:'há {n} dia',agoDays:'há {n} dias'},
+ru:{wall:'Лента',messages:'Сообщения',clans:'Кланы',friends:'Друзья',profile:'Профиль',login:'Войти',register:'Создать аккаунт',logout:'Выйти из аккаунта',publish:'Опубликовать',comment:'Комментировать',comments:'Комментарии',like:'Реакция',report:'Пожаловаться',edit:'Изменить',edited:'(изменено)',save:'Сохранить',cancel:'Отмена',send:'Отправить',search:'Поиск игроков по имени или ID…',addFriend:'Добавить в друзья',pending:'Заявка отправлена',accept:'Принять',reject:'Отклонить',removeFriend:'Удалить из друзей',block:'Заблокировать',unblock:'Разблокировать',blocked:'Заблокированные',settings:'Настройки',language:'Язык',changePassword:'Сменить пароль',notifications:'Уведомления',community:'Сообщество',whatsUp:'Чем хочешь поделиться?',myProfile:'Мой профиль',admin:'Панель админа',groups:'Группы',newGroup:'Новая группа',join:'Вступить',leave:'Покинуть группу',members:'Участники',alliances:'Альянсы',manageClan:'Управление кланом',registerClan:'Ты лидер? Зарегистрировать клан',requestJoin:'Подать заявку',clanChat:'Чат клана',notices:'Объявления',photos:'Фото / Публикации',status:'Статус / фраза',activity:'Активность',theme:'Цвет профиля',country:'Страна',username:'Имя в игре',password:'Пароль',currentPassword:'Текущий пароль',newPassword:'Новый пароль',noPosts:'Пока нет публикаций.',noChats:'Пока нет чатов. Добавь друзей.',friendsList:'Мои друзья',requests:'Заявки',discover:'Найти игроков',reply:'Ответить',deleteComment:'Удалить комментарий',deleteCommentQ:'Удалить этот комментарий? Это нельзя отменить.',commentDeleted:'🗑️ Комментарий удалён.',pushTitle:'Уведомления на телефон',pushDesc:'Получай оповещения на телефон, даже когда ты не в приложении. Только если нажмёшь «Разрешить».',pushEnable:'🔔 Включить уведомления',pushDisable:'Выключить',pushOn:'✅ Включены на этом телефоне',pushOff:'Выключены на этом телефоне',pushDenied:'🚫 Заблокированы в браузере. Разреши их в настройках браузера для этого сайта.',pushUnsupported:'Этот браузер не поддерживает push-уведомления.',pushNotConfigured:'🔔 Скоро: уведомления на телефон настраиваются.',pushIos:'На iPhone сначала установи приложение: Поделиться → «На экран Домой», открой его оттуда и включи уведомления.',pushEnabledToast:'🔔 Уведомления включены на этом телефоне.',pushDisabledToast:'🔕 Уведомления выключены на этом телефоне.',pushError:'Не удалось включить. Попробуй ещё раз.',notifAutoDelete:'Уведомления удаляются сами каждую неделю (7 дней).',clanPosts:'Публикации клана',clanNotices:'Объявления клана',leaveClan:'Покинуть клан',backToClan:'Назад к профилю клана',unreadMsgs:'непрочитано',allianceNoPerm:'Ты не можешь отправлять или отвечать на альянсы. Это могут только лидер и заместители этого клана.',clanProfile:'Профиль клана',sndTitle:'Звук оповещений (в приложении)',sndListen:'▶ Слушать',sndNone:'🔇 Без звука',snd_classic:'Классика',snd_bell:'Колокол',snd_arcade:'Аркада',snd_bubble:'Пузырь',snd_crystal:'Хрусталь',snd_wood:'Дерево',snd_digital:'Цифровой',snd_soft:'Мягкий',snd_alert:'Тревога',snd_madout:'MadOut',prefsTitle:'Какие оповещения получать',prefsNote:'Действует на push на телефон и звук в приложении. Внутри приложения уведомления всегда сохраняются.',prefsSaved:'✅ Настройки сохранены.',muteTitle:'Заглушить людей',muteBtn:'🔇 Заглушить',unmuteBtn:'🔊 Включить',mutedTag:'без push и звука',noMutePeople:'У тебя пока нет добавленных друзей.',cat_messages:'Сообщения',cat_comments:'Комментарии и реакции',cat_mentions:'Отметки',cat_friends:'Заявки в друзья',cat_clan:'Клан (приглашения, альянсы и чат)',cat_stories:'Истории',cat_notices:'Объявления и публикации',cat_tickets:'Тикеты',cat_profile_likes:'Лайки профиля',cat_system:'Система',adultBlocked:'Нельзя опубликовать это изображение: обнаружен контент +18.',policies:'Правила использования',notOfficial:'MO2 Social — не официальная страница MadOut 2',acceptPolicies:'Регистрируясь, вы принимаете',switchAccount:'Сменить аккаунт',seenLabel:'Просмотрено',seenByTitle:'Просмотрели',agoNow:'только что',agoSec:'{n} с назад',agoMin:'{n} мин назад',agoHour:'{n} ч назад',agoDay:'{n} дн. назад',agoDays:'{n} дн. назад'},
 };
 let LANG = localStorage.getItem('mo2_lang') || 'es';
 const t = k => (I18N[LANG] && I18N[LANG][k]) || I18N.es[k] || k;
@@ -2042,6 +2043,7 @@ function markChatReadSoon(convId){
     CHAT_READ_TIMER = null;
     sb.from('conversation_members').update({ last_read_at:new Date().toISOString() })
       .eq('conversation_id',convId).eq('user_id',ME.id)
+      .then(()=>markChatNotifsRead(convId))
       .then(()=>refreshCounts()).then(()=>renderNav()).catch(()=>{});
   }, 800);
 }
@@ -2107,12 +2109,60 @@ function seenByFor(m, members){
       return wm && new Date(wm) >= new Date(m.created_at); })
     .map(x=>x.user_id);
 }
-function seenRowInnerHtml(seenBy){
-  return seenBy.slice(0,4).map(uid=>{
+/* v62: «Visto · hace X» — hora en que CADA quien vio el mensaje.
+   La hora sale de su marca de agua (seenWatermark: su last_read_at o
+   su último mensaje en la conversación, lo que sea mayor). Se guarda
+   el máximo por usuario en CHAT_SEEN_TIME y nunca retrocede. */
+let CHAT_SEEN_TIME = {}; // msgId -> { userId: ISO en que lo vio }
+function seenAgoText(iso){
+  if(!iso) return '';
+  const secs = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if(secs < 45) return t('agoNow');
+  if(secs < 60) return t('agoSec').replace('{n}', secs);
+  const mins = Math.round(secs / 60);
+  if(mins < 60) return t('agoMin').replace('{n}', mins);
+  const hrs = Math.round(mins / 60);
+  if(hrs < 24) return t('agoHour').replace('{n}', hrs);
+  const days = Math.round(hrs / 24);
+  return t(days===1 ? 'agoDay' : 'agoDays').replace('{n}', days);
+}
+function seenTimesFor(m, members){
+  const out = {};
+  (members||[])
+    .filter(x=>x.status==='accepted' && x.user_id!==m.sender_id)
+    .forEach(x=>{
+      const wm = seenWatermark(m.conversation_id, x);
+      if(wm && new Date(wm) >= new Date(m.created_at)) out[x.user_id] = wm;
+    });
+  return out;
+}
+function mergeSeenTimes(msgId, times){
+  const store = (CHAT_SEEN_TIME[msgId] = CHAT_SEEN_TIME[msgId] || {});
+  Object.keys(times||{}).forEach(uid=>{
+    if(!store[uid] || times[uid] > store[uid]) store[uid] = times[uid];
+  });
+  return store;
+}
+function seenRowTitle(seenBy, msgId){
+  const times = (msgId && CHAT_SEEN_TIME[msgId]) || {};
+  return seenBy.map(uid=>{
+    const pr = PROFILES[uid];
+    return ((pr && pr.username) || '') + (times[uid] ? ' · '+seenAgoText(times[uid]) : '');
+  }).join(', ');
+}
+function seenRowInnerHtml(seenBy, msgId){
+  const times = (msgId && CHAT_SEEN_TIME[msgId]) || {};
+  let html = seenBy.slice(0,4).map(uid=>{
       const pr = PROFILES[uid];
       return '<img class="seenava" src="'+esc((pr&&pr.avatar_url)||LOGO)+'" alt="">';
     }).join('') +
     (seenBy.length>4 ? '<span class="seenmore">+'+(seenBy.length-4)+'</span>' : '');
+  // Con UN solo lector (chat 1 a 1) el texto cabe junto a su foto:
+  // «Visto · hace 5 min». En grupos/clan el detalle va en el título
+  // (tooltip) y en la lista de «Visto por» al tocar la fila.
+  if(seenBy.length===1 && times[seenBy[0]])
+    html += '<span class="seentext">'+esc(t('seenLabel'))+' · '+esc(seenAgoText(times[seenBy[0]]))+'</span>';
+  return html;
 }
 /* Repinta las filas de «visto» de mis mensajes SIN tocar el resto del
    chat: une (nunca sustituye) lo ya marcado en CHAT_SEEN con lo recién
@@ -2122,6 +2172,7 @@ function applySeenRows(){
   Object.values(CURRENT_MESSAGES).forEach(m=>{
     if(m.sender_id!==ME.id) return;
     const fresh = seenByFor(m, CURRENT_CHAT_MEMBERS);
+    mergeSeenTimes(m.id, seenTimesFor(m, CURRENT_CHAT_MEMBERS));
     const merged = [...new Set([].concat(CHAT_SEEN[m.id]||[], fresh))];
     if(merged.length) CHAT_SEEN[m.id] = merged;
     if(!merged.length) return;
@@ -2130,14 +2181,18 @@ function applySeenRows(){
     let row = el.querySelector('.seenrow');
     if(!row){
       el.insertAdjacentHTML('beforeend',
-        '<div class="seenrow" title="Visto por" onclick="openSeenBy(\''+m.id+'\')"></div>');
+        '<div class="seenrow" onclick="openSeenBy(\''+m.id+'\')"></div>');
       row = el.querySelector('.seenrow');
     }
-    if(row) softSetHtml(row, seenRowInnerHtml(merged));
+    if(row){
+      row.title = t('seenByTitle')+': '+seenRowTitle(merged, m.id);
+      softSetHtml(row, seenRowInnerHtml(merged, m.id));
+    }
   });
 }
 /* «Visto» sin repintar: llega un last_read_at nuevo (realtime o sondeo)
    y solo se actualizan las miniaturas de mis mensajes. */
+setInterval(()=>{ if(window.ME && VIEW==='chat') applySeenRows(); }, 30000);
 function updateSeenUi(member){
   if(!member || VIEW!=='chat' || member.conversation_id!==VIEW_ARG) return;
   const i = CURRENT_CHAT_MEMBERS.findIndex(x=>x.user_id===member.user_id);
@@ -2174,6 +2229,7 @@ function startRealtime(){
         filter:'user_id=eq.'+ME.id}, payload=>{
       const n = payload.new;
       maybePlayNotifSound(n);
+      autoReadIfVisible(n); // v62: si ya lo estás viendo, se marca leído solo
       if(n && ['friend_request','friend_accepted','clan_request','clan_join',
                'clan_accepted','group_invite'].includes(n.type)) CACHE_AT = 0;
       scheduleRefreshCounts();
@@ -3049,6 +3105,7 @@ async function loadPosts(filterFn, themeColor, emptyHtml){
       if(!cr.error) commentReactions = cr.data || [];
     }
   }
+  queuePostAutoRead(ids); // v62: lo que se ve en pantalla deja de contar como aviso sin leer
   return (posts||[]).map(p=>postHtml(p,
     reactions.filter(r=>r.post_id===p.id), comments.filter(c=>c.post_id===p.id),
     themeColor, commentReactions)).join('')
@@ -3865,12 +3922,14 @@ function messageHtml(m, members, reactions){
       // mensaje: si respondió, vio lo anterior) con memoria de sesión
       // que nunca retrocede — ver seenByFor/seenWatermark.
       const seenBy = mine ? seenByFor(m, members) : [];
-      if(mine && seenBy.length)
+      if(mine && seenBy.length){
         CHAT_SEEN[m.id] = [...new Set([].concat(CHAT_SEEN[m.id]||[], seenBy))];
+        mergeSeenTimes(m.id, seenTimesFor(m, members));
+      }
       const seenShown = mine ? (CHAT_SEEN[m.id] || seenBy) : [];
       const seenHtml = seenShown.length
-        ? '<div class="seenrow" title="Visto por" onclick="openSeenBy(\''+m.id+'\')">' +
-          seenRowInnerHtml(seenShown) + '</div>'
+        ? '<div class="seenrow" title="'+esc(t('seenByTitle')+': '+seenRowTitle(seenShown, m.id))+'" onclick="openSeenBy(\''+m.id+'\')">' +
+          seenRowInnerHtml(seenShown, m.id) + '</div>'
         : '';
       const msgMenu =
         '<button onclick="closeAllDots();startReplyMessage(\''+m.conversation_id+'\',\''+m.id+'\')">↩️ Responder</button>' +
@@ -4040,6 +4099,7 @@ async function renderChat(convId, keepScroll){
   // Marcar leído y contadores en segundo plano: no bloquean ver el chat.
   sb.from('conversation_members').update({ last_read_at:new Date().toISOString() })
     .eq('conversation_id',convId).eq('user_id',ME.id)
+    .then(()=>markChatNotifsRead(convId))
     .then(()=>refreshCounts()).then(()=>renderNav()).catch(()=>{});
 }
 
@@ -4048,11 +4108,14 @@ let CHAT_SEEN = {}; // messageId -> [userIds que ya lo vieron]
 function openSeenBy(msgId){
   const ids = CHAT_SEEN[msgId] || [];
   if(!ids.length) return;
-  openModal('<h2>👀 Visto por ('+ids.length+')</h2>' +
+  const times = CHAT_SEEN_TIME[msgId] || {};
+  openModal('<h2>👀 '+esc(t('seenByTitle'))+' ('+ids.length+')</h2>' +
     ids.map(uid=>{
       const pr = PROFILES[uid]; if(!pr) return '';
       return '<div class="row" style="margin:10px 0">'+avatarHtml(uid)+
-        '<div>'+nameHtml(uid)+'</div></div>';
+        '<div>'+nameHtml(uid)+
+        (times[uid] ? '<div class="mut small">'+esc(t('seenLabel'))+' · '+esc(seenAgoText(times[uid]))+'</div>' : '')+
+        '</div></div>';
     }).join('') +
     '<button class="primary" style="width:100%" onclick="closeModal()">Cerrar</button>');
 }
@@ -5552,6 +5615,7 @@ async function renderStoryViewer(){
   const pr = PROFILES[g.authorId] || {};
   const mine = g.authorId === ME.id;
   markStorySeen(st.id);
+  markStoryNotifsRead(st.id); // v62: verla marca leídos sus avisos
   clearTimeout(storyTimer);
   let el = document.getElementById('storyviewer');
   if(!el){ el = document.createElement('div'); el.id='storyviewer'; document.body.appendChild(el); }
@@ -6374,6 +6438,87 @@ async function markNotificationRead(n){
   n.is_read = true;
   UNREAD_NOTIFS = Math.max(0, UNREAD_NOTIFS-1);
   updateBellBadge();
+}
+/* ===== NOTIFICACIONES AUTO-LEÍDAS (v62) =====
+   Si el contenido de un aviso YA se vio sin abrir la sección de
+   Notificaciones, el aviso se marca leído solo:
+   - al leer un chat se marcan leídas EN LOTE sus notificaciones de
+     mensaje de esa conversación (target_view='chat', target_id=conv);
+   - las publicaciones que se pintan en el muro/perfil/clan marcan
+     leídas las suyas (target_id = id de la publicación);
+   - al VER una historia se marcan leídas las de esa historia.
+   Y si llega una notificación en vivo de algo que YA está en
+   pantalla, también se auto-marca (autoReadIfVisible). El contador
+   de la campana y la insignia de la app se actualizan al momento,
+   sin refrescar la página. */
+async function autoReadNotifsWhere(build){
+  if(!ME) return 0;
+  try{
+    let q = sb.from('notifications').update({ is_read:true })
+      .eq('user_id', ME.id).eq('is_read', false);
+    q = build(q);
+    const { data, error } = await q.select('id');
+    if(error || !data || !data.length) return 0;
+    const ids = new Set(data.map(r=>r.id));
+    NOTIFS.forEach(n=>{ if(ids.has(n.id)) n.is_read = true; });
+    UNREAD_NOTIFS = Math.max(0, UNREAD_NOTIFS - data.length);
+    updateBellBadge(); updateAppBadge();
+    if(document.getElementById('notif-list')){
+      const sheet = document.querySelector('#modal .sheet');
+      if(sheet){ softSetHtml(sheet, notifPanelHtml()); refreshPushUi(); renderPushPrefs(); }
+    }
+    return data.length;
+  }catch(e){ return 0; }
+}
+let AUTO_READ_CHAT_BUSY = {};
+async function markChatNotifsRead(convId){
+  if(!convId || !ME || AUTO_READ_CHAT_BUSY[convId]) return;
+  AUTO_READ_CHAT_BUSY[convId] = true;
+  try{
+    await autoReadNotifsWhere(q=>q.eq('target_view','chat').eq('target_id', convId));
+    // Respaldo: avisos de mensaje viejos SIN destino guardado, solo si
+    // el actor es miembro de ESTA conversación abierta.
+    if(CURRENT_CHAT_ID===convId){
+      const others = (CURRENT_CHAT_MEMBERS||[]).map(x=>x.user_id)
+        .filter(id=>id && id!==ME.id);
+      if(others.length)
+        await autoReadNotifsWhere(q=>q.is('target_id', null)
+          .in('type',['message','message_reply']).in('actor_id', others));
+    }
+  }finally{ delete AUTO_READ_CHAT_BUSY[convId]; }
+}
+async function markStoryNotifsRead(storyId){
+  if(!storyId || !ME) return;
+  await autoReadNotifsWhere(q=>q.eq('target_view','story').eq('target_id', String(storyId)));
+}
+let AUTO_READ_POSTS_DONE = {}, AUTO_READ_POSTS_PENDING = new Set(), AUTO_READ_POSTS_TIMER = null;
+function queuePostAutoRead(ids, force){
+  (ids||[]).forEach(id=>{
+    if(!id) return;
+    if(!force && AUTO_READ_POSTS_DONE[id]) return;
+    AUTO_READ_POSTS_DONE[id] = 1;
+    AUTO_READ_POSTS_PENDING.add(String(id));
+  });
+  if(!AUTO_READ_POSTS_PENDING.size || AUTO_READ_POSTS_TIMER) return;
+  AUTO_READ_POSTS_TIMER = setTimeout(async ()=>{
+    AUTO_READ_POSTS_TIMER = null;
+    const batch = [...AUTO_READ_POSTS_PENDING]; AUTO_READ_POSTS_PENDING.clear();
+    if(!batch.length || UNREAD_NOTIFS<=0) return;
+    await autoReadNotifsWhere(q=>q.in('target_id', batch).neq('target_view','chat'));
+  }, 1200);
+}
+function autoReadIfVisible(n){
+  if(!n || n.is_read || !ME) return;
+  if(n.target_view==='chat' && n.target_id){
+    if(VIEW==='chat' && VIEW_ARG===n.target_id) markChatNotifsRead(n.target_id);
+    return;
+  }
+  if(n.target_view==='story' && n.target_id){
+    const st = (typeof currentStory==='function') ? currentStory() : null;
+    if(st && st.id===n.target_id) markStoryNotifsRead(n.target_id);
+    return;
+  }
+  if(n.target_id && postVisible(n.target_id)) queuePostAutoRead([n.target_id], true);
 }
 async function deleteNotification(id){
   const target = NOTIFS.find(n=>n.id===id);
