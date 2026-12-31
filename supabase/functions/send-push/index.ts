@@ -81,6 +81,11 @@ Deno.serve(async (req) => {
   const body = JSON.stringify({
     title: typeof n.title === "string" && n.title ? n.title : "MO2 Social",
     body: typeof n.body === "string" ? n.body.slice(0, 180) : "",
+    // v59: diseño con logo — el SW los usa como icono de la
+    // notificación e imagen grande al desplegarla en Android.
+    // Si el SW no los recibiera, usa las mismas URL como respaldo.
+    icon: appUrl + "icon-192.png",
+    image: appUrl + "icon-512.png",
     url,
     view,
     target,
