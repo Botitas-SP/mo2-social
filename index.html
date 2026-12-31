@@ -3606,6 +3606,44 @@ async function loadLikeWait(userId){
     }
   }catch(e){ /* BD aún sin migrar */ }
 }
+/* v73: CONTADOR personal EN VIVO del like de perfil (pedido de Miguel).
+   La fuente de verdad es la hora del like guardada en la BD
+   (profile_likes.created_at, que loadLikeWait trae a LIKE_WAIT): el
+   restante siempre se calcula como (hora del like + 10 min) − ahora,
+   así el contador sigue bien aunque salga del perfil, navegue a otro
+   lado o cierre la página/app y vuelva. Este ticker de 1 s SOLO pinta
+   el restante en formato M:SS sobre el botón de ESE perfil y lo
+   reactiva al llegar a 0. Es personal y por perfil: LIKE_WAIT solo
+   guarda MIS likes (la RLS de profile_likes solo me deja ver los
+   míos) y cada perfil tiene su propia entrada e independiente.
+   El Super Admin nunca entra aquí: su like es ilimitado. */
+let LIKE_CD_TIMER = null;
+function fmtLikeCd(ms){
+  const s = Math.max(0, Math.ceil(ms/1000));
+  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+}
+function ensureLikeCdTimer(){
+  if(LIKE_CD_TIMER) return;
+  LIKE_CD_TIMER = setInterval(tickLikeCountdowns, 1000);
+}
+function tickLikeCountdowns(){
+  const els = document.querySelectorAll('[data-like-cd]');
+  if(!els.length) return;
+  els.forEach(el=>{
+    const pid = el.getAttribute('data-like-cd');
+    const until = LIKE_WAIT[pid];
+    if(!until) return;
+    const left = until - Date.now();
+    if(left<=0){
+      delete LIKE_WAIT[pid];
+      const box = document.getElementById('profile-like-btn');
+      if(box && PROFILES[pid]) softSetHtml(box, likeButtonHtml(PROFILES[pid]));
+    } else {
+      const span = el.querySelector('[data-like-cd-left]');
+      if(span) span.textContent = fmtLikeCd(left);
+    }
+  });
+}
 function likeButtonHtml(p){
   if(ME.is_super_admin) // 👑 admin: like sin espera, también a sí mismo
     return '<button class="small primary" onclick="likeProfile(\''+p.id+'\')">❤️ '+
@@ -3613,8 +3651,9 @@ function likeButtonHtml(p){
   if(p.id===ME.id) return '';
   const wait = LIKE_WAIT[p.id];
   if(wait && wait>Date.now()){
-    const min = Math.ceil((wait-Date.now())/60000);
-    return '<button class="small" disabled style="opacity:.6">❤️ Podrás dar otro like en '+min+' min</button>';
+    ensureLikeCdTimer();
+    return '<button class="small" disabled style="opacity:.6" data-like-cd="'+p.id+'">❤️ Like · '+
+      '<span data-like-cd-left>'+fmtLikeCd(wait-Date.now())+'</span></button>';
   }
   return '<button class="small primary" onclick="likeProfile(\''+p.id+'\')">❤️ Dar like a su perfil</button>';
 }
@@ -3665,7 +3704,16 @@ async function likeProfile(userId){
   if(!row) return;
   if(PROFILES[userId]) PROFILES[userId].profile_likes_count = row.total;
   if(row.ok){
-    if(!ME.is_super_admin) LIKE_WAIT[userId] = Date.now() + 10*60*1000;
+    if(!ME.is_super_admin){
+      // Provisional al instante y corrección con la hora REAL del like
+      // en la BD (profile_likes.created_at): el contador se apoya en
+      // esa hora, no en un timer de pantalla.
+      LIKE_WAIT[userId] = Date.now() + 10*60*1000;
+      loadLikeWait(userId).then(()=>{
+        const bb = document.getElementById('profile-like-btn');
+        if(bb && PROFILES[userId]) softSetHtml(bb, likeButtonHtml(PROFILES[userId]));
+      });
+    }
     const box = document.getElementById('profile-likes');
     if(box && PROFILES[userId]){
       box.outerHTML = profileLikesHtml(PROFILES[userId]);
@@ -3674,13 +3722,12 @@ async function likeProfile(userId){
     }
     const btnBox = document.getElementById('profile-like-btn');
     if(btnBox && PROFILES[userId]) softSetHtml(btnBox, likeButtonHtml(PROFILES[userId]));
-    toast(ME.is_super_admin ? '❤️ ¡Like enviado! 👑 Sin espera: puedes dar otro ya.' : '❤️ ¡Like enviado! Podrás dar otro en 10 minutos.');
+    toast(ME.is_super_admin ? '❤️ ¡Like enviado! 👑 Sin espera: puedes dar otro ya.' : '❤️ ¡Like enviado! Puedes volver a darle like en 10 minutos.');
   } else {
-    const min = Math.max(1, Math.ceil((row.wait_seconds||0)/60));
     LIKE_WAIT[userId] = Date.now() + (row.wait_seconds||0)*1000;
     const btnBox = document.getElementById('profile-like-btn');
     if(btnBox && PROFILES[userId]) softSetHtml(btnBox, likeButtonHtml(PROFILES[userId]));
-    toast('Podrás dar otro like en '+min+' min.');
+    toast('⏳ Puedes volver a darle like en '+fmtLikeCd((row.wait_seconds||0)*1000)+'.');
   }
 }
 async function sendFriendRequest(otherId){
