@@ -3836,7 +3836,9 @@ async function unblockUser(id){ await sb.from('friendships').delete().eq('id',id
    Se lee fresco de la base (profile_likes_count) cada vez que se
    entra, máximo 50. */
 let FAME_TAB = 'general'; // v81: general | amigos | clan
-function setFameTab(tab){ FAME_TAB = tab; renderFame(); }
+function setFameTab(tab){ FAME_TAB = tab; if(tab==='clan') FAME_CLAN_ID = null; renderFame(); }
+let FAME_CLAN_ID = null; // v82: clan concreto abierto desde su espacio
+function openClanFame(clanId){ FAME_TAB = 'clan'; FAME_CLAN_ID = clanId; go('fame'); }
 async function renderFame(){
   const tab = FAME_TAB || 'general';
   let top = [];
@@ -3857,12 +3859,13 @@ async function renderFame(){
         top = data || [];
       }
     } else { // clan
-      if(!ME.clan_id){
+      const fameClanId = FAME_CLAN_ID || ME.clan_id;
+      if(!fameClanId){
         emptyHtml = '<div class="card mut">'+t('fameNoClan')+'</div>' +
           '<div class="card"><button class="primary" style="width:100%" onclick="go(\'clans\')">'+t('fameGoClans')+'</button></div>';
       } else {
         const { data: mems } = await sb.from('clan_members').select('user_id')
-          .eq('clan_id', ME.clan_id).eq('status','accepted');
+          .eq('clan_id', fameClanId).eq('status','accepted');
         const ids = (mems||[]).map(m=>m.user_id);
         if(ids.length){
           const { data } = await sb.from('profiles').select(PROFILE_COLS)
@@ -6770,6 +6773,7 @@ async function renderClanSpace(clanId){
     '<button onclick="openClanChat(\''+clanId+'\')">💬 '+t('clanChat')+
       (unread?' <span class="badge" style="position:static">'+unread+' '+t('unreadMsgs')+'</span>':'')+'</button>' +
     '<button onclick="openAlliances(\''+clanId+'\')">🤝 Alianzas</button>' +
+    '<button onclick="openClanFame(\''+clanId+'\')">🏆 '+t('fameTitle')+'</button>' +
     (myStaff?'<button onclick="openClanInvite(\''+clanId+'\')">➕ '+t('inviteToClan')+'</button>':'') +
     (isStaff?'<button onclick="clanAdminForm(\''+clanId+'\')">⚙️ Ajustes</button>':'') +
     (my?'<button onclick="leaveClan(\''+clanId+'\')">🚪 '+t('leaveClan')+'</button>':'') +
