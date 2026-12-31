@@ -288,6 +288,17 @@ Deno.serve(async (req) => {
 
   // v69: título real (quien manda, o el grupo/clan) y contador de
   // mensajes no leídos para la insignia del icono de la app.
+  // v70: estilo WhatsApp — el icono grande de la notificación es la
+  // FOTO DE PERFIL de quien manda el mensaje; el logo de la app va
+  // como `badge` (la esquinita pequeña que pone Android/Chrome).
+  let senderAvatar = "";
+  if (typeof n.actor_id === "string" && n.actor_id) {
+    try {
+      const { data: ap } = await supabase.from("profiles")
+        .select("avatar_url").eq("id", n.actor_id).maybeSingle();
+      if (ap && typeof ap.avatar_url === "string" && ap.avatar_url.startsWith("https://")) senderAvatar = ap.avatar_url;
+    } catch { /* sin foto: icono de la app */ }
+  }
   const storedTitle = typeof n.title === "string" && n.title
     ? n.title : "MO2 Social";
   let pushTitle = storedTitle;
@@ -299,7 +310,8 @@ Deno.serve(async (req) => {
     title: pushTitle,
     body: bodyText,
     badge_count: badgeCount,
-    icon: appUrl + "icon-192.png",
+    icon: senderAvatar || (appUrl + "icon-192.png"),
+    badge: appUrl + "icon-192.png",
     // Solo presente si es foto de chat (ver arriba); si no, la llave
     // ni siquiera va en el payload y el SW no pone imagen grande.
     ...(image ? { image } : {}),

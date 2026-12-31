@@ -1,7 +1,7 @@
 /* MO2 Social — service worker básico (PWA instalable).
    HTML: network-first para no quedarse con una versión vieja.
    Estáticos propios: cache-first. Supabase/externos: solo red. */
-const CACHE = 'mo2-social-v6';
+const CACHE = 'mo2-social-v7';
 const PRECACHE = [
   './',
   'index.html',
@@ -161,7 +161,7 @@ self.addEventListener('push', event => {
   const options = {
     body: data.body || '',
     icon: data.icon || PUSH_ICON,
-    badge: PUSH_ICON,
+    badge: (typeof data.badge === 'string' && data.badge.startsWith('https://')) ? data.badge : PUSH_ICON,
     tag: data.tag || 'mo2-social',
     renotify: true,
     vibrate: [120, 60, 120],
