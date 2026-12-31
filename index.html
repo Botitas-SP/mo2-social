@@ -471,6 +471,21 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .seenava{width:17px;height:17px;border-radius:50%;object-fit:cover;border:2px solid rgba(232,234,240,.85);margin-left:-5px;box-shadow:0 2px 6px rgba(0,0,0,.6);background:#222}
 .seenava:first-child{margin-left:0}
 .seentext{font-size:.68rem;color:var(--mut);margin-left:7px;white-space:nowrap;align-self:center}
+/* ===== v67: estados de envío (optimistas) ===== */
+@keyframes spinrot{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spinrot .7s linear infinite;vertical-align:-2px;flex:0 0 auto}
+.sendstate{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:.7rem;color:var(--mut);width:fit-content;margin-left:auto}
+.sendstate.failed{color:#ff8080;cursor:pointer;font-weight:700}
+.msg.sending{opacity:.62}
+.msg.failed{border-color:rgba(255,80,80,.8)}
+.commentrow.sending{opacity:.6}
+.optspin{display:inline-flex;align-items:center;gap:5px;font-size:.68rem;color:var(--mut)}
+.upthumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.upthumb{position:relative;width:64px;height:64px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#17171f;flex:0 0 auto}
+.upthumb img,.upthumb video{width:100%;height:100%;object-fit:cover;display:block}
+.upthumb .upveil{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:1.05rem;color:#fff}
+.upthumb.done .upveil{background:rgba(0,0,0,.22)}
+.upthumb.error .upveil{background:rgba(120,0,0,.55)}
 .seenmore{width:17px;height:17px;border-radius:50%;margin-left:-5px;background:linear-gradient(145deg,#3a3a48,#1c1c26);border:2px solid rgba(232,234,240,.85);color:#fff;font-size:.48rem;font-weight:900;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .typingind{margin:2px 16px 0;color:var(--mut);font-size:.85rem;font-style:italic;min-height:1.1em}
 .typingind .tdots span{display:inline-block;animation:tblink 1.2s infinite}
@@ -651,10 +666,10 @@ function countryFlag(country){
   return String.fromCodePoint(...[...iso].map(ch=>127397+ch.charCodeAt(0)));
 }
 const I18N = {
-es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores',reply:'Responder',deleteComment:'Borrar comentario',deleteCommentQ:'¿Borrar este comentario? No se puede deshacer.',commentDeleted:'🗑️ Comentario borrado.',pushTitle:'Notificaciones al celular',pushDesc:'Recibe avisos en tu celular aunque no estés dentro de la app. Solo si tú das «Permitir».',pushEnable:'🔔 Activar notificaciones',pushDisable:'Desactivar',pushOn:'✅ Activadas en este celular',pushOff:'Están desactivadas en este celular',pushDenied:'🚫 Bloqueadas en el navegador. Actívalas en los ajustes del navegador para este sitio.',pushUnsupported:'Este navegador no soporta notificaciones push.',pushNotConfigured:'🔔 Muy pronto: las notificaciones al celular se están activando.',pushIos:'En iPhone primero instala la app: Compartir → «Añadir a pantalla de inicio», ábrela desde ahí y activa las notificaciones.',pushEnabledToast:'🔔 Notificaciones activadas en este celular.',pushDisabledToast:'🔕 Notificaciones desactivadas en este celular.',pushError:'No se pudieron activar. Inténtalo de nuevo.',notifAutoDelete:'Las notificaciones se borran solas cada semana (7 días).',clanPosts:'Publicaciones del clan',clanNotices:'Avisos del clan',leaveClan:'Dejar clan',backToClan:'Volver al perfil del clan',unreadMsgs:'sin leer',allianceNoPerm:'No puedes enviar ni responder alianzas. Solo el líder y los subjefes de este clan pueden hacerlo.',clanProfile:'Perfil del clan',sndTitle:'Sonido de avisos (dentro de la app)',sndListen:'▶ Escuchar',sndNone:'🔇 Sin sonido',snd_classic:'Clásico',snd_bell:'Campana',snd_arcade:'Arcade',snd_bubble:'Burbuja',snd_crystal:'Cristal',snd_wood:'Madera',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Qué avisos quieres recibir',prefsNote:'Aplica al push del celular y al sonido dentro de la app. Dentro de la app las notificaciones siempre quedan guardadas.',prefsSaved:'✅ Gustos guardados.',muteTitle:'Silenciar personas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Activar',mutedTag:'sin push ni sonido',noMutePeople:'Todavía no tienes amigos agregados.',cat_messages:'Mensajes',cat_comments:'Comentarios y reacciones',cat_mentions:'Etiquetas',cat_friends:'Solicitudes de amistad',cat_clan:'Clan (invitaciones, alianzas y chat)',cat_stories:'Historias',cat_notices:'Avisos y publicaciones',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'No puedes publicar esta imagen: contenido +18 detectado.',policies:'Políticas de uso',notOfficial:'MO2 Social no es una página oficial de MadOut 2',acceptPolicies:'Al registrarte aceptas las',switchAccount:'Cambiar de cuenta',seenLabel:'Visto',seenByTitle:'Visto por',agoNow:'ahora mismo',agoSec:'hace {n} s',agoMin:'hace {n} min',agoHour:'hace {n} h',agoDay:'hace {n} día',agoDays:'hace {n} días',editProfile:'Editar perfil',pwRuleMin:'La contraseña debe tener al menos 6 caracteres.',pwRuleMinNew:'La contraseña nueva debe tener al menos 6 caracteres.',inviteToClan:'Invitar al clan',inviteBtn:'Invitar',invitedTag:'Invitado ✓',inviteSearchPh:'🔎 Buscar jugador por nombre o ID…',inviteSection:'Invitaciones de clan',inviteEmpty:'No hay jugadores disponibles para invitar.'},
-en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players',reply:'Reply',deleteComment:'Delete comment',deleteCommentQ:'Delete this comment? This cannot be undone.',commentDeleted:'🗑️ Comment deleted.',pushTitle:'Phone notifications',pushDesc:'Get alerts on your phone even when you are not in the app. Only if you tap «Allow».',pushEnable:'🔔 Turn on notifications',pushDisable:'Turn off',pushOn:'✅ On for this phone',pushOff:'They are off on this phone',pushDenied:'🚫 Blocked in the browser. Allow them in the browser settings for this site.',pushUnsupported:'This browser does not support push notifications.',pushNotConfigured:'🔔 Coming soon: phone notifications are being set up.',pushIos:'On iPhone, first install the app: Share → «Add to Home Screen», open it from there and turn notifications on.',pushEnabledToast:'🔔 Notifications on for this phone.',pushDisabledToast:'🔕 Notifications off for this phone.',pushError:'Could not turn them on. Try again.',notifAutoDelete:'Notifications delete themselves every week (7 days).',clanPosts:'Clan posts',clanNotices:'Clan notices',leaveClan:'Leave clan',backToClan:'Back to clan profile',unreadMsgs:'unread',allianceNoPerm:'You cannot send or answer alliances. Only the leader and subchiefs of this clan can do that.',clanProfile:'Clan profile',sndTitle:'Alert sound (inside the app)',sndListen:'▶ Listen',sndNone:'🔇 No sound',snd_classic:'Classic',snd_bell:'Bell',snd_arcade:'Arcade',snd_bubble:'Bubble',snd_crystal:'Crystal',snd_wood:'Wood',snd_digital:'Digital',snd_soft:'Soft',snd_alert:'Alert',snd_madout:'MadOut',prefsTitle:'Which alerts do you want',prefsNote:'Applies to phone push and the in-app sound. Inside the app, notifications are always kept.',prefsSaved:'✅ Preferences saved.',muteTitle:'Mute people',muteBtn:'🔇 Mute',unmuteBtn:'🔊 Unmute',mutedTag:'no push or sound',noMutePeople:'You have no added friends yet.',cat_messages:'Messages',cat_comments:'Comments and reactions',cat_mentions:'Mentions',cat_friends:'Friend requests',cat_clan:'Clan (invites, alliances and chat)',cat_stories:'Stories',cat_notices:'Notices and posts',cat_tickets:'Tickets',cat_profile_likes:'Profile likes',cat_system:'System',adultBlocked:'You cannot post this image: +18 content detected.',policies:'Terms of use',notOfficial:'MO2 Social is not an official MadOut 2 page',acceptPolicies:'By registering you accept the',switchAccount:'Switch account',seenLabel:'Seen',seenByTitle:'Seen by',agoNow:'just now',agoSec:'{n}s ago',agoMin:'{n} min ago',agoHour:'{n} h ago',agoDay:'{n} day ago',agoDays:'{n} days ago',editProfile:'Edit profile',pwRuleMin:'The password must be at least 6 characters.',pwRuleMinNew:'The new password must be at least 6 characters.',inviteToClan:'Invite to clan',inviteBtn:'Invite',invitedTag:'Invited ✓',inviteSearchPh:'🔎 Search player by name or ID…',inviteSection:'Clan invitations',inviteEmpty:'No players available to invite.'},
-pt:{wall:'Mural',messages:'Mensagens',clans:'Clãs',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Criar conta',logout:'Encerrar sessão',publish:'Publicar',comment:'Comentar',comments:'Comentários',like:'Reagir',report:'Denunciar',edit:'Editar',edited:'(editado)',save:'Salvar',cancel:'Cancelar',send:'Enviar',search:'Buscar jogadores por nome ou ID…',addFriend:'Adicionar amigo',pending:'Solicitação pendente',accept:'Aceitar',reject:'Recusar',removeFriend:'Remover amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuários bloqueados',settings:'Configurações',language:'Idioma',changePassword:'Alterar senha',notifications:'Notificações',community:'Comunidade',whatsUp:'O que você quer compartilhar?',myProfile:'Meu perfil',admin:'Painel Admin',groups:'Grupos',newGroup:'Novo grupo',join:'Entrar',leave:'Sair do grupo',members:'Membros',alliances:'Alianças',manageClan:'Gerenciar clã',registerClan:'É líder? Registrar meu clã',requestJoin:'Solicitar entrada',clanChat:'Chat do clã',notices:'Avisos',photos:'Fotos / Publicações',status:'Status / frase',activity:'Atividade',theme:'Cor do meu perfil',country:'País',username:'Nome de usuário no jogo',password:'Senha',currentPassword:'Senha atual',newPassword:'Nova senha',noPosts:'Ainda não há publicações.',noChats:'Ainda sem conversas. Adicione amigos.',friendsList:'Meus amigos',requests:'Solicitações',discover:'Buscar jogadores',reply:'Responder',deleteComment:'Excluir comentário',deleteCommentQ:'Excluir este comentário? Não dá para desfazer.',commentDeleted:'🗑️ Comentário excluído.',pushTitle:'Notificações no celular',pushDesc:'Receba avisos no celular mesmo fora do app. Só se você tocar em «Permitir».',pushEnable:'🔔 Ativar notificações',pushDisable:'Desativar',pushOn:'✅ Ativadas neste celular',pushOff:'Estão desativadas neste celular',pushDenied:'🚫 Bloqueadas no navegador. Permita nas configurações do navegador para este site.',pushUnsupported:'Este navegador não suporta notificações push.',pushNotConfigured:'🔔 Em breve: as notificações no celular estão sendo ativadas.',pushIos:'No iPhone, primeiro instale o app: Compartilhar → «Adicionar à Tela de Início», abra por lá e ative as notificações.',pushEnabledToast:'🔔 Notificações ativadas neste celular.',pushDisabledToast:'🔕 Notificações desativadas neste celular.',pushError:'Não foi possível ativar. Tente de novo.',notifAutoDelete:'As notificações se apagam sozinhas toda semana (7 dias).',clanPosts:'Publicações do clã',clanNotices:'Avisos do clã',leaveClan:'Sair do clã',backToClan:'Voltar ao perfil do clã',unreadMsgs:'não lidas',allianceNoPerm:'Você não pode enviar nem responder alianças. Só o líder e os subchefes deste clã podem fazer isso.',clanProfile:'Perfil do clã',sndTitle:'Som dos avisos (dentro do app)',sndListen:'▶ Ouvir',sndNone:'🔇 Sem som',snd_classic:'Clássico',snd_bell:'Sino',snd_arcade:'Arcade',snd_bubble:'Bolha',snd_crystal:'Cristal',snd_wood:'Madeira',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Quais avisos você quer receber',prefsNote:'Vale para o push no celular e o som dentro do app. Dentro do app as notificações sempre ficam salvas.',prefsSaved:'✅ Preferências salvas.',muteTitle:'Silenciar pessoas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Ativar',mutedTag:'sem push nem som',noMutePeople:'Você ainda não tem amigos adicionados.',cat_messages:'Mensagens',cat_comments:'Comentários e reações',cat_mentions:'Marcações',cat_friends:'Solicitações de amizade',cat_clan:'Clã (convites, alianças e chat)',cat_stories:'Histórias',cat_notices:'Avisos e publicações',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'Você não pode publicar esta imagem: conteúdo +18 detectado.',policies:'Políticas de uso',notOfficial:'O MO2 Social não é uma página oficial do MadOut 2',acceptPolicies:'Ao se registrar você aceita as',switchAccount:'Trocar de conta',seenLabel:'Visto',seenByTitle:'Visto por',agoNow:'agora mesmo',agoSec:'há {n} s',agoMin:'há {n} min',agoHour:'há {n} h',agoDay:'há {n} dia',agoDays:'há {n} dias',editProfile:'Editar perfil',pwRuleMin:'A senha deve ter pelo menos 6 caracteres.',pwRuleMinNew:'A nova senha deve ter pelo menos 6 caracteres.',inviteToClan:'Convidar para o clã',inviteBtn:'Convidar',invitedTag:'Convidado ✓',inviteSearchPh:'🔎 Buscar jogador por nome ou ID…',inviteSection:'Convites de clã',inviteEmpty:'Não há jogadores disponíveis para convidar.'},
-ru:{wall:'Лента',messages:'Сообщения',clans:'Кланы',friends:'Друзья',profile:'Профиль',login:'Войти',register:'Создать аккаунт',logout:'Выйти из аккаунта',publish:'Опубликовать',comment:'Комментировать',comments:'Комментарии',like:'Реакция',report:'Пожаловаться',edit:'Изменить',edited:'(изменено)',save:'Сохранить',cancel:'Отмена',send:'Отправить',search:'Поиск игроков по имени или ID…',addFriend:'Добавить в друзья',pending:'Заявка отправлена',accept:'Принять',reject:'Отклонить',removeFriend:'Удалить из друзей',block:'Заблокировать',unblock:'Разблокировать',blocked:'Заблокированные',settings:'Настройки',language:'Язык',changePassword:'Сменить пароль',notifications:'Уведомления',community:'Сообщество',whatsUp:'Чем хочешь поделиться?',myProfile:'Мой профиль',admin:'Панель админа',groups:'Группы',newGroup:'Новая группа',join:'Вступить',leave:'Покинуть группу',members:'Участники',alliances:'Альянсы',manageClan:'Управление кланом',registerClan:'Ты лидер? Зарегистрировать клан',requestJoin:'Подать заявку',clanChat:'Чат клана',notices:'Объявления',photos:'Фото / Публикации',status:'Статус / фраза',activity:'Активность',theme:'Цвет профиля',country:'Страна',username:'Имя в игре',password:'Пароль',currentPassword:'Текущий пароль',newPassword:'Новый пароль',noPosts:'Пока нет публикаций.',noChats:'Пока нет чатов. Добавь друзей.',friendsList:'Мои друзья',requests:'Заявки',discover:'Найти игроков',reply:'Ответить',deleteComment:'Удалить комментарий',deleteCommentQ:'Удалить этот комментарий? Это нельзя отменить.',commentDeleted:'🗑️ Комментарий удалён.',pushTitle:'Уведомления на телефон',pushDesc:'Получай оповещения на телефон, даже когда ты не в приложении. Только если нажмёшь «Разрешить».',pushEnable:'🔔 Включить уведомления',pushDisable:'Выключить',pushOn:'✅ Включены на этом телефоне',pushOff:'Выключены на этом телефоне',pushDenied:'🚫 Заблокированы в браузере. Разреши их в настройках браузера для этого сайта.',pushUnsupported:'Этот браузер не поддерживает push-уведомления.',pushNotConfigured:'🔔 Скоро: уведомления на телефон настраиваются.',pushIos:'На iPhone сначала установи приложение: Поделиться → «На экран Домой», открой его оттуда и включи уведомления.',pushEnabledToast:'🔔 Уведомления включены на этом телефоне.',pushDisabledToast:'🔕 Уведомления выключены на этом телефоне.',pushError:'Не удалось включить. Попробуй ещё раз.',notifAutoDelete:'Уведомления удаляются сами каждую неделю (7 дней).',clanPosts:'Публикации клана',clanNotices:'Объявления клана',leaveClan:'Покинуть клан',backToClan:'Назад к профилю клана',unreadMsgs:'непрочитано',allianceNoPerm:'Ты не можешь отправлять или отвечать на альянсы. Это могут только лидер и заместители этого клана.',clanProfile:'Профиль клана',sndTitle:'Звук оповещений (в приложении)',sndListen:'▶ Слушать',sndNone:'🔇 Без звука',snd_classic:'Классика',snd_bell:'Колокол',snd_arcade:'Аркада',snd_bubble:'Пузырь',snd_crystal:'Хрусталь',snd_wood:'Дерево',snd_digital:'Цифровой',snd_soft:'Мягкий',snd_alert:'Тревога',snd_madout:'MadOut',prefsTitle:'Какие оповещения получать',prefsNote:'Действует на push на телефон и звук в приложении. Внутри приложения уведомления всегда сохраняются.',prefsSaved:'✅ Настройки сохранены.',muteTitle:'Заглушить людей',muteBtn:'🔇 Заглушить',unmuteBtn:'🔊 Включить',mutedTag:'без push и звука',noMutePeople:'У тебя пока нет добавленных друзей.',cat_messages:'Сообщения',cat_comments:'Комментарии и реакции',cat_mentions:'Отметки',cat_friends:'Заявки в друзья',cat_clan:'Клан (приглашения, альянсы и чат)',cat_stories:'Истории',cat_notices:'Объявления и публикации',cat_tickets:'Тикеты',cat_profile_likes:'Лайки профиля',cat_system:'Система',adultBlocked:'Нельзя опубликовать это изображение: обнаружен контент +18.',policies:'Правила использования',notOfficial:'MO2 Social — не официальная страница MadOut 2',acceptPolicies:'Регистрируясь, вы принимаете',switchAccount:'Сменить аккаунт',seenLabel:'Просмотрено',seenByTitle:'Просмотрели',agoNow:'только что',agoSec:'{n} с назад',agoMin:'{n} мин назад',agoHour:'{n} ч назад',agoDay:'{n} дн. назад',agoDays:'{n} дн. назад',editProfile:'Редактировать профиль',pwRuleMin:'Пароль должен содержать не менее 6 символов.',pwRuleMinNew:'Новый пароль должен содержать не менее 6 символов.',inviteToClan:'Пригласить в клан',inviteBtn:'Пригласить',invitedTag:'Приглашён ✓',inviteSearchPh:'🔎 Поиск игрока по имени или ID…',inviteSection:'Приглашения в клан',inviteEmpty:'Нет игроков, которых можно пригласить.'},
+es:{wall:'Muro',messages:'Mensajes',clans:'Clanes',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Crear cuenta',logout:'Cerrar sesión',publish:'Publicar',comment:'Comentar',comments:'Comentarios',like:'Reaccionar',report:'Reportar',edit:'Editar',edited:'(editado)',save:'Guardar',cancel:'Cancelar',send:'Enviar',search:'Buscar jugadores por nombre o ID…',addFriend:'Agregar amigo',pending:'Solicitud pendiente',accept:'Aceptar',reject:'Rechazar',removeFriend:'Eliminar amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuarios bloqueados',settings:'Ajustes',language:'Idioma',changePassword:'Cambiar contraseña',notifications:'Notificaciones',community:'Comunidad',whatsUp:'¿Qué quieres compartir con la comunidad?',myProfile:'Mi perfil',admin:'Panel Admin',groups:'Grupos',newGroup:'Nuevo grupo',join:'Unirse',leave:'Salir del grupo',members:'Miembros',alliances:'Alianzas',manageClan:'Administrar clan',registerClan:'¿Eres líder? Registrar mi clan',requestJoin:'Solicitar unirse',clanChat:'Chat del clan',notices:'Avisos',photos:'Fotos / Publicaciones',status:'Estado / frase',activity:'Actividad',theme:'Color de mi perfil',country:'País',username:'Nombre de usuario en el juego',password:'Contraseña',currentPassword:'Contraseña actual',newPassword:'Nueva contraseña',noPosts:'Todavía no hay publicaciones.',noChats:'Todavía no tienes chats. Agrega amigos para escribirles.',friendsList:'Mis amigos',requests:'Solicitudes',discover:'Buscar jugadores',reply:'Responder',deleteComment:'Borrar comentario',deleteCommentQ:'¿Borrar este comentario? No se puede deshacer.',commentDeleted:'🗑️ Comentario borrado.',pushTitle:'Notificaciones al celular',pushDesc:'Recibe avisos en tu celular aunque no estés dentro de la app. Solo si tú das «Permitir».',pushEnable:'🔔 Activar notificaciones',pushDisable:'Desactivar',pushOn:'✅ Activadas en este celular',pushOff:'Están desactivadas en este celular',pushDenied:'🚫 Bloqueadas en el navegador. Actívalas en los ajustes del navegador para este sitio.',pushUnsupported:'Este navegador no soporta notificaciones push.',pushNotConfigured:'🔔 Muy pronto: las notificaciones al celular se están activando.',pushIos:'En iPhone primero instala la app: Compartir → «Añadir a pantalla de inicio», ábrela desde ahí y activa las notificaciones.',pushEnabledToast:'🔔 Notificaciones activadas en este celular.',pushDisabledToast:'🔕 Notificaciones desactivadas en este celular.',pushError:'No se pudieron activar. Inténtalo de nuevo.',notifAutoDelete:'Las notificaciones se borran solas cada semana (7 días).',clanPosts:'Publicaciones del clan',clanNotices:'Avisos del clan',leaveClan:'Dejar clan',backToClan:'Volver al perfil del clan',unreadMsgs:'sin leer',allianceNoPerm:'No puedes enviar ni responder alianzas. Solo el líder y los subjefes de este clan pueden hacerlo.',clanProfile:'Perfil del clan',sndTitle:'Sonido de avisos (dentro de la app)',sndListen:'▶ Escuchar',sndNone:'🔇 Sin sonido',snd_classic:'Clásico',snd_bell:'Campana',snd_arcade:'Arcade',snd_bubble:'Burbuja',snd_crystal:'Cristal',snd_wood:'Madera',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Qué avisos quieres recibir',prefsNote:'Aplica al push del celular y al sonido dentro de la app. Dentro de la app las notificaciones siempre quedan guardadas.',prefsSaved:'✅ Gustos guardados.',muteTitle:'Silenciar personas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Activar',mutedTag:'sin push ni sonido',noMutePeople:'Todavía no tienes amigos agregados.',cat_messages:'Mensajes',cat_comments:'Comentarios y reacciones',cat_mentions:'Etiquetas',cat_friends:'Solicitudes de amistad',cat_clan:'Clan (invitaciones, alianzas y chat)',cat_stories:'Historias',cat_notices:'Avisos y publicaciones',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'No puedes publicar esta imagen: contenido +18 detectado.',policies:'Políticas de uso',notOfficial:'MO2 Social no es una página oficial de MadOut 2',acceptPolicies:'Al registrarte aceptas las',switchAccount:'Cambiar de cuenta',seenLabel:'Visto',seenByTitle:'Visto por',agoNow:'ahora mismo',agoSec:'hace {n} s',agoMin:'hace {n} min',agoHour:'hace {n} h',agoDay:'hace {n} día',agoDays:'hace {n} días',editProfile:'Editar perfil',pwRuleMin:'La contraseña debe tener al menos 6 caracteres.',pwRuleMinNew:'La contraseña nueva debe tener al menos 6 caracteres.',inviteToClan:'Invitar al clan',inviteBtn:'Invitar',invitedTag:'Invitado ✓',inviteSearchPh:'🔎 Buscar jugador por nombre o ID…',inviteSection:'Invitaciones de clan',inviteEmpty:'No hay jugadores disponibles para invitar.',transferLeader:'Pasar liderazgo',transferQ:'¿Pasar el liderazgo de {clan} a {name}? {name} será el nuevo líder 👑 con todos los permisos del líder y tú bajarás a sublíder ⭐. Solo se puede deshacer si el nuevo líder te lo devuelve.',transferDone:'👑 ¡Listo! {name} es el nuevo líder del clan.',transferSoon:'👑 Muy pronto: pasar el liderazgo se está activando.',sending:'Enviando…',publishing:'Publicando…',sendFailed:'Error, toca para reintentar'},
+en:{wall:'Wall',messages:'Messages',clans:'Clans',friends:'Friends',profile:'Profile',login:'Log in',register:'Create account',logout:'Log out',publish:'Post',comment:'Comment',comments:'Comments',like:'React',report:'Report',edit:'Edit',edited:'(edited)',save:'Save',cancel:'Cancel',send:'Send',search:'Search players by name or ID…',addFriend:'Add friend',pending:'Request pending',accept:'Accept',reject:'Reject',removeFriend:'Remove friend',block:'Block',unblock:'Unblock',blocked:'Blocked users',settings:'Settings',language:'Language',changePassword:'Change password',notifications:'Notifications',community:'Community',whatsUp:'What do you want to share?',myProfile:'My profile',admin:'Admin Panel',groups:'Groups',newGroup:'New group',join:'Join',leave:'Leave group',members:'Members',alliances:'Alliances',manageClan:'Manage clan',registerClan:'Are you a leader? Register my clan',requestJoin:'Request to join',clanChat:'Clan chat',notices:'Notices',photos:'Photos / Posts',status:'Status / phrase',activity:'Activity',theme:'My profile color',country:'Country',username:'In-game username',password:'Password',currentPassword:'Current password',newPassword:'New password',noPosts:'No posts yet.',noChats:'No chats yet. Add friends to message them.',friendsList:'My friends',requests:'Requests',discover:'Find players',reply:'Reply',deleteComment:'Delete comment',deleteCommentQ:'Delete this comment? This cannot be undone.',commentDeleted:'🗑️ Comment deleted.',pushTitle:'Phone notifications',pushDesc:'Get alerts on your phone even when you are not in the app. Only if you tap «Allow».',pushEnable:'🔔 Turn on notifications',pushDisable:'Turn off',pushOn:'✅ On for this phone',pushOff:'They are off on this phone',pushDenied:'🚫 Blocked in the browser. Allow them in the browser settings for this site.',pushUnsupported:'This browser does not support push notifications.',pushNotConfigured:'🔔 Coming soon: phone notifications are being set up.',pushIos:'On iPhone, first install the app: Share → «Add to Home Screen», open it from there and turn notifications on.',pushEnabledToast:'🔔 Notifications on for this phone.',pushDisabledToast:'🔕 Notifications off for this phone.',pushError:'Could not turn them on. Try again.',notifAutoDelete:'Notifications delete themselves every week (7 days).',clanPosts:'Clan posts',clanNotices:'Clan notices',leaveClan:'Leave clan',backToClan:'Back to clan profile',unreadMsgs:'unread',allianceNoPerm:'You cannot send or answer alliances. Only the leader and subchiefs of this clan can do that.',clanProfile:'Clan profile',sndTitle:'Alert sound (inside the app)',sndListen:'▶ Listen',sndNone:'🔇 No sound',snd_classic:'Classic',snd_bell:'Bell',snd_arcade:'Arcade',snd_bubble:'Bubble',snd_crystal:'Crystal',snd_wood:'Wood',snd_digital:'Digital',snd_soft:'Soft',snd_alert:'Alert',snd_madout:'MadOut',prefsTitle:'Which alerts do you want',prefsNote:'Applies to phone push and the in-app sound. Inside the app, notifications are always kept.',prefsSaved:'✅ Preferences saved.',muteTitle:'Mute people',muteBtn:'🔇 Mute',unmuteBtn:'🔊 Unmute',mutedTag:'no push or sound',noMutePeople:'You have no added friends yet.',cat_messages:'Messages',cat_comments:'Comments and reactions',cat_mentions:'Mentions',cat_friends:'Friend requests',cat_clan:'Clan (invites, alliances and chat)',cat_stories:'Stories',cat_notices:'Notices and posts',cat_tickets:'Tickets',cat_profile_likes:'Profile likes',cat_system:'System',adultBlocked:'You cannot post this image: +18 content detected.',policies:'Terms of use',notOfficial:'MO2 Social is not an official MadOut 2 page',acceptPolicies:'By registering you accept the',switchAccount:'Switch account',seenLabel:'Seen',seenByTitle:'Seen by',agoNow:'just now',agoSec:'{n}s ago',agoMin:'{n} min ago',agoHour:'{n} h ago',agoDay:'{n} day ago',agoDays:'{n} days ago',editProfile:'Edit profile',pwRuleMin:'The password must be at least 6 characters.',pwRuleMinNew:'The new password must be at least 6 characters.',inviteToClan:'Invite to clan',inviteBtn:'Invite',invitedTag:'Invited ✓',inviteSearchPh:'🔎 Search player by name or ID…',inviteSection:'Clan invitations',inviteEmpty:'No players available to invite.',transferLeader:'Transfer leadership',transferQ:'Transfer leadership of {clan} to {name}? {name} becomes the new leader 👑 with all leader permissions and you step down to subchief ⭐. It can only be undone if the new leader transfers it back to you.',transferDone:'👑 Done! {name} is the new clan leader.',transferSoon:'👑 Coming soon: leadership transfer is being set up.',sending:'Sending…',publishing:'Posting…',sendFailed:'Failed, tap to retry'},
+pt:{wall:'Mural',messages:'Mensagens',clans:'Clãs',friends:'Amigos',profile:'Perfil',login:'Entrar',register:'Criar conta',logout:'Encerrar sessão',publish:'Publicar',comment:'Comentar',comments:'Comentários',like:'Reagir',report:'Denunciar',edit:'Editar',edited:'(editado)',save:'Salvar',cancel:'Cancelar',send:'Enviar',search:'Buscar jogadores por nome ou ID…',addFriend:'Adicionar amigo',pending:'Solicitação pendente',accept:'Aceitar',reject:'Recusar',removeFriend:'Remover amigo',block:'Bloquear',unblock:'Desbloquear',blocked:'Usuários bloqueados',settings:'Configurações',language:'Idioma',changePassword:'Alterar senha',notifications:'Notificações',community:'Comunidade',whatsUp:'O que você quer compartilhar?',myProfile:'Meu perfil',admin:'Painel Admin',groups:'Grupos',newGroup:'Novo grupo',join:'Entrar',leave:'Sair do grupo',members:'Membros',alliances:'Alianças',manageClan:'Gerenciar clã',registerClan:'É líder? Registrar meu clã',requestJoin:'Solicitar entrada',clanChat:'Chat do clã',notices:'Avisos',photos:'Fotos / Publicações',status:'Status / frase',activity:'Atividade',theme:'Cor do meu perfil',country:'País',username:'Nome de usuário no jogo',password:'Senha',currentPassword:'Senha atual',newPassword:'Nova senha',noPosts:'Ainda não há publicações.',noChats:'Ainda sem conversas. Adicione amigos.',friendsList:'Meus amigos',requests:'Solicitações',discover:'Buscar jogadores',reply:'Responder',deleteComment:'Excluir comentário',deleteCommentQ:'Excluir este comentário? Não dá para desfazer.',commentDeleted:'🗑️ Comentário excluído.',pushTitle:'Notificações no celular',pushDesc:'Receba avisos no celular mesmo fora do app. Só se você tocar em «Permitir».',pushEnable:'🔔 Ativar notificações',pushDisable:'Desativar',pushOn:'✅ Ativadas neste celular',pushOff:'Estão desativadas neste celular',pushDenied:'🚫 Bloqueadas no navegador. Permita nas configurações do navegador para este site.',pushUnsupported:'Este navegador não suporta notificações push.',pushNotConfigured:'🔔 Em breve: as notificações no celular estão sendo ativadas.',pushIos:'No iPhone, primeiro instale o app: Compartilhar → «Adicionar à Tela de Início», abra por lá e ative as notificações.',pushEnabledToast:'🔔 Notificações ativadas neste celular.',pushDisabledToast:'🔕 Notificações desativadas neste celular.',pushError:'Não foi possível ativar. Tente de novo.',notifAutoDelete:'As notificações se apagam sozinhas toda semana (7 dias).',clanPosts:'Publicações do clã',clanNotices:'Avisos do clã',leaveClan:'Sair do clã',backToClan:'Voltar ao perfil do clã',unreadMsgs:'não lidas',allianceNoPerm:'Você não pode enviar nem responder alianças. Só o líder e os subchefes deste clã podem fazer isso.',clanProfile:'Perfil do clã',sndTitle:'Som dos avisos (dentro do app)',sndListen:'▶ Ouvir',sndNone:'🔇 Sem som',snd_classic:'Clássico',snd_bell:'Sino',snd_arcade:'Arcade',snd_bubble:'Bolha',snd_crystal:'Cristal',snd_wood:'Madeira',snd_digital:'Digital',snd_soft:'Suave',snd_alert:'Alerta',snd_madout:'MadOut',prefsTitle:'Quais avisos você quer receber',prefsNote:'Vale para o push no celular e o som dentro do app. Dentro do app as notificações sempre ficam salvas.',prefsSaved:'✅ Preferências salvas.',muteTitle:'Silenciar pessoas',muteBtn:'🔇 Silenciar',unmuteBtn:'🔊 Ativar',mutedTag:'sem push nem som',noMutePeople:'Você ainda não tem amigos adicionados.',cat_messages:'Mensagens',cat_comments:'Comentários e reações',cat_mentions:'Marcações',cat_friends:'Solicitações de amizade',cat_clan:'Clã (convites, alianças e chat)',cat_stories:'Histórias',cat_notices:'Avisos e publicações',cat_tickets:'Tickets',cat_profile_likes:'Likes de perfil',cat_system:'Sistema',adultBlocked:'Você não pode publicar esta imagem: conteúdo +18 detectado.',policies:'Políticas de uso',notOfficial:'O MO2 Social não é uma página oficial do MadOut 2',acceptPolicies:'Ao se registrar você aceita as',switchAccount:'Trocar de conta',seenLabel:'Visto',seenByTitle:'Visto por',agoNow:'agora mesmo',agoSec:'há {n} s',agoMin:'há {n} min',agoHour:'há {n} h',agoDay:'há {n} dia',agoDays:'há {n} dias',editProfile:'Editar perfil',pwRuleMin:'A senha deve ter pelo menos 6 caracteres.',pwRuleMinNew:'A nova senha deve ter pelo menos 6 caracteres.',inviteToClan:'Convidar para o clã',inviteBtn:'Convidar',invitedTag:'Convidado ✓',inviteSearchPh:'🔎 Buscar jogador por nome ou ID…',inviteSection:'Convites de clã',inviteEmpty:'Não há jogadores disponíveis para convidar.',transferLeader:'Passar liderança',transferQ:'Passar a liderança de {clan} para {name}? {name} será o novo líder 👑 com todas as permissões de líder e você descerá para subchefe ⭐. Só pode ser desfeito se o novo líder devolver a liderança para você.',transferDone:'👑 Pronto! {name} é o novo líder do clã.',transferSoon:'👑 Em breve: a transferência de liderança está sendo ativada.',sending:'Enviando…',publishing:'Publicando…',sendFailed:'Erro, toque para tentar de novo'},
+ru:{wall:'Лента',messages:'Сообщения',clans:'Кланы',friends:'Друзья',profile:'Профиль',login:'Войти',register:'Создать аккаунт',logout:'Выйти из аккаунта',publish:'Опубликовать',comment:'Комментировать',comments:'Комментарии',like:'Реакция',report:'Пожаловаться',edit:'Изменить',edited:'(изменено)',save:'Сохранить',cancel:'Отмена',send:'Отправить',search:'Поиск игроков по имени или ID…',addFriend:'Добавить в друзья',pending:'Заявка отправлена',accept:'Принять',reject:'Отклонить',removeFriend:'Удалить из друзей',block:'Заблокировать',unblock:'Разблокировать',blocked:'Заблокированные',settings:'Настройки',language:'Язык',changePassword:'Сменить пароль',notifications:'Уведомления',community:'Сообщество',whatsUp:'Чем хочешь поделиться?',myProfile:'Мой профиль',admin:'Панель админа',groups:'Группы',newGroup:'Новая группа',join:'Вступить',leave:'Покинуть группу',members:'Участники',alliances:'Альянсы',manageClan:'Управление кланом',registerClan:'Ты лидер? Зарегистрировать клан',requestJoin:'Подать заявку',clanChat:'Чат клана',notices:'Объявления',photos:'Фото / Публикации',status:'Статус / фраза',activity:'Активность',theme:'Цвет профиля',country:'Страна',username:'Имя в игре',password:'Пароль',currentPassword:'Текущий пароль',newPassword:'Новый пароль',noPosts:'Пока нет публикаций.',noChats:'Пока нет чатов. Добавь друзей.',friendsList:'Мои друзья',requests:'Заявки',discover:'Найти игроков',reply:'Ответить',deleteComment:'Удалить комментарий',deleteCommentQ:'Удалить этот комментарий? Это нельзя отменить.',commentDeleted:'🗑️ Комментарий удалён.',pushTitle:'Уведомления на телефон',pushDesc:'Получай оповещения на телефон, даже когда ты не в приложении. Только если нажмёшь «Разрешить».',pushEnable:'🔔 Включить уведомления',pushDisable:'Выключить',pushOn:'✅ Включены на этом телефоне',pushOff:'Выключены на этом телефоне',pushDenied:'🚫 Заблокированы в браузере. Разреши их в настройках браузера для этого сайта.',pushUnsupported:'Этот браузер не поддерживает push-уведомления.',pushNotConfigured:'🔔 Скоро: уведомления на телефон настраиваются.',pushIos:'На iPhone сначала установи приложение: Поделиться → «На экран Домой», открой его оттуда и включи уведомления.',pushEnabledToast:'🔔 Уведомления включены на этом телефоне.',pushDisabledToast:'🔕 Уведомления выключены на этом телефоне.',pushError:'Не удалось включить. Попробуй ещё раз.',notifAutoDelete:'Уведомления удаляются сами каждую неделю (7 дней).',clanPosts:'Публикации клана',clanNotices:'Объявления клана',leaveClan:'Покинуть клан',backToClan:'Назад к профилю клана',unreadMsgs:'непрочитано',allianceNoPerm:'Ты не можешь отправлять или отвечать на альянсы. Это могут только лидер и заместители этого клана.',clanProfile:'Профиль клана',sndTitle:'Звук оповещений (в приложении)',sndListen:'▶ Слушать',sndNone:'🔇 Без звука',snd_classic:'Классика',snd_bell:'Колокол',snd_arcade:'Аркада',snd_bubble:'Пузырь',snd_crystal:'Хрусталь',snd_wood:'Дерево',snd_digital:'Цифровой',snd_soft:'Мягкий',snd_alert:'Тревога',snd_madout:'MadOut',prefsTitle:'Какие оповещения получать',prefsNote:'Действует на push на телефон и звук в приложении. Внутри приложения уведомления всегда сохраняются.',prefsSaved:'✅ Настройки сохранены.',muteTitle:'Заглушить людей',muteBtn:'🔇 Заглушить',unmuteBtn:'🔊 Включить',mutedTag:'без push и звука',noMutePeople:'У тебя пока нет добавленных друзей.',cat_messages:'Сообщения',cat_comments:'Комментарии и реакции',cat_mentions:'Отметки',cat_friends:'Заявки в друзья',cat_clan:'Клан (приглашения, альянсы и чат)',cat_stories:'Истории',cat_notices:'Объявления и публикации',cat_tickets:'Тикеты',cat_profile_likes:'Лайки профиля',cat_system:'Система',adultBlocked:'Нельзя опубликовать это изображение: обнаружен контент +18.',policies:'Правила использования',notOfficial:'MO2 Social — не официальная страница MadOut 2',acceptPolicies:'Регистрируясь, вы принимаете',switchAccount:'Сменить аккаунт',seenLabel:'Просмотрено',seenByTitle:'Просмотрели',agoNow:'только что',agoSec:'{n} с назад',agoMin:'{n} мин назад',agoHour:'{n} ч назад',agoDay:'{n} дн. назад',agoDays:'{n} дн. назад',editProfile:'Редактировать профиль',pwRuleMin:'Пароль должен содержать не менее 6 символов.',pwRuleMinNew:'Новый пароль должен содержать не менее 6 символов.',inviteToClan:'Пригласить в клан',inviteBtn:'Пригласить',invitedTag:'Приглашён ✓',inviteSearchPh:'🔎 Поиск игрока по имени или ID…',inviteSection:'Приглашения в клан',inviteEmpty:'Нет игроков, которых можно пригласить.',transferLeader:'Передать лидерство',transferQ:'Передать лидерство клана {clan} игроку {name}? {name} станет новым лидером 👑 со всеми правами лидера, а ты опустишься до заместителя ⭐. Отменить это можно только если новый лидер вернёт тебе лидерство.',transferDone:'👑 Готово! {name} — новый лидер клана.',transferSoon:'👑 Скоро: передача лидерства настраивается.',sending:'Отправка…',publishing:'Публикация…',sendFailed:'Ошибка, нажми, чтобы повторить'},
 };
 let LANG = localStorage.getItem('mo2_lang') || 'es';
 const t = k => (I18N[LANG] && I18N[LANG][k]) || I18N.es[k] || k;
@@ -2933,14 +2948,37 @@ function readMediaDuration(file){
     }catch(e){ resolve(null); }
   });
 }
+/* ===== v67: REACCIONES OPTIMISTAS =====
+   Al tocar un emoji, el resumen se repinta AL MOMENTO con el resultado
+   esperado (mi reacción nueva, cambiada o quitada) y un mini spinner
+   «Enviando…»; cuando el servidor confirma se quita el indicador y si
+   falla se revierte solo a lo que había y avisa con un toast. */
+let OPT_REACTIONS = {};        // 'post:id' | 'message:id' -> {emoji|null}
+let OPT_COMMENT_REACTIONS = {}; // commentId -> {emoji|null}
+function applyOptReaction(reactions, kind, id){
+  const o = OPT_REACTIONS[kind+':'+id];
+  if(!o) return reactions;
+  let list = (reactions||[]).filter(r=>r.user_id!==ME.id);
+  if(o.emoji) list = list.concat([{ user_id:ME.id, emoji:o.emoji, _pending:true }]);
+  return list;
+}
+function applyOptCommentReaction(reactions, commentId){
+  const o = OPT_COMMENT_REACTIONS[commentId];
+  if(!o) return reactions || [];
+  let list = (reactions||[]).filter(r=>r.user_id!==ME.id);
+  if(o.emoji) list = list.concat([{ user_id:ME.id, comment_id:commentId, emoji:o.emoji, _pending:true }]);
+  return list;
+}
 function reactionSummary(reactions, kind, id){
+  reactions = applyOptReaction(reactions, kind, id);
   const mine = reactions.find(r=>r.user_id===ME.id);
   const counts = {};
   reactions.forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);
   const summary = Object.keys(counts).map(e=>e+' '+counts[e]).join('  ');
   return '<div class="reactbar"><button class="small" onclick="togglePicker(\''+kind+'\',\''+id+'\')">' +
     (mine?mine.emoji:'👍')+' '+t('like')+(reactions.length?' · '+reactions.length:'')+'</button>' +
-    (summary?'<span class="mut small" style="align-self:center">'+summary+'</span>':'')+'</div>' +
+    (summary?'<span class="mut small" style="align-self:center">'+summary+'</span>':'') +
+    (OPT_REACTIONS[kind+':'+id]?'<span class="optspin"><span class="spin"></span>'+esc(t('sending'))+'</span>':'') + '</div>' +
     '<div id="picker-'+kind+'-'+id+'"></div>';
 }
 function togglePicker(kind, id){
@@ -2950,20 +2988,35 @@ function togglePicker(kind, id){
 }
 async function react(kind, id, emoji){
   const col = kind==='post' ? 'post_id' : 'message_id';
+  const key = kind+':'+id;
   const { data:existing } = await sb.from('reactions').select('*').eq('user_id',ME.id).eq(col,id).maybeSingle();
-  if(existing && existing.emoji===emoji){
-    await sb.from('reactions').delete().eq('id',existing.id);
-  } else if(existing){
-    await sb.from('reactions').update({emoji}).eq('id',existing.id);
-  } else {
-    await sb.from('reactions').insert({ user_id:ME.id, [col]:id, emoji });
-    // Notificar al autor
-    const table = kind==='post' ? 'posts' : 'messages';
-    const { data:target } = await sb.from(table).select('*').eq('id',id).single();
-    if(target) await notify(target.author_id||target.sender_id,'reaction',
-      ME.username+' reaccionó '+emoji+' a tu '+(kind==='post'?'publicación':'mensaje'),'',
-      kind==='post' ? 'wall' : 'chat', kind==='post' ? target.id : target.conversation_id);
+  // v67 OPTIMISTA: pinto ya el resultado con mini spinner; si el
+  // servidor falla, el overlay se quita y todo vuelve a como estaba.
+  OPT_REACTIONS[key] = { emoji: (existing && existing.emoji===emoji) ? null : emoji };
+  refreshView();
+  try{
+    if(existing && existing.emoji===emoji){
+      const { error } = await sb.from('reactions').delete().eq('id',existing.id);
+      if(error) throw error;
+    } else if(existing){
+      const { error } = await sb.from('reactions').update({emoji}).eq('id',existing.id);
+      if(error) throw error;
+    } else {
+      const { error } = await sb.from('reactions').insert({ user_id:ME.id, [col]:id, emoji });
+      if(error) throw error;
+      // Notificar al autor
+      const table = kind==='post' ? 'posts' : 'messages';
+      const { data:target } = await sb.from(table).select('*').eq('id',id).single();
+      if(target) await notify(target.author_id||target.sender_id,'reaction',
+        ME.username+' reaccionó '+emoji+' a tu '+(kind==='post'?'publicación':'mensaje'),'',
+        kind==='post' ? 'wall' : 'chat', kind==='post' ? target.id : target.conversation_id);
+    }
+  }catch(e){
+    delete OPT_REACTIONS[key];
+    refreshView(); // revierte a lo que hay en el servidor
+    return toast(e.message);
   }
+  delete OPT_REACTIONS[key];
   refreshView();
 }
 async function reportItem(type, id, content, reportedUser){
@@ -3005,6 +3058,20 @@ function timerLabelHtml(post){
   }
   return '<span class="timerbadge">'+txt+'</span>';
 }
+/* Fila de UN comentario: la usan postHtml y el comentario optimista
+   v67 (se pinta al instante con «Enviando…» y se quita si falla). */
+function commentRowHtml(post, c, reactions, allComments){
+  CURRENT_COMMENTS[c.id] = c;
+  const orig = c.reply_to_id ? (allComments||[]).find(x=>x.id===c.reply_to_id) : null;
+  return '<div class="row commentrow'+(c._pending?' sending':'')+'" data-comment-id="'+c.id+'" style="align-items:flex-start;margin-top:10px">'+avatarHtml(c.author_id)+
+    '<div style="flex:1;min-width:0"><div>'+nameHtml(c.author_id)+'</div>' +
+    (c.reply_to_id ? replyQuoteHtml(orig, orig&&orig.author_id, orig&&orig.body, null) : '') +
+    '<div>'+linkify(c.body, c.mentions)+
+    ' <span class="mut small commentdate">'+fmtDate(c.created_at)+(c.edited_at?' '+t('edited'):'')+'</span></div>' +
+    commentActionsHtml(post, c, reactions||[]) +
+    (c._pending?'<div class="optspin" style="margin-top:2px"><span class="spin"></span>'+esc(t('sending'))+'</div>':'') +
+    '</div></div>';
+}
 function postHtml(post, reactions, comments, themeColor, commentReactions){
   const canEdit = post.author_id===ME.id || ME.is_super_admin ||
     (post.scope==='clan' && MYCLAN && MYCLAN.clan && MYCLAN.clan.id===post.clan_id && ['leader','subchief'].includes(MYCLAN.role));
@@ -3025,15 +3092,7 @@ function postHtml(post, reactions, comments, themeColor, commentReactions){
     '<div class="reactbar">' +
       '<button class="small" onclick="toggleComments(\''+post.id+'\')">💬 '+t('comments')+' ('+comments.length+')</button>' +
     '</div><div id="comments-'+post.id+'" class="hidden">' +
-      comments.map(c=>{ CURRENT_COMMENTS[c.id]=c;
-        const orig = c.reply_to_id ? comments.find(x=>x.id===c.reply_to_id) : null;
-        return '<div class="row commentrow" style="align-items:flex-start;margin-top:10px">'+avatarHtml(c.author_id)+
-        '<div style="flex:1;min-width:0"><div>'+nameHtml(c.author_id)+'</div>' +
-        (c.reply_to_id ? replyQuoteHtml(orig, orig&&orig.author_id, orig&&orig.body, null) : '') +
-        '<div>'+linkify(c.body, c.mentions)+
-        ' <span class="mut small commentdate">'+fmtDate(c.created_at)+(c.edited_at?' '+t('edited'):'')+'</span></div>' +
-        commentActionsHtml(post, c, (commentReactions||[]).filter(r=>r.comment_id===c.id)) +
-        '</div></div>'; }).join('') +
+      comments.map(c=>commentRowHtml(post, c, (commentReactions||[]).filter(r=>r.comment_id===c.id), comments)).join('') +
       '<div id="reply-comment-'+post.id+'"></div>' +
       '<div class="row" style="margin-top:10px"><input id="comment-'+post.id+'" placeholder="'+t('comment')+'… @ para etiquetar" style="margin:0" oninput="handleMentionInput(this)">' +
       '<button class="primary" onclick="addComment(\''+post.id+'\',\''+post.author_id+'\')">'+t('send')+'</button></div>' +
@@ -3109,19 +3168,47 @@ function commentReplyBarHtml(postId){
     '<button class="small ghost" onclick="cancelReplyComment(\''+postId+'\')" aria-label="Cancelar respuesta">✕</button></div>';
 }
 async function addComment(postId, authorId){
-  const body = document.getElementById('comment-'+postId).value.trim(); if(!body) return;
+  const cInput = document.getElementById('comment-'+postId);
+  const body = cInput.value.trim(); if(!body) return;
   // Filtro de texto (mismo que en publicaciones): el comentario no se
   // envía y el texto se queda en el campo para corregirlo.
   if(textHasBannedWord(body)) return toast(BANNED_TEXT_MSG);
   const mentions = parseMentions(body);
   const reply = REPLY_COMMENT[postId] || null;
-  const { error } = await sb.from('comments').insert({
-    post_id:postId, author_id:ME.id, body, mentions,
-    reply_to_id: reply ? reply.commentId : null });
-  if(error) return toast(error.message);
-  const cInput = document.getElementById('comment-'+postId);
-  if(cInput) cInput.value = '';
+  // v67 OPTIMISTA: el comentario se pinta ya con «Enviando…»; si el
+  // servidor falla se quita, el texto vuelve al campo y avisa.
+  const tempId = 'tmpc-' + (++PENDING_SEQ) + '-' + Date.now();
+  const temp = { id:tempId, post_id:postId, author_id:ME.id, body, mentions,
+    reply_to_id: reply ? reply.commentId : null, edited_at:null,
+    created_at:new Date().toISOString(), _pending:true };
+  CURRENT_COMMENTS[tempId] = temp;
+  const list = document.getElementById('comments-'+postId);
+  if(list){
+    list.classList.remove('hidden');
+    const tpl = document.createElement('template');
+    tpl.innerHTML = commentRowHtml({ id:postId }, temp, [],
+      Object.values(CURRENT_COMMENTS).filter(x=>x.post_id===postId));
+    const anchor = document.getElementById('reply-comment-'+postId);
+    if(anchor) anchor.before(tpl.content); else list.appendChild(tpl.content);
+  }
+  cInput.value = '';
   delete REPLY_COMMENT[postId];
+  const rbar = document.getElementById('reply-comment-'+postId); if(rbar) rbar.innerHTML = '';
+  try{
+    const { error } = await sb.from('comments').insert({
+      post_id:postId, author_id:ME.id, body, mentions,
+      reply_to_id: reply ? reply.commentId : null });
+    if(error) throw error;
+  }catch(e){
+    const el = document.querySelector('[data-comment-id="'+tempId+'"]');
+    if(el) el.remove();
+    delete CURRENT_COMMENTS[tempId];
+    if(cInput){ cInput.value = body; cInput.focus(); }
+    if(reply){ REPLY_COMMENT[postId] = reply;
+      const bar2 = document.getElementById('reply-comment-'+postId);
+      if(bar2) bar2.innerHTML = commentReplyBarHtml(postId); }
+    return toast(e.message);
+  }
   await notifyMentions(mentions,'un comentario',body,'wall',postId);
   if(reply && reply.authorId!==ME.id && !mentions.includes(reply.authorId))
     await notify(reply.authorId,'comment_reply',
@@ -3141,6 +3228,7 @@ async function editComment(id){
 /* Reacciones a comentarios en chiquito: un botón compacto con conteos
    y picker mini; borrar solo autor o Super Admin (RLS lo refuerza). */
 function commentActionsHtml(post, c, reactions){
+  reactions = applyOptCommentReaction(reactions, c.id); // v67 optimista
   const mine = (reactions||[]).find(r=>r.user_id===ME.id);
   const counts = {};
   (reactions||[]).forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);
@@ -3154,6 +3242,7 @@ function commentActionsHtml(post, c, reactions){
     '<button class="small ghost cmtbtn" title="'+t('report')+'" onclick="reportItem(\'comment\',\''+c.id+'\',this.dataset.c,\''+c.author_id+'\')" data-c="'+esc(c.body)+'">🚩</button>' +
     (c.author_id===ME.id?'<button class="small ghost cmtbtn" title="'+t('edit')+'" onclick="editComment(\''+c.id+'\')">✏️</button>':'') +
     (canDelete?'<button class="small ghost cmtbtn" title="'+t('deleteComment')+'" onclick="deleteComment(\''+c.id+'\')">🗑️</button>':'') +
+    (OPT_COMMENT_REACTIONS[c.id]?'<span class="optspin"><span class="spin"></span>'+esc(t('sending'))+'</span>':'') +
     '</div><div id="cpicker-'+c.id+'"></div>';
 }
 function toggleCommentPicker(commentId){
@@ -3166,22 +3255,33 @@ async function reactComment(commentId, emoji){
   const { data:existing, error:selErr } = await sb.from('comment_reactions')
     .select('*').eq('user_id',ME.id).eq('comment_id',commentId).maybeSingle();
   if(selErr) return toast(selErr.message);
-  if(existing && existing.emoji===emoji){
-    const { error } = await sb.from('comment_reactions').delete().eq('id',existing.id);
-    if(error) return toast(error.message);
-  } else if(existing){
-    const { error } = await sb.from('comment_reactions').update({emoji}).eq('id',existing.id);
-    if(error) return toast(error.message);
-  } else {
-    const { error } = await sb.from('comment_reactions')
-      .insert({ user_id:ME.id, comment_id:commentId, emoji });
-    if(error) return toast(error.message);
-    const c = CURRENT_COMMENTS[commentId];
-    if(c && c.author_id!==ME.id)
-      await notify(c.author_id,'reaction',
-        ME.username+' reaccionó '+emoji+' a tu comentario','',
-        'wall', c.post_id);
+  // v67 OPTIMISTA: pinto ya el resultado con mini spinner; si el
+  // servidor falla, el overlay se quita y todo vuelve a como estaba.
+  OPT_COMMENT_REACTIONS[commentId] = { emoji: (existing && existing.emoji===emoji) ? null : emoji };
+  refreshView();
+  try{
+    if(existing && existing.emoji===emoji){
+      const { error } = await sb.from('comment_reactions').delete().eq('id',existing.id);
+      if(error) throw error;
+    } else if(existing){
+      const { error } = await sb.from('comment_reactions').update({emoji}).eq('id',existing.id);
+      if(error) throw error;
+    } else {
+      const { error } = await sb.from('comment_reactions')
+        .insert({ user_id:ME.id, comment_id:commentId, emoji });
+      if(error) throw error;
+      const c = CURRENT_COMMENTS[commentId];
+      if(c && c.author_id!==ME.id)
+        await notify(c.author_id,'reaction',
+          ME.username+' reaccionó '+emoji+' a tu comentario','',
+          'wall', c.post_id);
+    }
+  }catch(e){
+    delete OPT_COMMENT_REACTIONS[commentId];
+    refreshView(); // revierte a lo que hay en el servidor
+    return toast(e.message);
   }
+  delete OPT_COMMENT_REACTIONS[commentId];
   const pk = document.getElementById('cpicker-'+commentId);
   if(pk) softSetHtml(pk, '');
   refreshView(); // parcheo suave: solo cambia ese comentario
@@ -3264,6 +3364,7 @@ function composerHtml(scope, clanId, themeColor, clanNotice){
     '<div class="mut small">Puedes elegir hasta 10 fotos para una publicación tipo collage.' +
     (ME.is_super_admin?' El video va solo, uno por publicación.':'')+'</div>' +
     '<div class="mut small" id="composer-progress"></div>' +
+    '<div class="upthumbs" id="composer-thumbs"></div>' +
     (scope==='clan' && clanNotice
       ? '<div class="notice">📢 Esto se publicará en <b>Avisos del clan</b>.</div>'
       : '') +
@@ -3284,6 +3385,7 @@ function composerHtml(scope, clanId, themeColor, clanNotice){
     '</select>' +
     '<button class="primary" id="composer-publish" style="width:100%" onclick="publishPost(\''+scope+'\',\''+(clanId||'')+'\','+(clanNotice?'true':'false')+')">'+t('publish')+'</button></div>';
 }
+let PUBLISHING_POST = false; // v67: candado anti doble envío
 async function publishPost(scope, clanId, clanNotice){
   const body = $('#composer-body').value.trim();
   const files = Array.from(($('#composer-file')||{}).files || []);
@@ -3307,16 +3409,35 @@ async function publishPost(scope, clanId, clanNotice){
     if(!vis.vis_public && !vis.vis_friends && !vis.vis_clan)
       return toast('Elige al menos una opción de visibilidad.');
   }
+  if(PUBLISHING_POST) return; // v67: ya se está publicando
+  PUBLISHING_POST = true;
   const btn = $('#composer-publish'), prog = $('#composer-progress');
-  if(btn) btn.disabled = true;
+  const origLabel = btn ? btn.innerHTML : '';
+  if(btn){ btn.disabled = true; btn.innerHTML = '<span class="spin"></span> '+esc(t('publishing')); }
+  // v67: vistas previas con velo de subida por cada foto/video
+  const thumbsBox = $('#composer-thumbs');
+  const thumbUrls = files.map(f=>URL.createObjectURL(f));
+  if(thumbsBox) thumbsBox.innerHTML = files.map((f,i)=>
+    '<div class="upthumb" data-upi="'+i+'">' +
+    (f.type.startsWith('video/') ? '<video src="'+thumbUrls[i]+'" muted></video>' : '<img src="'+thumbUrls[i]+'" alt="">') +
+    '<div class="upveil"><span class="spin"></span></div></div>').join('');
+  const setThumb = (i, st)=>{
+    const th = thumbsBox ? thumbsBox.querySelector('[data-upi="'+i+'"]') : null;
+    if(!th) return;
+    th.classList.remove('done','error'); if(st) th.classList.add(st);
+    const veil = th.querySelector('.upveil');
+    if(veil) veil.innerHTML = st==='done' ? '✓' : st==='error' ? '✗' : '<span class="spin"></span>';
+  };
+  let curUp = -1;
   try{
     const uploaded = [];
-    for(let i=0;i<files.length;i++){
+    for(let i=0;i<files.length;i++){ curUp = i;
       const label = videos.length ? '🎬 Subiendo video…' :
         '📷 Subiendo foto '+(i+1)+' de '+files.length+'…';
       if(prog) prog.textContent = label;
       toast(label);
       uploaded.push(await uploadMedia(files[i], 1080));
+      setThumb(i,'done');
     }
     if(prog) prog.textContent = files.length ? '✅ Fotos listas. Publicando…' : '';
     const first = uploaded[0] || null;
@@ -3372,9 +3493,13 @@ async function publishPost(scope, clanId, clanNotice){
     const fn2 = document.getElementById('composer-file-name'); if(fn2) fn2.textContent = '';
     if(prog) prog.textContent = '';
     toast(timerH ? '✅ Publicado. ⏳ Desaparece en '+timerH+' hora'+(timerH===1?'':'s')+'.' : '✅ Publicado.'); refreshView();
+    PUBLISHING_POST = false;
+    thumbUrls.forEach(u=>{ try{ URL.revokeObjectURL(u); }catch(e2){} });
   }catch(e){
+    if(curUp>=0) setThumb(curUp,'error');
     if(prog) prog.textContent = '';
-    if(btn) btn.disabled = false;
+    PUBLISHING_POST = false;
+    if(btn){ btn.disabled = false; btn.innerHTML = origLabel; }
     toast(e.message);
   }
 }
@@ -4101,7 +4226,7 @@ function messageHtml(m, members, reactions){
       // el último): marca de agua por miembro (last_read_at o su último
       // mensaje: si respondió, vio lo anterior) con memoria de sesión
       // que nunca retrocede — ver seenByFor/seenWatermark.
-      const seenBy = mine ? seenByFor(m, members) : [];
+      const seenBy = (mine && !m._pending && !m._failed) ? seenByFor(m, members) : [];
       if(mine && seenBy.length){
         CHAT_SEEN[m.id] = [...new Set([].concat(CHAT_SEEN[m.id]||[], seenBy))];
         mergeSeenTimes(m.id, seenTimesFor(m, members));
@@ -4111,7 +4236,11 @@ function messageHtml(m, members, reactions){
         ? '<div class="seenrow" title="'+esc(t('seenByTitle')+': '+seenRowTitle(seenShown, m.id))+'" onclick="openSeenBy(\''+m.id+'\')">' +
           seenRowInnerHtml(seenShown, m.id) + '</div>'
         : '';
-      const msgMenu =
+      // v67: estado de envío de mis mensajes optimistas (enviando / error)
+      const sendStateHtml = m._failed
+        ? '<div class="sendstate failed" onclick="retryPendingMsg(\''+m.id+'\')">⚠️ '+esc(t('sendFailed'))+'</div>'
+        : (m._pending ? '<div class="sendstate"><span class="spin"></span>'+esc(t('sending'))+'</div>' : '');
+      const msgMenu = (m._pending || m._failed) ? '' : (
         '<button onclick="closeAllDots();startReplyMessage(\''+m.conversation_id+'\',\''+m.id+'\')">↩️ Responder</button>' +
         (mine||ME.is_super_admin?'<button onclick="closeAllDots();editMessage(\''+m.id+'\')">✏️ '+t('edit')+'</button>':'') +
         '<button onclick="closeAllDots();reportItem(\'message\',\''+m.id+'\',this.dataset.c,\''+m.sender_id+'\')" data-c="'+esc(m.body)+'">🚩 '+t('report')+'</button>' +
@@ -4121,8 +4250,8 @@ function messageHtml(m, members, reactions){
         (mine
           ? '<button onclick="closeAllDots();deleteMessageAsk(\''+m.id+'\')">🗑️ Eliminar</button>'
           : (ME.is_super_admin?'<button onclick="closeAllDots();deleteMessage(\''+m.id+'\')">🗑️ Borrar</button>':'') +
-            '<button onclick="closeAllDots();hideMessageForMe(\''+m.id+'\')">👁️ Eliminar para mí</button>');
-      return '<div class="msg'+(mine?' me':'')+'" data-msg-id="'+m.id+'">' +
+            '<button onclick="closeAllDots();hideMessageForMe(\''+m.id+'\')">👁️ Eliminar para mí</button>'));
+      return '<div class="msg'+(mine?' me':'')+(m._pending?' sending':'')+(m._failed?' failed':'')+'" data-msg-id="'+m.id+'">' +
         dotsHtml('dots-msg-'+m.id, msgMenu) +
         // v49: la cabecera (foto circular + banderita + nombre) va en TODOS
         // los mensajes, también en los míos; en los propios se pinta en
@@ -4134,8 +4263,8 @@ function messageHtml(m, members, reactions){
           CURRENT_MESSAGES[m.reply_to_id]) : '') +
         ((m.body && m.media_type!=='audio')?'<div>'+linkify(m.body, m.mentions)+'</div>':'') + mediaHtml(m) +
         '<div class="mut small msgdate">'+fmtDate(m.created_at)+(m.edited_at?' '+t('edited'):'')+'</div>' +
-        reactionSummary(reactions.filter(r=>r.message_id===m.id),'message',m.id) +
-        seenHtml +
+        ((m._pending||m._failed) ? '' : reactionSummary(reactions.filter(r=>r.message_id===m.id),'message',m.id)) +
+        sendStateHtml + seenHtml +
         '</div>';
 }
 async function renderChat(convId, keepScroll){
@@ -4287,6 +4416,7 @@ async function renderChat(convId, keepScroll){
   // v63: mis recibos individuales de los mensajes que estoy viendo
   // (en lote, con la hora real de esta apertura).
   queueReceiptsFor(convId, visibleMessages);
+  restorePendingMsgs(convId); // v67: burbujas «enviando» que sigan vivas
 }
 
 /* ===== VISTO POR (miniaturas) + ESCRIBIENDO… ===== */
@@ -5153,6 +5283,59 @@ function insertEmoji(emoji){
   try{ el.setSelectionRange(pos,pos); }catch(e){}
   el.dispatchEvent(new Event('input',{bubbles:true})); // conserva borrador y «escribiendo…»
 }
+/* ===== v67: MENSAJES OPTIMISTAS (enviando / error / reintentar) =====
+   La burbuja se pinta AL INSTANTE con estado «Enviando…» (atenuada y
+   con spinner); al confirmar el servidor se cambia por la real y si
+   algo falla queda marcada en rojo: tocarla reintenta el envío con el
+   mismo contenido (el archivo/blob se conserva en memoria). */
+let PENDING_MSGS = {};   // tempId -> {convId, msg, run, after, running}
+let PENDING_SEQ = 0;
+function paintPendingMsg(m){
+  const box = document.getElementById('chatbox');
+  if(!box || VIEW!=='chat' || VIEW_ARG!==m.conversation_id) return;
+  CURRENT_MESSAGES[m.id] = m;
+  const old = box.querySelector('[data-msg-id="'+m.id+'"]');
+  const html = messageHtml(m, CURRENT_CHAT_MEMBERS, []);
+  if(old) old.outerHTML = html;
+  else box.insertAdjacentHTML('beforeend', html);
+  requestAnimationFrame(()=>{ box.scrollTop = box.scrollHeight; });
+}
+function settlePendingMsg(tempId, sent){
+  const p = PENDING_MSGS[tempId];
+  delete PENDING_MSGS[tempId];
+  delete CURRENT_MESSAGES[tempId];
+  const box = document.getElementById('chatbox');
+  const el = box ? box.querySelector('[data-msg-id="'+tempId+'"]') : null;
+  if(el) el.remove();
+  if(p && p.msg && p.msg._localUrl){ try{ URL.revokeObjectURL(p.msg._localUrl); }catch(e){} }
+  if(sent) appendChatMessages([sent]); // si realtime ya lo trajo, no duplica
+}
+function failPendingMsg(tempId){
+  const p = PENDING_MSGS[tempId]; if(!p) return;
+  p.msg._pending = false; p.msg._failed = true;
+  paintPendingMsg(p.msg);
+}
+async function runPendingMsg(tempId){
+  const p = PENDING_MSGS[tempId]; if(!p || p.running) return;
+  p.running = true;
+  p.msg._pending = true; p.msg._failed = false;
+  paintPendingMsg(p.msg);
+  try{
+    const sent = await p.run();
+    settlePendingMsg(tempId, sent);
+    if(p.after) await p.after(sent);
+  }catch(e){
+    p.running = false;
+    failPendingMsg(tempId);
+    toast((e && e.message) || t('sendFailed'));
+  }
+}
+function retryPendingMsg(tempId){ return runPendingMsg(tempId); }
+function restorePendingMsgs(convId){
+  Object.values(PENDING_MSGS).forEach(p=>{
+    if(p.msg && p.msg.conversation_id===convId) paintPendingMsg(p.msg);
+  });
+}
 async function sendAudioFile(convId, input){
   closeAttachMenu();
   if(ticketBlockToast(convId)){ input.value=''; return; }
@@ -5161,26 +5344,35 @@ async function sendAudioFile(convId, input){
   if(!file) return;
   if(file.size > 10*1024*1024)
     return toast('🎵 El audio es muy grande: máximo 10 MB.');
-  try{
-    toast('🎵 Enviando audio…');
-    const dur = await readMediaDuration(file);
-    const ext = ((file.name.split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'')) || 'mp3';
-    const path = ME.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
-    const { error:upErr } = await sb.storage.from('media')
-      .upload(path, file, { contentType: file.type || 'audio/mpeg' });
-    if(upErr) throw upErr;
-    const { data } = sb.storage.from('media').getPublicUrl(path);
-    const title = '🎵 ' + file.name.replace(/\.[^.]+$/,'').slice(0,120);
-    const { data:sent, error } = await sb.from('messages').insert({
-      conversation_id:convId, sender_id:ME.id, body:title,
-      media_url:data.publicUrl, media_path:path, media_type:'audio',
-      duration_seconds: dur ? Math.round(dur*10)/10 : null
-    }).select().single();
-    if(error) throw error;
-    if(sent && VIEW==='chat' && VIEW_ARG===convId) appendChatMessages([sent]);
-    else toast('🎵 Audio enviado.');
-    await notifyChatRecipients(convId, title);
-  }catch(e){ toast(e.message); }
+  // v67 OPTIMISTA: la burbuja del audio sale ya con «Enviando…».
+  const dur = await readMediaDuration(file);
+  const durOk = dur ? Math.round(dur*10)/10 : null;
+  const title = '🎵 ' + file.name.replace(/\.[^.]+$/,'').slice(0,120);
+  const localUrl = URL.createObjectURL(file);
+  const tempId = 'tmp-' + (++PENDING_SEQ) + '-' + Date.now();
+  const msg = { id:tempId, conversation_id:convId, sender_id:ME.id, body:title,
+    mentions:[], reply_to_id:null, media_url:localUrl, media_path:null,
+    media_type:'audio', duration_seconds:durOk, edited_at:null,
+    created_at:new Date().toISOString(), _pending:true, _localUrl:localUrl };
+  PENDING_MSGS[tempId] = { convId, msg, run: async ()=>{
+      const ext = ((file.name.split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'')) || 'mp3';
+      const path = ME.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
+      const { error:upErr } = await sb.storage.from('media')
+        .upload(path, file, { contentType: file.type || 'audio/mpeg' });
+      if(upErr) throw upErr;
+      const { data } = sb.storage.from('media').getPublicUrl(path);
+      const { data:sent, error } = await sb.from('messages').insert({
+        conversation_id:convId, sender_id:ME.id, body:title,
+        media_url:data.publicUrl, media_path:path, media_type:'audio',
+        duration_seconds: durOk
+      }).select().single();
+      if(error) throw error;
+      return sent;
+    }, after: async ()=>{
+      if(!(VIEW==='chat' && VIEW_ARG===convId)) toast('🎵 Audio enviado.');
+      await notifyChatRecipients(convId, title);
+    } };
+  runPendingMsg(tempId);
 }
 async function sendMessage(convId){
   if(ticketBlockToast(convId)) return;
@@ -5188,32 +5380,46 @@ async function sendMessage(convId){
   const body = $('#chat-body').value.trim();
   const file = $('#chat-file').files[0];
   if(!body && !file) return;
-  try{
-    let media = null;
-    if(file) media = await uploadMedia(file,1080);
-    const mentions = parseMentions(body);
-    const reply = (REPLY_TO && REPLY_TO.convId===convId) ? REPLY_TO : null;
-    const { data:sent, error } = await sb.from('messages').insert({
-      conversation_id:convId, sender_id:ME.id, body, mentions,
-      reply_to_id: reply ? reply.msgId : null,
-      media_url:media?media.url:null, media_path:media?media.path:null, media_type:media?media.type:null
-    }).select().single();
-    if(error) throw error;
-    REPLY_TO = null;
-    const bar=document.getElementById('reply-bar'); if(bar) bar.innerHTML='';
-    const cb=document.getElementById('chat-body'); if(cb) cb.value='';
-    const cf=document.getElementById('chat-file'); if(cf) cf.value='';
-    if(sent) appendChatMessages([sent]); // aparece al instante, sin repintar
-    await notifyMentions(mentions,'un chat',body,'chat',convId);
-    const exclude = mentions.slice();
-    if(reply && reply.authorId!==ME.id && !exclude.includes(reply.authorId)){
-      await notify(reply.authorId,'message_reply',
-        '↩️ '+ME.username+' respondió a tu mensaje',
-        (body||mediaPreviewLabel(media)).slice(0,120),'chat',convId);
-      exclude.push(reply.authorId);
-    }
-    await notifyChatRecipients(convId, body.slice(0,120), exclude);
-  }catch(e){ toast(e.message); }
+  const mentions = parseMentions(body);
+  const reply = (REPLY_TO && REPLY_TO.convId===convId) ? REPLY_TO : null;
+  // v67 OPTIMISTA: la burbuja aparece ya con «Enviando…» y el composer
+  // se limpia al momento; si el envío falla, la burbuja queda en rojo
+  // y tocarla lo reintenta (no se pierde ni el texto ni la foto).
+  const tempId = 'tmp-' + (++PENDING_SEQ) + '-' + Date.now();
+  const localUrl = file ? URL.createObjectURL(file) : null;
+  const msg = { id:tempId, conversation_id:convId, sender_id:ME.id, body,
+    mentions, reply_to_id: reply ? reply.msgId : null,
+    media_url:localUrl, media_path:null,
+    media_type: file ? (file.type.startsWith('video/') ? 'video' : 'image') : null,
+    duration_seconds:null, edited_at:null,
+    created_at:new Date().toISOString(), _pending:true, _localUrl:localUrl };
+  REPLY_TO = null;
+  const bar=document.getElementById('reply-bar'); if(bar) bar.innerHTML='';
+  const cb=document.getElementById('chat-body'); if(cb) cb.value='';
+  const cf=document.getElementById('chat-file'); if(cf) cf.value='';
+  const fn=document.getElementById('chat-file-name'); if(fn) fn.textContent='';
+  PENDING_MSGS[tempId] = { convId, msg, run: async ()=>{
+      let media = null;
+      if(file) media = await uploadMedia(file,1080);
+      const { data:sent, error } = await sb.from('messages').insert({
+        conversation_id:convId, sender_id:ME.id, body, mentions,
+        reply_to_id: reply ? reply.msgId : null,
+        media_url:media?media.url:null, media_path:media?media.path:null, media_type:media?media.type:null
+      }).select().single();
+      if(error) throw error;
+      return sent;
+    }, after: async (sent)=>{
+      await notifyMentions(mentions,'un chat',body,'chat',convId);
+      const exclude = mentions.slice();
+      if(reply && reply.authorId!==ME.id && !exclude.includes(reply.authorId)){
+        await notify(reply.authorId,'message_reply',
+          '↩️ '+ME.username+' respondió a tu mensaje',
+          (body||(msg.media_type==='image'?'📷 Foto':msg.media_type==='video'?'🎬 Video':'')).slice(0,120),'chat',convId);
+        exclude.push(reply.authorId);
+      }
+      await notifyChatRecipients(convId, body.slice(0,120), exclude);
+    } };
+  runPendingMsg(tempId);
 }
 async function editMessage(id){
   const { data:m } = await sb.from('messages').select('*').eq('id',id).single();
@@ -5517,33 +5723,45 @@ async function finishRecording(){
   const blob = new Blob(rec.chunks, { type: rec.mime || 'audio/webm' });
   // Sin mínimo: se envía lo grabado aunque dure menos de 1 segundo.
   if(!blob.size){ stopRecWave(false); return toast('🎤 No se grabó audio, inténtalo de nuevo.'); }
-  try{
-    const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
-    const path = ME.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
-    const { error:upErr } = await sb.storage.from('media')
-      .upload(path, blob, { contentType: blob.type });
-    if(upErr) throw upErr;
-    const { data } = sb.storage.from('media').getPublicUrl(path);
-    const reply = (REPLY_TO && REPLY_TO.convId===rec.convId) ? REPLY_TO : null;
-    const { data:sent, error } = await sb.from('messages').insert({
-      conversation_id:rec.convId, sender_id:ME.id, body:'',
-      reply_to_id: reply ? reply.msgId : null,
-      media_url:data.publicUrl, media_path:path, media_type:'audio',
-      duration_seconds: Math.round(seconds*10)/10
-    }).select().single();
-    if(error) throw error;
-    REPLY_TO = null;
-    const bar=document.getElementById('reply-bar'); if(bar) bar.innerHTML='';
-    if(sent && VIEW==='chat' && VIEW_ARG===rec.convId){ stopRecWave(false); appendChatMessages([sent]); }
-    const exclude = [];
-    if(reply && reply.authorId!==ME.id){
-      await notify(reply.authorId,'message_reply',
-        '↩️ '+ME.username+' respondió a tu mensaje','🎤 Nota de audio','chat',rec.convId);
-      exclude.push(reply.authorId);
-    }
-    await notifyChatRecipients(rec.convId, '🎤 Nota de audio', exclude);
-    if(!(VIEW==='chat' && VIEW_ARG===rec.convId)){ stopRecWave(false); toast('🎤 Nota de audio enviada.'); }
-  }catch(e){ stopRecWave(false); toast(e.message); }
+  // v67 OPTIMISTA: la nota sale ya como burbuja «Enviando…»; el blob
+  // se conserva para poder reintentar si la subida falla.
+  const localUrl = URL.createObjectURL(blob);
+  const tempId = 'tmp-' + (++PENDING_SEQ) + '-' + Date.now();
+  const replyV = (REPLY_TO && REPLY_TO.convId===rec.convId) ? REPLY_TO : null;
+  const msg = { id:tempId, conversation_id:rec.convId, sender_id:ME.id, body:'',
+    mentions:[], reply_to_id: replyV ? replyV.msgId : null,
+    media_url:localUrl, media_path:null, media_type:'audio',
+    duration_seconds: Math.round(seconds*10)/10, edited_at:null,
+    created_at:new Date().toISOString(), _pending:true, _localUrl:localUrl };
+  REPLY_TO = null;
+  const barV=document.getElementById('reply-bar'); if(barV) barV.innerHTML='';
+  stopRecWave(false);
+  PENDING_MSGS[tempId] = { convId:rec.convId, msg, run: async ()=>{
+      const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+      const path = ME.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
+      const { error:upErr } = await sb.storage.from('media')
+        .upload(path, blob, { contentType: blob.type });
+      if(upErr) throw upErr;
+      const { data } = sb.storage.from('media').getPublicUrl(path);
+      const { data:sent, error } = await sb.from('messages').insert({
+        conversation_id:rec.convId, sender_id:ME.id, body:'',
+        reply_to_id: replyV ? replyV.msgId : null,
+        media_url:data.publicUrl, media_path:path, media_type:'audio',
+        duration_seconds: Math.round(seconds*10)/10
+      }).select().single();
+      if(error) throw error;
+      return sent;
+    }, after: async ()=>{
+      const exclude = [];
+      if(replyV && replyV.authorId!==ME.id){
+        await notify(replyV.authorId,'message_reply',
+          '↩️ '+ME.username+' respondió a tu mensaje','🎤 Nota de audio','chat',rec.convId);
+        exclude.push(replyV.authorId);
+      }
+      await notifyChatRecipients(rec.convId, '🎤 Nota de audio', exclude);
+      if(!(VIEW==='chat' && VIEW_ARG===rec.convId)) toast('🎤 Nota de audio enviada.');
+    } };
+  runPendingMsg(tempId);
 }
 
 
@@ -5661,11 +5879,12 @@ function openStoryUpload(){
     '<div class="notice warn">⚠️ No publiques contenido inapropiado</div>' +
     uploadBtn('story-file','image/*,video/*','📷 Elegir fotos o videos', true) +
     '<div id="story-progress" class="mut small" style="margin-top:8px"></div>' +
+    '<div id="story-thumbs" class="upthumbs"></div>' +
     '<label>¿Quién puede ver esta historia?</label>' +
     '<select id="story-visibility">'+storyPrivacyOptions(lastStoryVisibility())+'</select>' +
     '<div class="mut small">Esta elección aplica solo a esta(s) historia(s) nueva(s) que vas a subir; no cambia tus historias activas.</div>' +
     '<label>Texto (opcional)</label><input id="story-caption" maxlength="140" placeholder="Escribe algo… Etiqueta amigos con @…" oninput="handleMentionInput(this)">' +
-    '<div class="row" style="margin-top:12px"><button class="primary" onclick="publishStory()">Publicar estado</button>' +
+    '<div class="row" style="margin-top:12px"><button class="primary" id="story-publish" onclick="publishStory()">Publicar estado</button>' +
     '<button onclick="closeModal()">Cancelar</button></div>');
 }
 /* Re-codifica un video a máx. 720p (HD) webm con canvas + MediaRecorder.
@@ -5727,6 +5946,26 @@ async function publishStory(){
   const prog = $('#story-progress');
   const setProg = txt=>{ if(prog) prog.textContent = txt; toast(txt); };
   let firstStoryId = null, done = 0;
+  // v67: candado anti doble envío + botón «Publicando…» + vistas
+  // previas con velo de subida por archivo.
+  if(window._storyPublishing) return;
+  window._storyPublishing = true;
+  const pubBtn = $('#story-publish');
+  const pubOrig = pubBtn ? pubBtn.innerHTML : '';
+  if(pubBtn){ pubBtn.disabled = true; pubBtn.innerHTML = '<span class="spin"></span> '+esc(t('publishing')); }
+  const thumbsBox = $('#story-thumbs');
+  const thumbUrls = files.map(f=>URL.createObjectURL(f));
+  if(thumbsBox) thumbsBox.innerHTML = files.map((f,i)=>
+    '<div class="upthumb" data-upi="'+i+'">' +
+    (f.type.startsWith('video/') ? '<video src="'+thumbUrls[i]+'" muted></video>' : '<img src="'+thumbUrls[i]+'" alt="">') +
+    '<div class="upveil"><span class="spin"></span></div></div>').join('');
+  const setThumb = (i, st)=>{
+    const th = thumbsBox ? thumbsBox.querySelector('[data-upi="'+i+'"]') : null;
+    if(!th) return;
+    th.classList.remove('done','error'); if(st) th.classList.add(st);
+    const veil = th.querySelector('.upveil');
+    if(veil) veil.innerHTML = st==='done' ? '✓' : st==='error' ? '✗' : '<span class="spin"></span>';
+  };
   try{
     for(const file of files){
       setProg('📸 Subiendo '+(done+1)+' de '+files.length+'…');
@@ -5759,6 +5998,7 @@ async function publishStory(){
       }).select().single();
       if(error) throw error;
       if(!firstStoryId) firstStoryId = newStory && newStory.id;
+      setThumb(done,'done');
       done++;
     }
     try{ localStorage.setItem('mo2_story_visibility_'+ME.id, visibility); }catch(e){}
@@ -5768,10 +6008,15 @@ async function publishStory(){
     await notifyFriends('new_story',
       '📸 '+ME.username+' subió '+(files.length>1?files.length+' historias':'una historia'),
       (caption||'').slice(0,120), 'story', firstStoryId, visibility==='clan', storyMentions);
+    window._storyPublishing = false;
+    thumbUrls.forEach(u=>{ try{ URL.revokeObjectURL(u); }catch(e2){} });
     closeModal();
     toast('📸 '+(done>1?done+' historias publicadas':'Estado publicado')+'. Se elimina(n) en 24 horas.');
     refreshView();
   }catch(e){
+    setThumb(done,'error');
+    window._storyPublishing = false;
+    if(pubBtn){ pubBtn.disabled = false; pubBtn.innerHTML = pubOrig; }
     toast((done?('Se subieron '+done+' de '+files.length+'. '):'') + e.message);
     if(done) refreshView();
   }
@@ -6319,6 +6564,40 @@ async function setSubchief(clanId, userId, role){
   if(role==='member') confirmAction('Se quitará el rango de subjefe a este miembro.', apply);
   else await apply();
 }
+
+/* ===== PASAR LIDERAZGO DEL CLAN (v68, pedido de Miguel) =====
+   Botón «👑 Pasar liderazgo» junto a cada integrante SOLO en la
+   gestión de miembros y SOLO si yo soy el líder ACTUAL del clan
+   (my.role==='leader'; ni sublíderes ni el Super Admin por ser
+   admin). Confirmación con las consecuencias y la RPC
+   transfer_clan_leadership lo vuelve a validar en el servidor:
+   el destino sube a líder y yo bajo a sublíder ⭐ en una sola
+   operación; los permisos se mueven con el rol al instante.
+   Sin el SQL v68 el flujo degrada con un aviso, sin romperse. */
+async function transferLeadership(clanId, userId){
+  const clan = CLANS[clanId]; const p = PROFILES[userId];
+  if(!clan || !p) return;
+  const my = (window.CLAN_MEMBERS||[]).find(m=>m.clan_id===clanId && m.user_id===ME.id);
+  if(!my || my.role!=='leader')
+    return toast('No puedes pasar el liderazgo. Solo el líder actual de este clan puede hacerlo.');
+  const msg = t('transferQ')
+    .replace('{clan}', clan.name+' ['+clan.tag+']')
+    .replace(/\{name\}/g, p.username);
+  confirmAction(msg, async ()=>{
+    try{
+      const { error } = await sb.rpc('transfer_clan_leadership',
+        { p_clan:clanId, p_user:userId });
+      if(error) throw error;
+      CACHE_AT = 0; await refreshCaches(true);
+      toast(t('transferDone').replace('{name}', p.username));
+      closeModal(); refreshView();
+    }catch(e){
+      toast(/transfer_clan_leadership|function/i.test(e.message||'')
+        ? t('transferSoon')
+        : (e.message || 'No se pudo pasar el liderazgo.'));
+    }
+  });
+}
 function expelMember(clanId, userId){
   confirmAction('Se expulsará a este miembro del clan.', async ()=>{
     await sb.from('clan_members').delete().eq('clan_id',clanId).eq('user_id',userId);
@@ -6361,6 +6640,8 @@ async function clanAdminForm(clanId){
       if(isLeader && m.user_id!==ME.id)
         actions += '<button class="small" onclick="setSubchief(\''+clanId+'\',\''+m.user_id+'\',\''+(m.role==='subchief'?'member':'subchief')+'\')">' +
           (m.role==='subchief'?'Quitar subjefe':'Nombrar subjefe ⭐')+'</button> ';
+      if(my && my.role==='leader' && m.user_id!==ME.id)
+        actions += '<button class="small" onclick="transferLeadership(\''+clanId+'\',\''+m.user_id+'\')">👑 '+t('transferLeader')+'</button> ';
       if(m.user_id!==ME.id && m.role!=='leader')
         actions += '<button class="small" onclick="muteClanUser(\''+clanId+'\',\''+m.user_id+'\')">🔇 Silenciar</button> ' +
                    '<button class="small" onclick="expelMember(\''+clanId+'\',\''+m.user_id+'\')">Expulsar</button>';
