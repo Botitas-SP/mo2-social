@@ -2646,7 +2646,7 @@ function applyScreen(view, arg){ if(view!=='chat') teardownTyping(); VIEW=view; 
      abierto NO rearma y deja salir (history.back()).
    - Los modales NO empujan estados propios: se detectan por su estado
      visible en el momento del popstate, en orden de «más encima». */
-const NAV_MAIN_VIEWS = ['wall','messages','clans','friends','profile'];
+const NAV_MAIN_VIEWS = ['wall','messages','clans','friends','fame','profile'];
 let NAV_STACK = [];        // pila lógica de pantallas; [0] es la raíz
 let NAV_GUARD_ARMED = false;
 function navScreenKey(s){ return s.view+':'+(s.arg||''); }
