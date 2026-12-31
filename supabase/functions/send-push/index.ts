@@ -16,6 +16,14 @@
 // v61: sin SQL nuevo — la foto de chat se resuelve aquí con service
 // role desde public.messages; el trigger trg_notify_push no cambia.
 // Hay que publicar también el sw.js nuevo (sin image de respaldo).
+//
+// ⚠️ v62 (2026-12-30): NO cambiar esta librería. La versión que SÍ
+// funciona en producción (v26→v61) es `npm:web-push@3.6.7` con
+// setVapidDetails()/sendNotification() y los secrets VAPID en
+// base64url crudo. Un redespliegue con `jsr:@negrel/webpush@0.2.0`
+// (API ApplicationServer/importVapidKeys, espera llaves JWK/CryptoKey,
+// no strings base64url) compiló pero dejó de enviar push en runtime.
+// Al desplegar, pegar ESTE archivo tal cual, sin reescribir imports.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
