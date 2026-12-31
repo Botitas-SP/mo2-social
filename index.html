@@ -2045,6 +2045,9 @@ function markChatReadSoon(convId){
       .eq('conversation_id',convId).eq('user_id',ME.id)
       .then(()=>markChatNotifsRead(convId))
       .then(()=>refreshCounts()).then(()=>renderNav()).catch(()=>{});
+    // v63: recibos individuales de lo visible en este chat.
+    queueReceiptsFor(convId,
+      Object.values(CURRENT_MESSAGES).filter(m=>m.conversation_id===convId));
   }, 800);
 }
 /* Agrega mensajes nuevos al chat abierto sin repintarlo: no duplica
@@ -2069,6 +2072,10 @@ function appendChatMessages(rows){
     if(nearBottom || ownAdded)
       requestAnimationFrame(()=>{ box.scrollTop = box.scrollHeight; });
     if(rows.some(m=>m.sender_id!==ME.id)) markChatReadSoon(VIEW_ARG);
+    // v63: los mensajes que llegan estando EN el chat se leen en
+    // este momento: su recibo lleva la hora de llegada/lectura,
+    // distinta de la de mensajes leídos antes.
+    queueReceiptsFor(VIEW_ARG, rows);
     // v57: si el otro acaba de responder, sus mensajes cuentan como
     // prueba de lectura: mis mensajes anteriores quedan «vistos» al
     // instante y de forma permanente (sin repintar el chat).
@@ -2103,16 +2110,22 @@ function seenWatermark(convId, member){
 }
 function seenByFor(m, members){
   if(!ME || m.sender_id!==ME.id) return [];
+  const rec = MSG_RECEIPTS[m.id] || {};
   return (members||[])
     .filter(x=>x.status==='accepted' && x.user_id!==m.sender_id)
-    .filter(x=>{ const wm = seenWatermark(m.conversation_id, x);
+    .filter(x=>{
+      // v63: manda el recibo individual de ESTE mensaje; sin recibo
+      // (mensajes viejos) se cae a la marca general de antes.
+      if(rec[x.user_id]) return true;
+      const wm = seenWatermark(m.conversation_id, x);
       return wm && new Date(wm) >= new Date(m.created_at); })
     .map(x=>x.user_id);
 }
 /* v62: «Visto · hace X» — hora en que CADA quien vio el mensaje.
-   La hora sale de su marca de agua (seenWatermark: su last_read_at o
-   su último mensaje en la conversación, lo que sea mayor). Se guarda
-   el máximo por usuario en CHAT_SEEN_TIME y nunca retrocede. */
+   v63: la hora sale del RECIBO individual de ese mensaje
+   (message_receipts); la marca de agua de v62 (seenWatermark: su
+   last_read_at o su último mensaje en la conversación) solo se
+   usa para mensajes viejos que aún no tienen recibo. */
 let CHAT_SEEN_TIME = {}; // msgId -> { userId: ISO en que lo vio }
 function seenAgoText(iso){
   if(!iso) return '';
@@ -2128,9 +2141,14 @@ function seenAgoText(iso){
 }
 function seenTimesFor(m, members){
   const out = {};
+  const rec = MSG_RECEIPTS[m.id] || {};
   (members||[])
     .filter(x=>x.status==='accepted' && x.user_id!==m.sender_id)
     .forEach(x=>{
+      // v63: la hora del recibo de ESTE mensaje es la real de ese
+      // mensaje (cada mensaje con su propio «hace X»); la marca
+      // general solo rellena mensajes viejos sin recibo.
+      if(rec[x.user_id]){ out[x.user_id] = rec[x.user_id]; return; }
       const wm = seenWatermark(m.conversation_id, x);
       if(wm && new Date(wm) >= new Date(m.created_at)) out[x.user_id] = wm;
     });
@@ -2138,10 +2156,100 @@ function seenTimesFor(m, members){
 }
 function mergeSeenTimes(msgId, times){
   const store = (CHAT_SEEN_TIME[msgId] = CHAT_SEEN_TIME[msgId] || {});
+  const rec = MSG_RECEIPTS[msgId] || {};
   Object.keys(times||{}).forEach(uid=>{
-    if(!store[uid] || times[uid] > store[uid]) store[uid] = times[uid];
+    // v63: si hay recibo, su hora MANDA tal cual (no el máximo:
+    // el máximo era justo lo que igualaba todos los mensajes).
+    if(rec[uid]) store[uid] = rec[uid];
+    else if(!store[uid] || times[uid] > store[uid]) store[uid] = times[uid];
   });
   return store;
+}
+/* ===== v63: RECIBOS INDIVIDUALES POR MENSAJE =====
+   Cada mensaje tiene sus propios recibos en message_receipts:
+   (mensaje, lector, read_at real). Al abrir un chat y al llegar
+   mensajes estando dentro, registro MIS recibos en lote con la
+   RPC mark_messages_read: el servidor sella la hora de ESE lote
+   y nunca reescribe un recibo ya guardado, así un mensaje leído
+   hace 13 min conserva su «hace 13 min» aunque el nuevo se
+   acabe de leer. Si el SQL v63 aún no se ejecutó, RECEIPTS_OK
+   pasa a false y todo sigue como en v62 (marca general). */
+let RECEIPTS_OK = true;   // false si la tabla/RPC aún no existe
+let MSG_RECEIPTS = {};    // msgId -> { userId: ISO read_at }
+let RECEIPTS_LOADED = {}; // msgId -> true (ya consulté sus recibos)
+let RECEIPT_SENT = {};    // msgId -> true (ya pedí mi recibo en esta sesión)
+let RECEIPT_QUEUE = {};   // convId -> { msgId: true } pendientes de enviar
+let RECEIPT_TIMER = null;
+function receiptsMissing(error){
+  if(!error) return false;
+  const code = error.code || '';
+  const msg = (error.message || '') + ' ' + (error.details || '');
+  return code==='42P01' || code==='PGRST205' || code==='PGRST202' ||
+    ((msg.indexOf('message_receipts')>=0 || msg.indexOf('mark_messages_read')>=0) &&
+     (msg.indexOf('does not exist')>=0 || msg.indexOf('Could not find')>=0));
+}
+async function loadReceiptsForMessages(ids){
+  if(!ids || !ids.length || !RECEIPTS_OK || !ME) return;
+  const pending = ids.filter(id=>!RECEIPTS_LOADED[id]);
+  if(!pending.length) return;
+  pending.forEach(id=>{ RECEIPTS_LOADED[id] = true; }); // no repetir en bucle
+  try{
+    const { data, error } = await sb.from('message_receipts')
+      .select('message_id,user_id,read_at').in('message_id', pending);
+    if(error) throw error;
+    (data||[]).forEach(r=>{
+      const store = (MSG_RECEIPTS[r.message_id] = MSG_RECEIPTS[r.message_id] || {});
+      store[r.user_id] = r.read_at;
+    });
+  }catch(e){
+    if(receiptsMissing(e)) RECEIPTS_OK = false;
+    pending.forEach(id=>{ delete RECEIPTS_LOADED[id]; }); // reintentar luego
+  }
+}
+function queueReceiptsFor(convId, msgs){
+  if(!RECEIPTS_OK || !ME || !convId || !msgs || !msgs.length) return;
+  let added = false;
+  const q = (RECEIPT_QUEUE[convId] = RECEIPT_QUEUE[convId] || {});
+  msgs.forEach(m=>{
+    if(!m || m.conversation_id!==convId || m.sender_id===ME.id) return;
+    if(RECEIPT_SENT[m.id] || q[m.id]) return;
+    q[m.id] = true; added = true;
+  });
+  if(added && !RECEIPT_TIMER)
+    RECEIPT_TIMER = setTimeout(flushReceipts, 600);
+}
+async function flushReceipts(){
+  RECEIPT_TIMER = null;
+  const jobs = RECEIPT_QUEUE; RECEIPT_QUEUE = {};
+  for(const convId of Object.keys(jobs)){
+    const ids = Object.keys(jobs[convId]);
+    if(!ids.length) continue;
+    ids.forEach(id=>{ RECEIPT_SENT[id] = true; });
+    try{
+      const { error } = await sb.rpc('mark_messages_read',
+        { p_conversation_id: convId, p_message_ids: ids });
+      if(error) throw error;
+      // Reflejo local con la hora de ESTE lote (la misma que selló
+      // el servidor, ±segundos): mensajes de lotes distintos quedan
+      // con horas distintas, no todos «ahora mismo».
+      const nowIso = new Date().toISOString();
+      ids.forEach(id=>{
+        const store = (MSG_RECEIPTS[id] = MSG_RECEIPTS[id] || {});
+        if(!store[ME.id]) store[ME.id] = nowIso;
+        RECEIPTS_LOADED[id] = true;
+      });
+    }catch(e){
+      if(receiptsMissing(e)) RECEIPTS_OK = false;
+      else ids.forEach(id=>{ delete RECEIPT_SENT[id]; }); // reintento al reabrir
+    }
+  }
+}
+function onLiveReceipt(r){
+  if(!r || !r.message_id) return;
+  const store = (MSG_RECEIPTS[r.message_id] = MSG_RECEIPTS[r.message_id] || {});
+  store[r.user_id] = r.read_at;
+  RECEIPTS_LOADED[r.message_id] = true;
+  if(VIEW==='chat' && CURRENT_MESSAGES[r.message_id]) applySeenRows();
 }
 function seenRowTitle(seenBy, msgId){
   const times = (msgId && CHAT_SEEN_TIME[msgId]) || {};
@@ -2275,6 +2383,11 @@ function startRealtime(){
       const row = payload.new && payload.new.id ? payload.new : payload.old;
       if(row && VIEW==='chat' && VIEW_ARG===row.id) scheduleLiveRefresh(500);
       else if(VIEW==='messages') scheduleLiveRefresh(800);
+    })
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'message_receipts'}, payload=>{
+      // v63: recibo individual nuevo: el «visto» de ESE mensaje se
+      // actualiza al instante con su hora propia.
+      if(payload.new) onLiveReceipt(payload.new);
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'conversation_members'}, payload=>{
       const row = payload.new && payload.new.user_id ? payload.new : payload.old;
@@ -3982,6 +4095,9 @@ async function renderChat(convId, keepScroll){
   // y no los pinto ni los dejo en CURRENT_MESSAGES. Si la tabla aún no
   // existe (SQL v48 sin ejecutar), no se filtra nada.
   await loadHiddenForMessages(ids);
+  // v63: recibos individuales de estos mensajes (quién vio CUÁL y
+  // a qué hora). Si la tabla aún no existe, no pasa nada.
+  await loadReceiptsForMessages(ids);
   // v52: si borré este chat «solo para mí», tampoco pinto los mensajes
   // anteriores (o iguales) a mi momento de borrado; los nuevos sí salen.
   await loadClearedForConversations([convId]);
@@ -4101,6 +4217,9 @@ async function renderChat(convId, keepScroll){
     .eq('conversation_id',convId).eq('user_id',ME.id)
     .then(()=>markChatNotifsRead(convId))
     .then(()=>refreshCounts()).then(()=>renderNav()).catch(()=>{});
+  // v63: mis recibos individuales de los mensajes que estoy viendo
+  // (en lote, con la hora real de esta apertura).
+  queueReceiptsFor(convId, visibleMessages);
 }
 
 /* ===== VISTO POR (miniaturas) + ESCRIBIENDO… ===== */
